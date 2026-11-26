@@ -1,6 +1,6 @@
 # Council brief — Porygon (shared, identical for every member)
 
-Facts only, as of 2026-11-25. Every number cites a row id in `docs/thesis/data/results.csv` / `docs/thesis/results.md`
+Facts only, as of 2026-11-26. Every number cites a row id in `docs/thesis/data/results.csv` / `docs/thesis/results.md`
 (same ids). Read the sources yourself; this brief is a map, not an argument.
 
 ## The goal
@@ -83,8 +83,9 @@ Be the strongest Pokémon Showdown random-battle bot in **gen9** (primary) and *
     51.65], 4,000 pairs). The encoders leave our own Tera type blank until we Terastallize (`fastenv/js/encoder_v2.js:28-29`);
     60% of gen9 sets are Tera-ambiguous. Not shown at 30M: a longer fork, or bundling into a spec-fidelity branch, are open.
   - **P2, ExIt with a soft completed-Q target: NO-GO** (ns-33, ns-34).
-  - **P3, gen4 re-baseline at fixed 200k: BUILD-LA2-GEN4** (fp4-12, v2g4-16, v2g4-17). Its follow-up, LA2-gen4 vs the raw
-    gen4 net, is PENDING.
+  - **P3, gen4 re-baseline at fixed 200k: BUILD-LA2-GEN4** (fp4-12, v2g4-16, v2g4-17). Its follow-up stage 1, lookahead2
+    vs the raw gen4 net, is **GO** (ns-35: 52.28 [50.27, 54.28], 1,000 pairs). The gen4 bot stays the incumbent until
+    the Foul Play adoption test (adopt iff the paired lower 95% > 0).
   - **Not yet tested:**
     - P4, privileged-team baseline: offline gate first.
     - P5, battle-evidence posterior (speed order, "unlocked"): offline step 0 first.
@@ -100,9 +101,9 @@ Be the strongest Pokémon Showdown random-battle bot in **gen9** (primary) and *
 
 ## Resources (measured unless marked)
 - **Imperial Slurm, per-user caps:** multigpu 48 CPUs / 3 GPUs; tempgpu 64 CPUs / 4 GPUs.
-  - A30 (30 CPUs): G9q, the main gen9 run, ≈ 2.35B steps on 11-25.
-  - A40 (10 CPUs): G9-P4 keep-alive (≈ 1.55k sps); **free for a new experiment**.
-  - T4 (10 CPUs): R1b-F, gen4 v2, ≈ 400 sps, ≈ 658M steps.
+  - A30 (30 CPUs): G9q, the main gen9 run, 2.521B steps at 11-26 12:59Z (1,809 sps); handed over to job 1552742.
+  - A40 (10 CPUs): G9-P4 keep-alive, 835M steps at 11-26 13:03Z (1,477 sps); handed over to job 1552709. Still the free GPU for a council training test.
+  - T4 (10 CPUs): R1b-F, gen4 v2, 691M steps at 11-26 13:06Z (417 sps); handed over to job 1552671.
   - Data host: A16, 8 CPUs; replay crawler; in-process net-vs-net h2h ≈ 5k games/CPU-h, a 3,400-game test in ≈ 15 min.
   - One benchmark slot (24 CPUs + T4) for anything with search or Foul Play: 1000 raw-net games ≈ 2 h; 1000 lookahead2
     games ≈ 6 h.
