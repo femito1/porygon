@@ -1,6 +1,6 @@
 # Council brief — Porygon (shared, identical for every member)
 
-Facts only, as of 2026-11-26. Every number cites a row id in `docs/thesis/data/results.csv` / `docs/thesis/results.md`
+Facts only, as of 2026-11-28. Every number cites a row id in `docs/thesis/data/results.csv` / `docs/thesis/results.md`
 (same ids). Read the sources yourself; this brief is a map, not an argument.
 
 ## The goal
@@ -60,7 +60,7 @@ Be the strongest Pokémon Showdown random-battle bot in **gen9** (primary) and *
   - ExIt with a soft completed-Q target on the same data (council P2, 11-24): no harm, no gain: 50.20 vs control (ns-33),
     50.09 vs parent (ns-34) ⇒ the ExIt-LA2 line is closed in both forms.
 - **Inputs:** own pre-Tera visibility as a 30M-step fork (council P1): 50.65 [49.65, 51.65] vs the v2.1 control (g9q-33),
-  PARK. A longer fork is not covered by this test.
+  PARK. A longer fork is not covered by this test. Speed-order and unlocked filtering of the same posterior (P5 Step 0, dg-09) is a kill: item total variation ≥ 0.1 on 1.48% of rows, and the next-race log-loss lower endpoint is −0.00043.
 - **Recipe arms, one change each, cooled vs cooled:**
   - lr annealing G9r (g9q-04/05); GAE λ 0.5 G9t (g9q-09/10); entropy schedule G9qent (g9q-22);
   - bf16 (g9q-20); EMA weights (v2g9-18); actor-stream overlap (v2g9-21).
@@ -84,11 +84,11 @@ Be the strongest Pokémon Showdown random-battle bot in **gen9** (primary) and *
     60% of gen9 sets are Tera-ambiguous. Not shown at 30M: a longer fork, or bundling into a spec-fidelity branch, are open.
   - **P2, ExIt with a soft completed-Q target: NO-GO** (ns-33, ns-34).
   - **P3, gen4 re-baseline at fixed 200k: BUILD-LA2-GEN4** (fp4-12, v2g4-16, v2g4-17). Its follow-up stage 1, lookahead2
-    vs the raw gen4 net, is **GO** (ns-35: 52.28 [50.27, 54.28], 1,000 pairs). The gen4 bot stays the incumbent until
-    the Foul Play adoption test (adopt iff the paired lower 95% > 0).
+    vs the raw gen4 net, is **GO** (ns-35: 52.28 [50.27, 54.28], 1,000 pairs). The Foul Play adoption test is **KEEP**
+    (ns-38: +0.33 [−2.56, +3.21]). The gen4 bot stays the incumbent.
   - **Not yet tested:**
     - P4, privileged-team baseline: offline gate first.
-    - P5, battle-evidence posterior (speed order, "unlocked"): offline step 0 first.
+    - P5, battle-evidence posterior (speed order, "unlocked"): Step 0 **KILL** (dg-09). The filter moves item probabilities by total variation ≥ 0.1 on 1.48% of rows (1,582 / 106,548), and the next-race log-loss gain is +0.00375 nats with lower endpoint −0.00043. Do not port it.
     - P6, opponent-view reply prior: offline comparison first.
     - P7, reveal-aware leaves: parked.
     - F1 removed-item state, F2 `aux_tera` supervision, F3 `weather_elapsed`, F4 damage-feature fidelity (substitute,
@@ -101,9 +101,9 @@ Be the strongest Pokémon Showdown random-battle bot in **gen9** (primary) and *
 
 ## Resources (measured unless marked)
 - **Imperial Slurm, per-user caps:** multigpu 48 CPUs / 3 GPUs; tempgpu 64 CPUs / 4 GPUs.
-  - A30 (30 CPUs): G9q, the main gen9 run, 2.521B steps at 11-26 12:59Z (1,809 sps); handed over to job 1552742.
-  - A40 (10 CPUs): G9-P4 keep-alive, 835M steps at 11-26 13:03Z (1,477 sps); handed over to job 1552709. Still the free GPU for a council training test.
-  - T4 (10 CPUs): R1b-F, gen4 v2, 691M steps at 11-26 13:06Z (417 sps); handed over to job 1552671.
+  - A30 (30 CPUs): G9q, the main gen9 run, 2.857B steps at 11-28 18:43Z (1,569 sps); job 1552742.
+  - A40 (10 CPUs): G9-P4 keep-alive, 1.135B steps at 11-28 18:43Z (1,562 sps); job 1552709. Free for a training fork only after an offline gate passes.
+  - T4 (10 CPUs): R1b-F, gen4 v2, 773M steps at 11-28 18:38Z (388 sps); job 1552671.
   - Data host: A16, 8 CPUs; replay crawler; in-process net-vs-net h2h ≈ 5k games/CPU-h, a 3,400-game test in ≈ 15 min.
   - One benchmark slot (24 CPUs + T4) for anything with search or Foul Play: 1000 raw-net games ≈ 2 h; 1000 lookahead2
     games ≈ 6 h.

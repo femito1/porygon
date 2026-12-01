@@ -1,0 +1,2 @@
+{"type":"step_start","timestamp":1795896977968,"sessionID":"ses_ddc370122ffeACKK2qiypOCvsp","part":{"id":"prt_223cd2a30001C6UrauHVJ2WKZa","sessionID":"ses_ddc370122ffeACKK2qiypOCvsp","messageID":"msg_223c8ff0b001l74W691jiFryUS","type":"step-start","snapshot":"87ca171b04f682a839085537257abe7a0f2ea17a"}}
+{"type":"error","timestamp":1795897126088,"sessionID":"ses_ddc370122ffeACKK2qiypOCvsp","error":{"type":"unknown","message":"Session not found: ses_ddc370122ffeACKK2qiypOCvsp"}}

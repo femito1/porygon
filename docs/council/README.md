@@ -1,7 +1,7 @@
-# Porygon research council — runbook (START HERE)
+# Porygon research council — runbook (CLOSED)
 
-The orchestrator runs a council session with this file. Sessions so far: `sessions/2026-11-24/` (session 1). Test
-ledger: `LEDGER.md`.
+**Closed 2026-11-26, by the user.** Do not convene another session and do not run `council.sh`. This file is the record
+of how session 1 was run. Sessions: `sessions/2026-11-24/` (session 1). Test ledger: `LEDGER.md`.
 
 ## The mandate (user, 2026-11-24)
 > "I think we need to be very very smart here about how to truly improve. Bigger is better sounds appealing but usually

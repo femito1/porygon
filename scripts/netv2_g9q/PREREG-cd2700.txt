@@ -1,0 +1,102 @@
+G9q-cd@2700M (next deployment-net candidate) + READING R2700 (G9q-cd@2700 vs G9q-cd@2030) + CONFIRMATION F2700
+(G9q-cd@2700 vs Foul Play gen9 at a FIXED 200,000 iterations per state, 1000 games, only on R2700 SUCCESS) —
+PRE-REGISTRATION, FINAL (netv2, 2026-11-27 ~20:00 UTC; the standing item "repeat the cd@2030 pipeline one cooldown
+later", under the user's delegation; written before the branch and before any game; read-only copy
+runs/g9q-cd2700/PREREG.txt).
+Why: R2030 (cd@2030 vs cd@1350) was IMPROVING: SUCCESS 51.99 [50.40, 53.56] (g9q-31); F2030 60.8% ± 2.9%
+[57.9, 63.7] vs Foul Play gen9 at a fixed 200,000 iterations per state (g9q-32). G9q has trained 670,013,680 steps
+since cd@2030's branch point (2,030,019,516 → 2,700,033,196). This is the same pipeline one cooldown later: only
+the branch point, the opponent net, the seeds and the dirs change. Foul Play stays at a fixed 200,000 iterations
+per state.
+
+BRANCH (= G9q-cd@2030's recipe exactly: runs/g9q-cd2030/PREREG.txt 7a68bf3e, scripts/netv2_g9q/cd2030-driver.sh 6fbba5a4):
+  Branch point = G9q's FIRST 5M checkpoint >= 2,700,000,000 steps = ckpt_02700033196.pt (2,700,033,196 steps, written
+  16:59:16Z 11-27 in job 1552742's live dir /tmp/ws-netv2-1552742/run/G9q/checkpoints/, md5 aba7d1f5). The driver takes
+  the earliest checkpoint >= 2,700M among the keep dir and the live dir, and it refuses a branch point at
+  2,700,033,196 whose md5 is not aba7d1f5. That file was copied node-locally, before this text and before the branch,
+  to /tmp/ws-netv2-1552742/cd2700-keep/ckpt_02700033196.pt (md5 aba7d1f5, identical to the source). The driver copies
+  the chosen file to runs/g9q-cd2700/branch-point-<S>.pt (md5 in STATUS).
+  ONE INLINE_CMD of job 1552742 (A30, clapper; ends 2026-11-29 10:55Z; G9q's trainer is stopped meanwhile, ~45–60 min):
+  G9q's live trainer argv as recorded at the branch (runs/g9q-cd2700/trainer-argv.{bin,txt}) + the branch's own run /
+  pool dirs (a copy of G9q's local pool; snapshots and frozen bests newer than S moved out) + --resume <branch point>
+  --cooldown-start S --total-steps S + 5,000,000 --final-lr-frac 0.1 (cosine 7e-5 -> 7e-6) --guard-entropy-min 0.35;
+  limit 2 h (timeout -s INT).
+  Final net: runs/g9q-cd2700/final/<steps, 11 digits>.pt (r--; md5 in runs/g9q-cd2700/STATUS "final at ... (md5 ...)").
+  Refusals (runs/g9q-cd2700/FAILED, nothing queued): no read-only PREREG with the pinned md5; trainer argv with an
+  --lr-schedule flag or without --guard-ptop-max 0.6; not exactly one trainer, or its parent is not the job script;
+  any of INLINE_CMD / INLINE_CMD.running / HOLD / WAIT_FOR / CHAIN_STOPPED / PARKED in runs/r1; no top-level
+  final_model.pt; less than 3 h left in job 1552742. No final, or a final < S + 5M steps => FAILED. Stop before the
+  SIGINT: touch runs/g9q-cd2700/CD_STOP.
+  G9q main resumes afterwards (restart in place, same allocation). The driver verifies the relaunch exactly as for
+  cd@2030: a new 'v2 trainer:' line; the relaunched argv equals the recorded one with the --resume values masked, the
+  last --resume = $LOCAL/run/G9q/final_model.pt; the first 'upd' line after it continues the step counter
+  (0 < steps - saved < 200,000); then re-touches runs/r1/restart. A failed relaunch check writes
+  runs/g9q-cd2700/relaunch/FAILED (alert).
+  Driver: scripts/netv2_g9q/cd2700-driver.sh (= cd2030-driver.sh 6fbba5a4 with S_MIN, dirs, names, PREREG md5 and the
+  keep dir + branch-point md5 pin changed; a setsid step in job 1552742, run from a node-local copy). The step is
+  started with srun --propagate=CORE,NOFILE,STACK so the login shell's nproc 40 is not copied onto clapper.
+
+READING R2700 (a measurement with one reading; it gates F2700 and nothing else):
+  A = G9q-cd@2700 (the one file in runs/g9q-cd2700/final/, md5 = the STATUS line), B = G9q-cd@2030
+  runs/g9q-cd2030/final/02035041391.pt (md5 55940b3f); both raw at T 0.5; duplicate pairs (teams swapped),
+  gen9randombattle, fastenv in-process; harness scripts/netv2_cmp_step.sh (md5 a80c7da2, unmodified; its "G9s" label
+  = A, "G9p" label = B; STEP 0 = no step constraint: each side's dir holds only its one net) with wsp's sequential
+  design runs/cmp/seq-gain.json (md5 f12fec7c: theta0 50 -> theta1 52%, alpha 0.025 per one-sided test, power 0.8,
+  looks every 100 pairs, n_max 2400 pairs = 4800 games; the boundaries meet at n_max, so each test decides). Both
+  one-sided tests run on the same pairs; the nested pair-id order is the reading of record (round-robin alongside).
+  Same harness, design and rule as R2030 and R1350. Seed 8270061, NEW (grep check below).
+  READING: SUCCESS iff the test "cd2700 > cd2030" SUCCEEDS (its 95% repeated CI excludes 50% from above, i.e. the
+  lower 95% bound > 50%; valid at any look) => IMPROVING: G9q-cd@2700 is the NEW DEPLOYMENT-NET CANDIDATE and F2700
+  is released. Otherwise NOT SHOWN, stated with the reason: "cd2700 > cd2030" FUTILITY (a gain of >= 2 points is
+  unlikely) and whether "cd2030 > cd2700" SUCCEEDED (cd2700 weaker: a warning about the main run, for main);
+  cd@2030 stays the candidate and F2700 is cancelled (not played).
+  Reported with seq_monitor's median-unbiased estimate + 95% CI and the naive repeated CI at the decision look, and the
+  all-pairs merge line.
+  Placement: the chain scripts/netv2_g9q/r2700-chain.sh is a 1-CPU setsid step in G9q's job 1552742 (ends 2026-11-29
+  10:55Z); it waits <= 10 h for the final (FAILED if runs/g9q-cd2700/FAILED appears first), then runs the unmodified
+  harness as an srun --overlap step (6 CPUs, 14G, the job's GPU, 5 workers, limit 6 h) in the RUNNING ws-data-host
+  job with the most time left, which must have >= 1.5 h left (else it waits <= 24 h for one). The host at arming is
+  1553022 (ends 2026-11-29 18:14Z); its successor 1557855 is pending on that dependency. If that host job ends during
+  the h2h, the chain starts the harness once more in the next host job: the harness skips the 100-pair shards already
+  complete (written atomically, fixed per-shard seeds), so the pairs and the looks are exactly those of an
+  uninterrupted run. A second loss, a harness error or the 6 h limit => runs/g9q-cd2700/r2700/FAILED.
+
+CONFIRMATION F2700 (fixed n, no looks, nothing pooled in; = runs/conf2030 F2030 with the net and the seed changed):
+  raw G9q-cd@2700 (the same file and md5 as R2700's A) vs FOUL PLAY GEN9, 1000 games (500 pairs), Foul Play at a FIXED
+  200,000 MCTS iterations per 1000 ms state (2 states x 200,000 normally, 4 x 100,000 early; 1,000 on a single-option
+  state), through wsp's fixed-iteration launcher
+  /vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/code/fp9_iters.sbatch (md5 82a207a6 = data's fp9 harness 7476be8b + the
+  iteration budget; K = 20 Foul Play instances x 50 games, parallelism 1) with fp_fixed_iters.py (f9c32cdf) and its
+  iteration check fp_iters_check.py (a1ff4886): a logged per-state count other than those voids the run
+  (ITERS_MISMATCH => FAILED-ii, not replayed). Invoked as wsp's fpcal_rerunL.sbatch does:
+  `cd $C && SLURM_SUBMIT_DIR=$C bash fp9_iters.sbatch NET 1000 --gen 9 --seed 8270222 --fp-iters 200000 --temperature 0.5`
+  (run dir /vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/runs/foulplay-net-<date>-<job>-200000/, the launcher's own
+  location); 95% interval from the pair means (the harness's result.txt line).
+  INFRASTRUCTURE VOID: if the harness exits with "Foul Play instance i did not start" after websocket "timed out during
+  handshake" lines and 0 games played, the attempt is VOID (runs/conf2700/VOID-1, STATUS) and is replayed ONCE,
+  automatically, in the same job with the same seed and settings. A second void => FAILED-ii (nothing read).
+  ONE slot job (24 CPUs, `training`, --time 8:00:00), scripts/netv2_conf2700/conf2700.sbatch, submitted now HELD
+  (sbatch --hold, no dependency: the slot is free and nothing else is queued for it); ledger CLAIM line in
+  $C/LEDGER-OUTBOX.md at submission (under its flock). r2700-chain.sh releases it (scontrol release) on R2700 SUCCESS
+  and cancels it (scancel; WITHDRAWN line to the outbox) on NOT SHOWN; on an R2700 FAILED it stays held for main. The
+  job itself refuses to play unless runs/g9q-cd2700/READING.txt says SUCCESS and the net's md5 matches (FAILED-net,
+  RELEASE line). RELEASE line to $C/LEDGER-OUTBOX.md at the end. ETA ~2 h of games.
+  READING: "the raw net beats Foul Play gen9 at 200k iterations" CONFIRMED iff the lower 95% bound > 50%; else NOT
+  CONFIRMED (stated with the point estimate and interval). Quoted alongside for context only (not a paired test, no
+  difference claim): cd@2030 60.8 [57.9, 63.7] at a fixed 200k iterations (g9q-32).
+
+WHAT EACH OUTCOME MEANS
+  - R2700 SUCCESS and F2700 CONFIRMED => G9q-cd@2700 is the new deployment-net candidate (raw benchmark net in place of
+    cd@2030). Adopting lookahead2 on it is an LA2-style follow-up (fastenv), not part of this text.
+  - R2700 SUCCESS but F2700 NOT CONFIRMED => the net-vs-net gain did not carry to Foul Play; no switch; main decides.
+  - R2700 NOT SHOWN => cd@2030 stays the candidate; G9q keeps training (constant lr); F2700 is not played.
+  - Any FAILED => nothing is read; the stage is rerun under this same pre-registration (new attempt, same seeds) by
+    main's decision.
+  The readings go to the orchestrator, numbers re-read from the files.
+
+Seeds 8270061 (R2700) / 8270222 (F2700), NEW: grep-checked 2026-11-27 ~20:00 UTC as whole words in the record files
+  under porygon-ws-{netv2,data,fastenv,wsp} (scripts, council, PREREG/RESULT/READING/VERDICT/STATUS) and in the
+  laptop's .orchestra/, docs/ and scripts/: no hit.
+Outputs: runs/g9q-cd2700/{STATUS, FAILED, final/, branch-train.log, trainer-argv.*, relaunch/}, runs/g9q-cd2700/r2700/
+  {STATUS, RESULT.txt, NETS.txt, run.log, FAILED}, runs/g9q-cd2700/READING.txt (r--); runs/conf2700/{STATUS,
+  RESULTS.txt (r--), FAILED-<stage>, VOID-<n>}, run dir(s) in porygon-ws-wsp/fpcal/runs/foulplay-net-*-<job>-200000/.
