@@ -181,3 +181,4 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
   check-in's STEPCAP alert (1,994.7M at 12:41Z, ~1.5k sps). The trainer stopped at 2e9 and restarted in place at 13:42:29Z in
   job 1567793 (A40) with `--total-steps 3000000000`: upd 48106 @ 2,000,395,036. Restart flags of g9 / r1 / g4r1bf re-set after
   checking that each trainer had resumed at the next update after its hand-over.
+- 2026-12-05 ~15:00Z — netv2.env v24a (md5 74f8b3a3), comment only: v24's cap line reworded to "G9-P4's step cap", the form the check-in brief parses (it had fallen back to the global 1e9 and raised a false STEPCAP alert).
