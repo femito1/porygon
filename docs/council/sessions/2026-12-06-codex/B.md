@@ -92,6 +92,18 @@ Under a single transitive Elo model, `P = 1 / (1 + 10^(-Δ/400))`: Δ216 gives *
 
 Recommendation: keep FP@200k as one fixed yardstick; add raw-net and search opponents, a frozen opponent matrix, unseen seeds, and direct Jaxcalibur evaluation when available. Report budgets and metagame/server versions. Do not train or distill Jaxcalibur games. The user-account challenge remains a separate account-authorized operation under standing rules.
 
+### Fresh external-source correction: MissingNo.Zero, December 1
+
+Fresh `websearch.web_fetch` of https://github.com/nickgreenquist/missingno-zero on 2026-12-06 returns the December 1 README. Its latest self-reported gen9 results are **71.4% ± 3.0 without search and 81.2% ± 2.6 with search**, about 900 battles per column, and peak ladder Elo 2529. The repository's previous 66.7% raw-net comparator and statements that MissingNo.Zero has no gen9 search are stale. The current README says code and weights remain unreleased.
+
+These are external author reports, not our measurements. The README says a fixed FP search budget but gives no exact iteration count, version, paired-seed protocol, or directly matched server/metagame setup. Its plus/minus intervals need not use our duplicate-pair estimator. Consequently, 81.2% does **not** establish an apples-to-apples 20-point advantage over our roughly 61% at FP@200k, and crossing 75% on our harness would not demonstrate that we surpass this agent or Jaxcalibur. Nor does this result prove MissingNo.Zero is stronger than Jaxcalibur. It establishes that Jaxcalibur's status as the strongest comparator should be revisited rather than presumed.
+
+The 9.8-point raw/search difference is descriptive across its two columns, with no stated paired covariance here. It strengthens the case that search can add meaningful strength to a strong policy in some implementation; our own small lookahead gains do not establish a universal ceiling. It does not identify which search mechanism would transfer.
+
+The README also reports post-optimization gen9 random-battle throughput around **340 games/s using a three-times-larger network on one GPU**, versus about 30 in its stated pre-optimization setup (11×), and roughly $0.57 per million games. Hardware, decisions per game, exact timing inclusion, and optimization details are unspecified; its campaign table separately reports around 64 games/s under another setup. These figures support investigating pipeline efficiency, but neither 11× our throughput nor the same dollar cost nor the same trained strength follows. Use decisions/s, games/s, GPU model, CPU count, learner fraction, and held-out strength per GPU-hour on a pinned recipe before making compute claims.
+
+Updated practical bar: our fixed-budget FP benchmark remains a stable internal axis; approaching world-best requires direct or cross-play evidence against both leading closed agents, alongside a frozen opponent matrix and public-ladder evidence under matched rules. Seventy-five percent is a provisional milestone, not a certificate of world-best strength.
+
 ## Why short games need a different question
 
 `dg-08` reports 53.4% below 25 final turns versus 64.6% in longer games; `la2-len1` short search gain is -3.0 ± 7.7 points in just 133 pairs. These show a descriptive pattern, not that search cannot help or that game length causes errors. Policy, team imbalance, and outcome all affect final duration; conditioning on duration can create selection bias. Faster wins can even lower the measured short-stratum win rate depending on how games move between strata.
