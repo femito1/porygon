@@ -530,3 +530,16 @@ Main lessons, each backed by rows here:
 | v2g4-13 | R1b-F hold #1: guard trip @390.2M vs R1b-F@300M (R1b-F trip @390.2M vs R1b-F @300M) | 49.9 [47.9, 51.9] | null | CONTINUE (not clearly worse; not better) |
 | ns-20 | LA2-FP Q2: paired gain of lookahead2 over the raw net vs Foul Play (lookahead2 - raw (points) vs ) | 1.3 [-2.71, 5.31] | null | NOT SHOWN |
 | ns-21 | scale gate T2: lookahead2 vs deepen D1 (1,024 extra leaves) (lookahead2 (cd@805) vs deepen D1) | 49.13 [45.41, 53.21] | null | FUTILITY: 1x not shown worse than lookahead2 (naive 48.50 [45.03, 51.97]) |
+
+
+## December 6 recovery audit (new evidence; older headlines retained)
+
+| id | date | measurement | result and interpretation | source |
+|---|---|---|---|---|
+| g9q-35 | 2026-12-05 | R3915, cd@3915 vs cd@2030, raw T0.5, 1000 duplicate pairs | **53.18 [51.07,55.26]** [M], median-unbiased stage-wise95%; SUCCESS look10. New candidate, no automatic production/search promotion | `/vol/bitbucket/fr1226/porygon-ws-netv2/runs/g9q-cd3915/READING.txt`, PREREG2c748752, checkpoint e97b48fb |
+| g9q-36 | 2026-12-05 | F3915, raw cd@3915 vs FP gen9 fixed200k, seed8273916 | **61.34 [58.39,64.29]** [D from raw pair scores], 494 completepairs/989 completedgames. Historical wrapper:61.3[58.4,64.2], CONFIRMED. **Fixed-n deviation:** nominal1000games not completed; no paired improvement claim versus60.8% cd@2030 | `/vol/bitbucket/fr1226/porygon-ws-netv2/runs/conf3915/RESULTS.txt`, job1575347; independent audit below |
+| c3-audit01 | 2026-12-06 | Independent audit of all planned F3915 pair IDs and valid outcomes | **INCOMPLETE_OR_INVALID** [M]:5 absentpairs495–499, singleton494,11missinggames; one no_accept. Planned1000-game score identification bounds60.6%–61.7% [D], not a confidence interval. Existing historical result is preserved with this caveat | `docs/council/sessions/2026-12-06-codex/evidence/F3915-audit.json`; `scripts/research/audit_fixed_benchmark.py` |
+
+F3915 exact pair statistics:179won-both,248split,67lost-both; pairmean=(179+248/2)/494=61.336%. Interval=mean±1.96·sample_sd/√494. Missing-outcome bounds use606observedwins and11missingoutcomes over1000plannedgames. The unchanged deployed LA2 bot's last measured result remains ns-32; LA2(cd@3915) was not measured by this audit.
+
+- **c3-length01** (2026-12-06): F3915 final-length split,168/330wins below25turns (**50.91%**) versus438/659 (**66.46%**) at least25turns [D from raw counts]. Incomplete nominal1000-game run; descriptive per-game groups, not a causal or paired treatment effect; different teams from dg-08. Source: `docs/council/sessions/2026-12-06-codex/evidence/F3915-length.json`.

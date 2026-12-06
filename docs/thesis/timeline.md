@@ -182,3 +182,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
   job 1567793 (A40) with `--total-steps 3000000000`: upd 48106 @ 2,000,395,036. Restart flags of g9 / r1 / g4r1bf re-set after
   checking that each trainer had resumed at the next update after its hand-over.
 - 2026-12-05 ~15:00Z — netv2.env v24a (md5 74f8b3a3), comment only: v24's cap line reworded to "G9-P4's step cap", the form the check-in brief parses (it had fallen back to the global 1e9 and raised a false STEPCAP alert).
+
+- 2026-12-06 — User requested a new two-Codex adversarial council. Recovered K0–K6 and December5cooldown evidence; confirmed live trainers healthy. R3915 SUCCESS53.18[51.07,55.26] versuscd2030; F3915 measured61.34[58.39,64.29] versusFP@200k, but independently audited as494/500completepairs and989/1000games. Historical CONFIRMED wrapper verdict retained with protocol caveat. New research-only joint-type Bayesian solver and strict fixed-n audit implemented; actual-update K7 diagnostic prepared. No production player or live training configuration changed. See `docs/council/sessions/2026-12-06-codex/PORTFOLIO.md`.
