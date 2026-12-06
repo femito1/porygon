@@ -134,3 +134,9 @@ audit regression checks, bound the recorded run to the registered counts, seeds 
 hashes, ran deterministic and mixed-policy engineering checks on the pinned simulator,
 and launched the CPU-only registered pilot. The engineering records remain separate from
 pilot outcomes. [Execution record](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
+
+Codex preserved the failed first pilot, traced its rejected switch to hidden trapping,
+and verified the revised handling on the exact battle from the incident before starting
+a fresh seed. Codex also recounted archived Lookahead2 search cost by public turn, added
+a tested optional cutoff and designed its fixed-budget comparison with Foul Play.
+[Cost analysis and proposed comparison](../council/sessions/2026-12-06-codex/FOUL-PLAY-EARLY-SEARCH.md).

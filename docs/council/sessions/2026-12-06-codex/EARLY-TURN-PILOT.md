@@ -88,3 +88,23 @@ continuation records in the live log. Those counts are progress only.
 The fixed experiment covers one within-family matchup. Results for the
 Foul Play matchup require a separate evaluation. [Launch evidence](evidence/early-turn-pilot-launch.json) ·
 [Binding protocol](../../../../scripts/netv2_early_turn/PILOT-PREREG.md).
+
+## Hidden trapping and fresh pilot, 2026-12-06 20:14 UTC
+
+The first run finished 100 originals and attempted all 4,704 continuations. Showdown
+rejected the alternate switch at game 68, turn 10, in all eight alternate branches. Its
+strict audit therefore failed and produced no score estimate. The original records and
+protocol remain available. [Failure and recovery evidence](evidence/early-turn-trap-incident.json).
+
+The revised protocol estimates the outcome of proposing an action in the actual client
+protocol. When a root switch triggers a confirmed hidden trap, the frozen policy receives
+the corrected request and plays from it. An accepted opposing action stays committed. An
+unrelated forced rejection still fails the run. A first preflight exposed that the tracker
+can clear its notification flag despite a live corrected request. The final gate verified
+the actual pending choice, corrected mask and terminal continuation for the original
+failure case against the pinned November simulator.
+
+Fresh seed 8264704 started after that gate on the existing CPU data host. It has the same
+100 originals, eight replicates per action, models, caps and fixed completeness audit.
+Canonical run directory is `/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-pilot-v2-recovery-20261206`.
+[Revised protocol](../../../../scripts/netv2_early_turn/PILOT-V2-PREREG.md).

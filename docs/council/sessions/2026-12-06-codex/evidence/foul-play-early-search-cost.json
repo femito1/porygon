@@ -1,0 +1,58 @@
+{
+  "source": [
+    {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/arm-1/block-1/gate.jsonl",
+      "sha256": "9b494b289925c3622c0242a169ea24f31c787b0c32a174ff9e5358c9ede6247d"
+    },
+    {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/arm-1/block-2/gate.jsonl",
+      "sha256": "95ad8af46ed4a78c9a88ceb3ef9d3203700782fce5fa6cd59d9d67ce7a702863"
+    },
+    {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/arm-1/block-3/gate.jsonl",
+      "sha256": "35d7262c228f978c449a1466ad6bc6572c4864535c2ba72b6ec9156f90a4f450"
+    },
+    {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/arm-1/block-4/gate.jsonl",
+      "sha256": "9a6f88bcfe78413b80d1e499b7504585a91ed28c49f3f38963fcab93381b5e99"
+    },
+    {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/arm-1/block-5/gate.jsonl",
+      "sha256": "990eb54ed1766a947de56d9d86fb755b534fa1ea60a967a858e6977a3dc9e998"
+    }
+  ],
+  "all_turns": {
+    "searches": 35076,
+    "overrides": 7470,
+    "search_elapsed_s": 65517.89100000037,
+    "engine_cpu_s": 45378.009999999995
+  },
+  "by_inclusive_turn": {
+    "5": {
+      "searches": 5691,
+      "overrides": 1218,
+      "search_elapsed_s": 12957.648000000014,
+      "engine_cpu_s": 12323.221000000005
+    },
+    "10": {
+      "searches": 11486,
+      "overrides": 2513,
+      "search_elapsed_s": 24840.799000000126,
+      "engine_cpu_s": 22154.10600000006
+    },
+    "15": {
+      "searches": 17197,
+      "overrides": 3761,
+      "search_elapsed_s": 35641.82299999977,
+      "engine_cpu_s": 29764.22500000006
+    },
+    "20": {
+      "searches": 22345,
+      "overrides": 4835,
+      "search_elapsed_s": 44628.84300000004,
+      "engine_cpu_s": 35214.70000000005
+    }
+  },
+  "scope": "logged full-search trajectories from historic LA2-2030 vs FP200",
+  "manifest": "kind: netsearch-slot la2fp200\njob: 1552890 on dove01 (24 cpus; cpuset 0-23), started 2026-11-23T21:59:22Z\nplan: /vol/bitbucket/fr1226/porygon-ws-fastenv/runs/la2-2030/fp-run/plan.env sha256 2e43fddc41bf3f34\n  | NAME=la2fp200\n  | GEN=9\n  | TAG=8233792\n  | NETV2_DIR=/vol/bitbucket/fr1226/porygon-ws-fastenv/frozen/netv2-fba02fb-20261110\n  | OPP='foulplay:ms=1000,parallelism=1,iters=200000'\n  | ARMS=('lookahead:/vol/bitbucket/fr1226/porygon-ws-fastenv/nets/g9q-cd-2035.04M.pt,margin=0.0025,temperature=0.5,worlds=8,workers=11,leaf_device=cuda')\n  | BLOCK_PAIRS=100\n  | BLOCKS=5\n  | CONC=8\n  | FUTILITY=\n  | MIN_CPUS=24\n  | BLOCK_TIMEOUT_MIN=300\nfastenv commit: 8093ece; code sha256 (src *.py, scripts/fastenv *.py *.sh): 3e3d43b906c5495b\nnetv2 src: /vol/bitbucket/fr1226/porygon-ws-netv2/src/porygon (commit fba02fbd7349dd53360da227acba4d6dc3879d72), copy sha256 8a1f7f824ea2e026\nshowdown: /vol/bitbucket/fr1226/porygon-ws-fastenv/.showdown-eval\n  | copied 2026-11-09T22:45:59Z from /vol/bitbucket/fr1226/porygon-ws-netv2/.showdown-eval (rsync -a --exclude .git)\n  | smogon/pokemon-showdown 7b02eb39878f4b486f658a752b38c161379bd352 + patches/showdown-duplicate-battles.patch (porygonDuplicate in dist/server/room-battle.js: 2)\n  | code sha256 (dist config data sim lib server, minus config/chat-plugins/seasons.json): 95a0414e26cfd185\n  | node_modules -> /vol/bitbucket/fr1226/gloria/pokemon-showdown/node_modules (absolute; the source copy links ../pokemon-showdown/node_modules, i.e. netv2's pokemon-showdown at 7b02eb3: same package-lock.json sha256 3c7f0153f8b5 as gloria's)\n  code sha256 now: 95a0414e26cfd185\nengine: /vol/bitbucket/fr1226/gloria/.engine-gen9/poke_engine/poke_engine.cpython-312-x86_64-linux-gnu.so sha256 7965d8b335b716f7\npython: /vol/bitbucket/fr1226/gloria/.venv/bin/python (3.12.16 torch 2.14.1+cu126)\nfoulplay: /vol/bitbucket/fr1226/foul-play commit 8f541f80f91f960603673796559f796b10ccf0fb (dirty: 2 files); venv /vol/bitbucket/fr1226/foul-play/.venv-gen9 (Python 3.12.16); PYTHONPATH=/vol/bitbucket/fr1226/gloria/.engine-gen9:/vol/bitbucket/fr1226/gloria/src\n  search-time-ms 1000, search-parallelism 1, 8 instances per block; login patch: patched for the Porygon benchmark\n  FIXED 200000 iterations per 1000 ms of nominal budget: launcher /vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/code/fp_fixed_iters.py md5 f9c32cdf9b597f73781b1beae280291a, check /vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/code/fp_iters_check.py md5 a1ff4886f5dc67720e4a421cd5659327\n  poke_engine for Foul Play: /vol/bitbucket/fr1226/gloria/.engine-gen9/poke_engine/__init__.py\nformat: gen9randombattle  seed tag: 8233792 (block j: server seed 8233792b<j>)  block: 100 pairs x 5 blocks, 8 concurrent  futility: none (fixed n)\nspec: foulplay:ms=1000,parallelism=1,iters=200000\nspec: lookahead:/vol/bitbucket/fr1226/porygon-ws-fastenv/nets/g9q-cd-2035.04M.pt,margin=0.0025,temperature=0.5,worlds=8,workers=11,leaf_device=cuda\n  file: /vol/bitbucket/fr1226/porygon-ws-fastenv/nets/g9q-cd-2035.04M.pt 94928257 bytes, mtime 2026-11-23 14:59:47.869897117 +0000 sha256 de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6\n  check: leaf net device cuda:0 lookahead workers 11 net gen 9 pool workers 11 \n"
+}

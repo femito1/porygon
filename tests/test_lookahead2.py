@@ -108,3 +108,40 @@ def test_parse_spec():
         la.parse_spec("lookahead:x.pt,ms=1000")
     with pytest.raises(AssertionError):
         la.parse_spec("netsearch:x.pt")
+
+
+def test_search_window_includes_cutoff_and_leaves_later_net_action(monkeypatch):
+    import asyncio
+    import logging
+    from collections import Counter
+    from types import SimpleNamespace
+
+    from poke_env.battle import Battle
+    from poke_env.environment import SinglesEnv
+    from porygon import netsearch
+
+    player_class, _ = la._player_classes()
+    net = object()
+    mask = np.array([1, 1])
+    monkeypatch.setattr(netsearch, "net_forward", lambda *_: (np.array([0.8, 0.2]), mask, 0.5))
+    monkeypatch.setattr(SinglesEnv, "action_to_order", lambda action, *_, **__: int(action))
+
+    async def search(*_, **__):
+        return SimpleNamespace(rows=[0, 1], x=np.array([0.0, 1.0]), q=np.array([0.4, 0.6]),
+                               leaves=2, failed_worlds=0)
+
+    monkeypatch.setattr(la, "lookahead", search)
+    player = SimpleNamespace(net=net, leaf_net=net, through_turn=15, margin=0.0025,
+                             net_move=lambda _: 0, stats=Counter(), la_pool=None, rng=None,
+                             _weather_first_seen=lambda _: None, worlds=8, min_prob=0, iters=1000,
+                             batch=2048, last_action={}, on_gate=lambda *_: None)
+    battle = Battle("test-window", "p1", logging.getLogger(__name__), 9)
+    battle._turn = 15
+    assert asyncio.run(player_class.choose_move(player, battle)) == 1
+    battle._turn = 16
+    assert asyncio.run(player_class.choose_move(player, battle)) == 0
+    assert player.stats["searched"] == 1
+    player.through_turn = None
+    assert asyncio.run(player_class.choose_move(player, battle)) == 1
+    assert player.stats["searched"] == 2
+    assert la.parse_spec("lookahead:x.pt,through_turn=15")[1]["through_turn"] == 15

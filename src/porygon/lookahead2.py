@@ -433,7 +433,10 @@ def _player_classes():
         def __init__(self, net: Any, *args: Any, leaf_net: Any = None, margin: float = DEFAULT_MARGIN,
                      temperature: float = 0.5, deterministic: bool = False, worlds: int = 4, workers: int = 11,
                      min_prob: float = 0.0, iters: int = SOLVE_ITERS, batch: int = 2048, seed: int | None = None,
+                     through_turn: int | None = None,
                      **kwargs: Any):
+            if through_turn is not None and through_turn < 1:
+                raise ValueError("through_turn must be positive")
             super().__init__(None, *args, prior_weight=0.0, samples=worlds, workers=workers, eval_config="stock",
                              seed=seed, **kwargs)
             assert int(net.gen) == S.GEN_NUM in (4, 9), (f"lookahead2 runs gen4 or gen9 with PORYGON_GEN = the net's gen "
@@ -442,6 +445,7 @@ def _player_classes():
             self.leaf_net = (leaf_net or net).eval()
             self.margin, self.temperature, self.deterministic = float(margin), float(temperature), deterministic
             self.worlds, self.min_prob, self.iters, self.batch = int(worlds), float(min_prob), int(iters), int(batch)
+            self.through_turn = through_turn
             self.la_pool = LookaheadPool(workers)
             self.np_rng = np.random.default_rng(seed)
             self.stats.update(overrides=0, gaps_undefined=0, leaves=0, failed_worlds=0, la_seconds=0.0)
@@ -461,7 +465,8 @@ def _player_classes():
                 return self.choose_random_move(battle)
             a_net = action = self.net_move(probs)
             self.stats["decisions"] += 1
-            if mask.sum() > 1 and self.margin != math.inf:
+            in_search_window = self.through_turn is None or battle.turn <= self.through_turn
+            if in_search_window and mask.sum() > 1 and self.margin != math.inf:
                 t0 = time.perf_counter()
                 try:
                     res = await lookahead(self.la_pool, self.leaf_net, battle, self._weather_first_seen(battle),
@@ -525,12 +530,12 @@ def __getattr__(name: str):  # porygon.lookahead2.LookaheadPlayer, built lazily
 
 
 SPEC_FLOATS = {"margin", "temperature", "min_prob"}
-SPEC_INTS = {"worlds", "workers", "seed", "iters", "batch"}
+SPEC_INTS = {"worlds", "workers", "seed", "iters", "batch", "through_turn"}
 
 
 def parse_spec(spec: str) -> tuple[str, dict[str, Any], dict[str, str]]:
     """`lookahead:NET[,margin=M][,temperature=T][,deterministic=1][,worlds=K][,workers=N][,min_prob=P][,iters=I]
-    [,batch=B][,seed=S][,device=D][,leaf_device=D][,log=PATH]` -> (NET, player kwargs, {device, leaf_device, log})."""
+    [,batch=B][,seed=S][,through_turn=N][,device=D][,leaf_device=D][,log=PATH]` -> (NET, player kwargs, devices/log)."""
     base, _, rest = spec.partition(",")
     kind, _, path = base.partition(":")
     assert kind == "lookahead" and path, f"not a lookahead spec: {spec}"

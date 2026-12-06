@@ -27,15 +27,18 @@ Source`d2a231a`, frozen-fastenv source`8755af2`; [captured evidence](../../docs/
 `pilot.py` uses the clone helper to compare a sampled focal action with the strongest different
 action under its legal policy logits. The Node host holds the private simulator state and sends
 each actor only its encoded first-person observations. `audit.py` checks completeness and reports
-paired terminal scores by original battle and turn. [Registered protocol](PILOT-PREREG.md).
+paired terminal scores by original battle and turn. [Current protocol](PILOT-V2-PREREG.md).
 
 ```sh
 PYTHONPATH=src PORYGON_PS=/path/to/pinned/showdown python scripts/netv2_early_turn/pilot.py \
   --focal /path/to/focal.pt --opponent /path/to/opponent.pt \
-  --seed 8264703 --games 100 --replicates 8 --batch 32 --out pilot.jsonl
+  --seed 8264704 --games 100 --replicates 8 --batch 32 --out pilot.jsonl
 python scripts/netv2_early_turn/audit.py pilot.jsonl
 ```
 
 The pinned runtime passed two identical repeats with one original battle and 12 continuations.
 A separate ten-game check against the cooled incumbent completed 120 continuations in 43.63 seconds.
-The registered cluster run started at 19:48 UTC. [Execution record](../../docs/council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
+The first registered run used seed 8264703 and failed on a hidden-trap switch. Reproduce that
+run from commit `3fdcf4f` and its [original protocol](PILOT-PREREG.md). The revised run keeps the
+terminal score after a confirmed corrected-request retry and uses fresh seed 8264704.
+[Execution record](../../docs/council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
