@@ -1,3 +1,5 @@
+> Historical shared brief, frozen around 2026-11-28. For the December 6 two-Codex council, use [the recovered evidence and revised portfolio](sessions/2026-12-06-codex/PORTFOLIO.md). The75–78%Jaxcalibur proxy and66.7%MissingNo.Zero comparator below are historical, not current validated targets.
+
 # Council brief — Porygon (shared, identical for every member)
 
 Facts only, as of 2026-11-28. Every number cites a row id in `docs/thesis/data/results.csv` / `docs/thesis/results.md`

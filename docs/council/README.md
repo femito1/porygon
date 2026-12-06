@@ -1,3 +1,9 @@
+# Current council record
+
+**2026-12-06:** The user explicitly requested a new two-Codex adversarial council. Findings, objections, implementation status and the bounded A16 experiment are in [the portfolio](sessions/2026-12-06-codex/PORTFOLIO.md) and [execution record](sessions/2026-12-06-codex/EXECUTION.md). This request supersedes the historical closure for that session. The old headless runner was not restarted.
+
+The runbook below is retained as history of the original council; its numbers and standing are not the current research brief.
+
 # Porygon research council — runbook (CLOSED)
 
 **Closed 2026-11-26, by the user.** Do not convene another session and do not run `council.sh`. This file is the record

@@ -12,7 +12,7 @@
 
 Launch is bounded to an existing A16 data-host allocation, with frozen code, source, checkpoint, Showdown pack and preregistration. Maximum total execution budget is two hours. Smoke and official data are separate. Both failures and successful completion must write durable status files. No main trainer or deployed player is changed.
 
-The adversarial review blocked the first draft because the runner did not enforce all registered recipe and restored Adam-group settings. Those checks must pass before launch. Actual launch state, manifest and result are appended below after verification.
+The adversarial review blocked the first draft because the runner did not enforce all registered recipe and restored Adam-group settings. Those checks were added and six focused K7 tests passed before launch. Actual launch state, manifest and result are appended below.
 
 K7 compares actual Adam updates; it cannot establish stronger battle play. The subsequent 100M-arm experiment is a reviewable design requiring an implemented independent-block collector and its own immutable preregistration. It is not automatically launched by a K7 mechanics pass.
 
@@ -23,3 +23,18 @@ Before K7 integration: 33 focused tests passed (21 Bayesian-game tests, 8 existi
 ## Continuing work
 
 Highest-value next question after K7 is an actual outer-rollout comparison with preserved inner optimization and equal-compute validation. The independent early-turn continuation harness and legal search observation adapter are designed but unimplemented. There is no claim of a new stronger policy, a completed long training fork or a world-best result.
+
+## Verified launch
+
+- Submitted and observed running on existing data-host job **1566900**, node **parrot**, step **1566900.3 / nv2-k7s0**; launcher PID1008209. At01:10UTC, **smoke passed and STATUS=OFFICIAL**. No new allocation was requested.
+- Remote run: `/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k7-actual-updates-20261206`. Launcher log: `/vol/bitbucket/fr1226/porygon-ws-netv2/logs/k7-actual-updates-20261206.out`. Completion artifacts: `VERDICT.txt`, `STATUS`, `official/metrics.json`; failure also writes `FAILED`.
+- Immutable deployment: `/vol/bitbucket/fr1226/porygon-ws-netv2/scripts/netv2_k7-codex-20261206`. Runner SHA256 `328f657f3dbdaf691a0d82476904832da3731718315e151b6d92b233748eb50f`; preregistration `b5aaef0f1f9e563e1f1b4cbfb51b0380c8adcaffd07ee71f94c24f2b4313c599`; launcher `7f7c0cecc1a12415343d010ff70c9d57c80ff8ffb2b43e2f7e74e1a2db66d138`. Per-run `MANIFEST.sha256` pins the copied continuing parent and frozen source files; `SHOWDOWN_SHA` pins the November pack.
+- The pipeline is cluster-side and will finish without this session. It is capped at7200seconds for smoke and official combined. A mechanics pass does not imply better battle strength.
+
+## Integrated verification
+
+- Main merge `c52e9ed`: prescribed repository suite **322 passed,38 skipped,7 deselected** in117.35seconds; separate K7 tests **6 passed** in2.24seconds. The skipped/deselected cases include unavailable live-service/engine requirements. No test failures.
+- At01:12:30UTC the remote smoke verdict was **MECHANICS-PASS**,44.31seconds on NVIDIAA16; official comparison was running. Parent SHA256 `ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3`; Showdown SHA `a78551b070769eb22e5261bb220d21153bf5788c`.
+- In smoke all three requested batch bounds exceed the2,048trainingrows and therefore produce the same one-step update; heldout KL0.000229601 is identical, as expected. The first arm had substantial warmup overhead, so its15.61seconds versus0.31seconds for later arms is **not** an optimizer-speed comparison. Official replicates rotate arm order.
+- Smoke's training sample had266validTera labels and **zero valid hidden-Tera labels**. This is a smoke sanity check, not a representative frequency estimate; it agrees with the previously audited target-censoring code.
+- Full official metrics and verdict are still pending at this verification. The pipeline is autonomous; no monitoring agent or laptop loop is left behind.
