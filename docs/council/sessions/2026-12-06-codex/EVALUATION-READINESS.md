@@ -14,4 +14,6 @@ Hydrogen Low supplied a read-only inventory on2026-12-06. The orchestrator revie
 
 The smallest useful early-game study is a public-turn-selected pilot with100–200 original battles,2–4 legal candidate actions each and several independent rollout seeds/opponent policies. Keep all continuations from one original battle in one statistical cluster. Use no final winner or final length to choose states. Report unselectable early-ending games, ambiguous action rankings and privileged-information diagnostics separately. Collection, legal-information boundaries and reproducible cloning must be checked before claiming action regret. A one-ply critic evaluation is useful for proposing actions but cannot independently validate itself.
 
-See `scripts/netv2_dense_tera/TRAINING-PLAN.md` for the immediate matched strength-trial preparation. A thirty-minute engineering smoke uses spare data-host capacity while the primary trainers continue.
+Update17:31UTC: the engineering smoke and real CLI/engine preflight passed; the matched training trial
+is running under `scripts/netv2_dense_tera/TRAINING-PREREG.md`. See [TRAINING-LAUNCH.md](TRAINING-LAUNCH.md).
+The early-turn continuation harness described here remains unimplemented.

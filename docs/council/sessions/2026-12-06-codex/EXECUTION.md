@@ -1,5 +1,10 @@
 # Execution record — 2026-12-06
 
+Latest status18:05UTC: the full matched treatment arm is running in existing A40 job1567793;
+the fixed8000-pair evaluation is held as1575733. [TRAINING-LAUNCH.md](TRAINING-LAUNCH.md)
+records the immutable artifacts, launch checks and cold-NFS performance issue. Earlier statements
+below that no full trial has started are historical. No new playing-strength result is available.
+
 ## Completed
 
 - Two independent Codex council members exchanged explicit objections and revised their proposals. Their reports retain disagreements and distinguish mechanics, proxy results and demonstrated strength.

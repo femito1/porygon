@@ -76,3 +76,11 @@ Morning recovery: K8 completed as a mechanics diagnostic; dense-Tera strict pari
 The request-authoritative correction subsequently passed its separately registered two-sample parity check (dense-tera-s1). The old failed result is retained. The CSV has294unique records; no playing-strength gain or trained-policy promotion is claimed.
 
 At13:09UTC the real-update/save/resume engineering smoke also passed (dense-tera-s2): four subprocesses,164072new decisions,791.62seconds, with exact model/Adam/counter restoration and correctly persisted arm flags. The CSV now has295unique records. [Matched-training preparation](../../scripts/netv2_dense_tera/TRAINING-PLAN.md) and [evaluation readiness](../council/sessions/2026-12-06-codex/EVALUATION-READINESS.md) document remaining work; no100Mstrength trial has started. The reduced-worker engineering runtime is not a production throughput estimate or a battle result.
+
+At17:31UTC the preregistered matched trial started on the existing A40 allocation [M, job1567793].
+The common1303-file opponent archive was copied and verified before launch. Treatment then control each
+run100M additional decisions plus5M cooldown from the same continuing parent, with Adam/EMA restored.
+The fixed8000-pair evaluation is job1575733, held until both finals pass validation. First treatment
+updates reached3,935,099,085decisions at17:55UTC [M]; cold-storage throughput was50 then73decisions/s,
+so the historical36.2–40.7GPU-hour estimate is provisional. There is no new strength result;
+the CSV remains295unique records. [Launch evidence and limitations](../council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md).

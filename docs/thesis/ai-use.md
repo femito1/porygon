@@ -97,3 +97,24 @@ Hydrogen Medium then made a bounded target-source correction and fixture update 
 Hydrogen Low subsequently inventoried existing evaluation and state-capture tools in a bounded read-only task. Codex reviewed the relevant code, clarified the nominal fixed-iteration schedule and documented why after-game ExIt selection cannot directly support an unbiased early-turn study. Raw response and reported usage are retained in `data/hydrogen-evaluation-inventory-20261206.json`. Codex prepared the engineering smoke runner, focused tests and draft matched-training plan; these are not new scientific strength results.
 
 A second short Hydrogen Low extraction identified the auxiliary-loss reductions and global clipping sites. Codex checked the formulas, added the distinction between clipping gradients and Adam parameter updates, and kept smoke readings descriptive. Metadata/report: `data/hydrogen-aux-gradient-inventory-20261206.json`; reviewed interpretation: council`AUX-GRADIENT-NOTE.md`. No loss coefficient, optimizer or live trainer was changed from this observation.
+
+Hydrogen subsequently drafted the common-pool freezer (84.95seconds) and dense-mode helper
+(421.10seconds). Codex reviewed and corrected the freezer, added read-back verification and
+regressions, and fixed mode/fixture/process-cleanup issues before integration. The mode task's
+tool status was SUCCESS, but its response only said pytest was launched and waiting: it is
+not evidence that its tests passed. A resume-helper attempt ended with quota ERROR after
+92.01seconds; its partial draft was not integrated or used. The original archive completed
+without needing a resume helper. Raw responses and tool-reported usage remain separate from
+historical totals: [freezer](data/hydrogen-pool-freezer-20261206.json),
+[mode](data/hydrogen-dense-mode-20261206.json), [quota failure](data/hydrogen-resume-pool-20261206.json).
+No further Hydrogen requests were made after that quota failure.
+
+Two bounded native Codex reviewers independently checked launch safety and statistical claims,
+exchanged objections and identified issues subsequently fixed before the full trial. Codex
+implemented the durable mode, process-exit certificates, held evaluation and exact seed audit,
+ran397passing repository/trial tests plus existing mock/argument checks, verified a real
+CLI/engine preflight, and activated the trial in the existing A40 allocation. Two later
+read-only council reviewers challenged the cold-NFS/cache explanation and recommended
+measurement before recipe changes. [Launch record](../council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md)
+separates measured engineering progress from unproven strength. Native Codex token usage
+was unavailable; no invented usage figure has been added.

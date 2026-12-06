@@ -17,6 +17,23 @@ copies and are skipped. Per-segment data: `data/lineage_segments.csv`; per-linea
 
 ## Overview (hand table; steps and times [M] from the logs, sums [D])
 
+### 2026-12-06 matched dense-Tera trial (live; not a strength result)
+
+[M] Existing A40 job1567793 saved G9-P4 at2,143,005,231decisions at17:29:48UTC and parked it.
+Treatment DTE started at17:31:54 from uncooled G9q3,935,015,913, restoring model/Adam/EMA/counters.
+Treatment then control each run100M plus5M cooldown, with isolated persistent pools initialized
+from the same verified1303-file archive. Only opponent-Tera auxiliary target source/coverage differs.
+Automatic completion/failure returns to G9-P4; successor1574753 preserves the allocation chain.
+Main G9q and gen4 are unchanged. Fixed8000-pair evaluation1575733 is held until both valid finals.
+
+[M] First two treatment updates:3,935,057,567 at17:46:20,50decisions/s;
+3,935,099,085 at17:55:35,73decisions/s. No guard trip observed through18:02UTC.
+The cold persistent opponent archive is under performance investigation; the historical
+36.2–40.7GPU-hour forecast [E] is not validated by these startup measurements.
+Registered protocol, hashes, review corrections and evidence: [launch record](../council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md).
+
+### Historical overview
+
 | lineage | gen | net (params [M]) | init | hardware (wall h [D]) | first → last [M] | steps reached [M] | mean steps/s [D] | status | result pointer |
 |---|---|---|---|---|---|---|---|---|---|
 | v1 main | 4 | v1 BattleTransformer 3,481,730 | random | RunPod RTX 3090 ≈ 13.8 [E] (0 → 60M); A30 115.0 | 10-19 ≈ 11:30 (pod) / 10-20 16:52 → 10-26 21:28 | 600.00M | 1,303 on A30 (job means 721–2,179) | finished; 500M = gen4 search prior | 400M/500M/600M models; `results.md` gen4 search vs Foul Play |

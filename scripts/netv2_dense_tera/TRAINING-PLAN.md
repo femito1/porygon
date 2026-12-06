@@ -1,5 +1,12 @@
 # Matched Tera-supervision trial: preparation, not a registered launch
 
+**Historical draft; superseded before launch.** The binding protocol is
+[TRAINING-PREREG.md](TRAINING-PREREG.md), including the corrected 24-bit evaluation seeds.
+The treatment arm started on 2026-12-06 at 17:31 UTC in existing A40 job1567793.
+See the [launch record](../../docs/council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md)
+for frozen artifacts, validation and actual progress. The draft below is retained as history;
+its proposed seed82637061 and statements that training has not started are superseded.
+
 Status2026-12-06: label parity and the separately registered real-update/resume smoke passed. The 100M experiment has NOT started. Freeze the final protocol, manifests and tested allocation-safe runner before collecting trial data. Do not use smoke models as trial parents.
 
 Update13:09UTC: engineering smoke PASSED all four update/save/resume subprocesses in791.62seconds,164072new decisions total. See council evidence`tera-training-smoke-summary.json` and thesis`dense-tera-s2`. This clears that engineering prerequisite only; the remaining launch requirements below still apply.
