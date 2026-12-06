@@ -1,0 +1,17 @@
+{
+  "source": "/vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/runs/foulplay-net-20261205-223918-1575347-200000",
+  "threshold": 25,
+  "conditioning": "final game length; descriptive only, not causal; incomplete nominal fixed-n run",
+  "bins": {
+    "below25": {
+      "games": 330,
+      "score_sum": 168.0,
+      "win_rate": 0.509090909090909
+    },
+    "atleast25": {
+      "games": 659,
+      "score_sum": 438.0,
+      "win_rate": 0.6646433990895296
+    }
+  }
+}

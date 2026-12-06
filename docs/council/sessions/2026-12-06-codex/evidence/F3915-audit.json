@@ -1,0 +1,32 @@
+{
+  "status": "INCOMPLETE_OR_INVALID",
+  "expected_pairs": 500,
+  "complete_pairs": 494,
+  "completed_games": 989,
+  "missing_games": 11,
+  "absent_pair_ids": [
+    495,
+    496,
+    497,
+    498,
+    499
+  ],
+  "incomplete_pair_ids": [
+    494
+  ],
+  "errors": [],
+  "pair_mean": 0.6133603238866396,
+  "pair_mean_ci95": [
+    0.5838652784917688,
+    0.6428553692815104
+  ],
+  "planned_score_missing_outcome_bounds": [
+    0.606,
+    0.617
+  ],
+  "result_status_counts": {
+    "loss": 383,
+    "win": 606,
+    "no_accept": 1
+  }
+}
