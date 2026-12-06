@@ -76,7 +76,7 @@ class FakeEnvFixture:
 
         # Executable mock python wrapper
         self.py_bin.parent.mkdir(parents=True, exist_ok=True)
-        self.py_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.py_bin.write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n', encoding="utf-8")
         self.py_bin.chmod(0o755)
         succ_py = self.nv2 / "bin" / "py-src-24c633f"
         succ_py.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
@@ -85,6 +85,9 @@ class FakeEnvFixture:
         # Immutable parent, prereg, common pool
         self.parent_sha = make_ro_file(self.parent, b"mock-parent-pt\n")
         self.pre_sha = make_ro_file(self.prereg, b"dense-tera-prereg-v1\n")
+        ps_input = self.exp / "simulator.js"
+        digest = make_ro_file(ps_input, b"fixture simulator")
+        self.ps_sha = make_ro_file(self.exp / "PS_BUILD.sha256", f"{digest}  {ps_input}\n".encode())
 
         self.pool_src.mkdir(parents=True, exist_ok=True)
         (self.pool_src / "frozen").mkdir(parents=True, exist_ok=True)
@@ -106,6 +109,7 @@ class FakeEnvFixture:
             "DTT_POOL_SHA": self.pool_sha,
             "DTT_PRE_SHA": self.pre_sha,
             "DTT_PY": str(self.py_bin),
+            "DTT_PS_SHA": self.ps_sha,
         }
         if overrides:
             cfg_vals.update(overrides)
@@ -200,6 +204,7 @@ def write_final(base_dir: Path, lin: str, step: int, mtime: float | None = None)
     ldir = base_dir / lin
     ldir.mkdir(parents=True, exist_ok=True)
     fin = ldir / "final_model.pt"
+    (ldir / "PROCESS_STATUS.json").write_text(json.dumps(dict(status="OK", counters=dict(steps=step))))
     fin.write_text(f"final {step}\n", encoding="utf-8")
     (ldir / "train.log").write_text(f"saved final_model.pt at {step:,} steps\n", encoding="utf-8")
     if mtime is not None:
@@ -385,6 +390,48 @@ nv2_dtt_release_eval
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "calls").read_text().splitlines() == ["released"]
     assert (tmp_path / "EVAL_RELEASED").read_text().strip() == "123456"
+
+
+def test_normal_frozen_best_rotation_survives_restart(tmp_path):
+    fx = FakeEnvFixture(tmp_path)
+    old = fx.pool_src / "frozen" / "best-03900000000.pt"
+    make_ro_file(old, b"old best")
+    fx.source_env(local=fx.local)
+    frozen = fx.exp / "pools" / "DTE" / "frozen"
+    (frozen / old.name).unlink()
+    (frozen / "best-03940000000.pt").write_bytes(b"new learned best")
+    result = fx.source_env(local=fx.local)
+    assert result["G9_MODE"] == "densetera" and not (fx.exp / "FAILED").exists()
+    assert (frozen / "best-03940000000.pt").exists()
+
+
+@pytest.mark.parametrize("kind", ["guard", "failed_process"])
+def test_mirrored_failure_is_seen_on_a_new_node(tmp_path, kind):
+    fx = FakeEnvFixture(tmp_path)
+    fx.source_env(local=fx.local)
+    mirror = fx.nv2 / "runs" / "g9" / "999000" / "DTE"
+    mirror.mkdir(parents=True)
+    if kind == "guard":
+        (mirror / "GUARD_TRIPPED").write_text("collapse\n")
+    else:
+        (mirror / "PROCESS_STATUS.json").write_text(json.dumps(dict(status="FAILED")))
+    result = fx.source_env(local=tmp_path / "fresh-node")
+    assert result["G9_MODE"] == "g9p4" and (fx.exp / "FAILED").exists()
+
+
+@pytest.mark.parametrize("kind", ["missing", "failed", "wrong_counter"])
+def test_cap_final_requires_a_confirmed_successful_process(tmp_path, kind):
+    fx = FakeEnvFixture(tmp_path)
+    fx.source_env(local=fx.local)
+    final = write_final(fx.local / "run", "DTE", fx.s0 + 100_000_000)
+    status = final.parent / "PROCESS_STATUS.json"
+    if kind == "missing":
+        status.unlink()
+    else:
+        status.write_text(json.dumps(dict(status="FAILED" if kind == "failed" else "OK",
+            counters=dict(steps=fx.s0 + 99_000_000))))
+    result = fx.source_env(local=fx.local)
+    assert result["G9_MODE"] == "g9p4" and not (fx.exp / "E" / "BRANCH").exists()
 
 
 def test_fresh_local_resume_retains_persistent_pool_and_inode_checks(tmp_path: Path) -> None:

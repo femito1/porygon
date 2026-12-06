@@ -45,6 +45,7 @@ def test_only_a_complete_reviewed_trial_can_request_restart(tmp_path, failure):
     paths = list(code.iterdir())
     (d / "CODE.sha256").write_text("".join(f"{sha(p)}  {p.relative_to(d)}\n" for p in paths))
     (d / "REVIEWED.sha256").write_text(f"{sha(d/'CODE.sha256')}  CODE.sha256\n")
+    (d / "PS_BUILD.sha256").write_text(f"{sha(d/'PREREG.txt')}  {d/'PREREG.txt'}\n")
     g9 = cluster / "runs" / "g9"
     g9.mkdir(parents=True)
     (g9 / "MODE").write_text("g9p4\n")

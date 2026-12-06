@@ -13,6 +13,7 @@ fail() { rc=$?; if ((rc)); then printf 'FAILED exit=%s\n' "$rc" > "$D/LAUNCH_FAI
 trap fail EXIT
 sha256sum --check REVIEWED.sha256 > launch-review-check.log
 sha256sum --check CODE.sha256 > launch-code-check.log
+sha256sum --check PS_BUILD.sha256 > launch-ps-check.log
 printf 'WAITING_FOR_ARCHIVE\n' > LAUNCH_STATUS
 deadline=$((SECONDS + 10800))
 until [[ -f $D/setup/RESULT.txt && -f $D/common-pool/COMPLETE ]]; do
@@ -48,10 +49,10 @@ out=$(sbatch --parsable --hold "$D/code/scripts/netv2_dense_tera/evaluate.sbatch
 evaljob=${out%%;*}
 [[ $evaljob =~ ^[0-9]+$ ]]
 printf '%s\n' "$evaljob" > "$D/EVAL_JOB"
-printf 'DTT_PARENT=%q\nDTT_PARENT_SHA=%q\nDTT_S0=3935015913\nDTT_POOL=%q\nDTT_POOL_SHA=%q\nDTT_PRE_SHA=%q\nDTT_PY=%q\nDTT_EVAL_JOB=%q\n' \
+printf 'DTT_PARENT=%q\nDTT_PARENT_SHA=%q\nDTT_S0=3935015913\nDTT_POOL=%q\nDTT_POOL_SHA=%q\nDTT_PRE_SHA=%q\nDTT_PY=%q\nDTT_EVAL_JOB=%q\nDTT_PS_SHA=%q\n' \
   "$D/parent/ckpt_03935015913.pt" ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3 \
   "$D/common-pool" "$(sha256sum "$D/common-pool/manifest.json" | cut -d' ' -f1)" \
-  "$presha" "$D/py" "$evaljob" > "$D/CONFIG.env"
+  "$presha" "$D/py" "$evaljob" "$(sha256sum "$D/PS_BUILD.sha256" | cut -d' ' -f1)" > "$D/CONFIG.env"
 chmod a-w "$D/CONFIG.env" "$D/EVAL_JOB"
 cfgsha=$(sha256sum "$D/CONFIG.env" | cut -d' ' -f1)
 "$PY" "$D/code/scripts/netv2_dense_tera/build_env.py" --base "$D/netv2.env.base" \

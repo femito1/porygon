@@ -2,11 +2,15 @@
 
 Registered2026-12-06 before either trial arm starts. This supersedes the draft training plan's proposed execution details, not the previous FAILED fill-only parity gate. Label parity and four real update/save/resume engineering checks have passed. No trial outcome has been observed. No smoke-trained model is a trial parent.
 
+Prelaunch review corrections: the earlier draft's82637061/82637060evaluation seeds exceed the host's24bit limit; use8263706/8263705below, before any trial games. Require successful process-exit certificates at phase caps, check mirrored failures on new nodes, and permit the trainer's normal frozen-best rotation. These change engineering safeguards, not the question, statistical threshold or data-dependent stopping rule. An independent second seed requires a new experiment ID and unique lineage names; never reuse DTE/DTC's existing state.
+
 ## Question and fixed inputs
 
 Does changing only the source/coverage of opponent Tera auxiliary targets improve a continuing gen9 policy? E enables`--dense-tera-targets`; C leaves it OFF. Private opponent information supplies training targets only. Model inputs, action masks, architecture, loss weights, optimizer, population schedule and simulator build are common. Do not add K8 batch changes, optimizer resets, reward shaping or new search.
 
 Parent: uncooled G9q checkpoint03935015913, full model/Adam/EMA/counters, SHA256`ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3`. Nov Showdown build`a78551b070769eb22e5261bb220d21153bf5788c`. Code, parent, this protocol and the actual common-pool manifest are frozen and checksum-bound before launch through experiment`CONFIG.env`, the generated env's config hash and`CODE.sha256`. No placeholders may reach an active trainer.
+
+Bind actual runtime simulator JS/JSON, random-set JSON, package/lock files and Node binary through`PS_BUILD.sha256`; check it before training/evaluation and every evaluation shard. Dependency installation beyond those files remains governed by the existing immutable shared-environment rule. Resumed evaluation must match its original code/build/model/protocol provenance, shard metadata, and the host's exact planned battle/team seed mapping, not only model paths and pair IDs.
 
 The initial population is the fixed1303eligible files in the already captured parent-pool catalog: numeric snapshots/frozen best snapshots at counters≤3935015913, plus P3. The catalog is from the current archive, not proof of the exact live population at historical parent creation. Copy and read-back-checksum all29.30GiB once; reject missing/changed sources or partial completion. E/C receive separate persistent pools initialized from that same immutable archive. Only newly emitted snapshots/best policies differ thereafter. Cooldown starts from its own arm's population at the branch. A missing/damaged previously started pool is infrastructure FAILED; never silently rebuild from the base.
 
@@ -20,7 +24,7 @@ Park G9-P4 by pointer without cancelling its allocation; leave main G9q/gen4 tra
 
 ## Fixed-n primary test
 
-After both cooled finals, release the pre-submitted held evaluation job. Raw E versus C at T0.5, gen9/November simulator, fixed8000duplicate team pairs=16000games, seed82637061,20shards×400pairs,5workers. Separate2pair engineering smoke seed82637060; its scores are excluded. Freeze`spd_h2h.py`, sibling`spd_host.js`, actor source/JS and the strict audit. Resume only already valid complete shards from the identical fingerprint and exact planned ID range; preserve interrupted records. Never choose stopping time, omit pairs or change the denominator based on outcomes.
+After both cooled finals, release the pre-submitted held evaluation job. Raw E versus C at T0.5, gen9/November simulator, fixed8000duplicate team pairs=16000games, seed8263706,20shards×400pairs,5workers. Separate2pair engineering smoke seed8263705; its scores are excluded. Freeze`spd_h2h.py`, sibling`spd_host.js`, actor source/JS and the strict audit. Resume only already valid complete shards from the identical fingerprint and exact planned ID range; preserve interrupted records. Never choose stopping time, omit pairs or change the denominator based on outcomes.
 
 Require exactly unique pair IDs0..7999, two valid games per pair, consistent experiment fingerprint, no void/truncated/missing outcomes, and stored scores agreeing with winners. Any failed check is infrastructure FAILED with no strength verdict. Pair score is E's mean over both swapped-team games, ties0.5. Report mean and ordinary pair-cluster95% interval using sample SD/√8000 and1.96, consistent with the existing harness. Use unrounded bounds.
 

@@ -1671,18 +1671,35 @@ class Trainer:
 
 def main(argv=None):
     args = parse_args(argv)
-    trainer = Trainer(args)
+    args.run_dir.mkdir(parents=True, exist_ok=True)
+    status = args.run_dir / "PROCESS_STATUS.json"
+    trainer = None
 
-    def handler(signum, frame):
-        if trainer.stop.is_set():
-            if signum == signal.SIGINT:
-                raise KeyboardInterrupt  # second Ctrl-C: give up waiting
-            return  # repeated SIGTERM (Slurm + the job script): keep saving
-        trainer.log(f"signal {signum}: saving and exiting after the current step")
-        trainer.stop.set()
-    signal.signal(signal.SIGINT, handler)
-    signal.signal(signal.SIGTERM, handler)
-    trainer.run()
+    def record(state, error=None):
+        tmp = status.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(status=state, pid=os.getpid(),
+            counters=None if trainer is None else dict(trainer.counters), error=error)) + "\n")
+        os.replace(tmp, status)
+
+    record("RUNNING")  # invalidate an older successful exit before initialization can fail
+    try:
+        trainer = Trainer(args)
+
+        def handler(signum, frame):
+            if trainer.stop.is_set():
+                if signum == signal.SIGINT:
+                    raise KeyboardInterrupt  # second Ctrl-C: give up waiting
+                return  # repeated SIGTERM (Slurm + the job script): keep saving
+            trainer.log(f"signal {signum}: saving and exiting after the current step")
+            trainer.stop.set()
+        signal.signal(signal.SIGINT, handler)
+        signal.signal(signal.SIGTERM, handler)
+        trainer.run()
+    except BaseException as error:
+        record("FAILED", type(error).__name__)
+        raise
+    else:
+        record("OK")
 
 
 if __name__ == "__main__":

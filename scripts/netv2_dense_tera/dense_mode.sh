@@ -46,9 +46,12 @@ nv2_dtt_load_config() {
     nv2_dtt_fail "CONFIG.env sha256 mismatch: got '${sha:-none}' expected '$NV2_DTT_CONFIG_SHA'"
     return 1
   fi
-  DTT_PARENT="" DTT_PARENT_SHA="" DTT_S0="" DTT_POOL="" DTT_POOL_SHA="" DTT_PRE_SHA="" DTT_PY="" DTT_EVAL_JOB=""
+  DTT_PARENT="" DTT_PARENT_SHA="" DTT_S0="" DTT_POOL="" DTT_POOL_SHA="" DTT_PRE_SHA="" DTT_PY="" DTT_EVAL_JOB="" DTT_PS_SHA=""
   # shellcheck disable=SC1090
   . "$cfg" || { nv2_dtt_fail "failed to source $cfg"; return 1; }
+  if ! [[ "$DTT_PS_SHA" =~ ^[0-9a-f]{64}$ ]] || [ "$(nv2_dtt_sha256 "$d/PS_BUILD.sha256")" != "$DTT_PS_SHA" ] || ! sha256sum --check "$d/PS_BUILD.sha256" > "$d/ps-check.log"; then
+    nv2_dtt_fail "simulator build fingerprint mismatch"; return 1
+  fi
   if [ -n "$DTT_EVAL_JOB" ] && ! [[ "$DTT_EVAL_JOB" =~ ^[1-9][0-9]*$ ]]; then
     nv2_dtt_fail "invalid evaluation job ID"; return 1
   fi
@@ -143,7 +146,7 @@ nv2_dtt_link_pt_dir() {
 }
 
 nv2_dtt_pool() {
-  local lin=$1 arm=${2:-} d="$NV2_DTT/pools/$1" src marker=STARTED
+  local lin=$1 arm=${2:-} d="$NV2_DTT/pools/$1" src marker=STARTED fixed
   src="$DTT_POOL"
   if [ -n "$arm" ]; then
     src="$NV2_DTT/pools/$arm"
@@ -151,7 +154,13 @@ nv2_dtt_pool() {
   fi
   if [ -f "$d/READY" ]; then
     [ "$(cat "$d/READY")" = "$DTT_POOL_SHA ${arm:-base}" ] || { nv2_dtt_fail "$lin: wrong pool provenance"; return 1; }
-    nv2_dtt_link_pt_dir "$src" "$d" 1 && nv2_dtt_link_pt_dir "$src/frozen" "$d/frozen" 1 || { nv2_dtt_fail "$lin: persistent pool is incomplete or altered"; return 1; }
+    nv2_dtt_link_pt_dir "$src" "$d" 1 || { nv2_dtt_fail "$lin: persistent pool is incomplete or altered"; return 1; }
+    # The trainer intentionally rotates best-*.pt; only fixed frozen opponents must persist.
+    for fixed in "$src"/frozen/*.pt; do
+      case ${fixed##*/} in best-*) continue;; esac
+      [ -f "$fixed" ] || continue
+      [ "$fixed" -ef "$d/frozen/${fixed##*/}" ] || { nv2_dtt_fail "$lin: fixed frozen opponent missing"; return 1; }
+    done
     return 0
   fi
   if [ -n "$arm" ]; then marker=CD_STARTED; fi
@@ -168,19 +177,30 @@ nv2_dtt_pool() {
 }
 
 nv2_dtt_trips() {
-  local l gt ts
+  local l gt ts status
   [ -n "${LOCAL:-}" ] || return 0
   for l in DTE DTC DTEcd DTCcd; do
-    gt="$LOCAL/run/$l/GUARD_TRIPPED"
-    if [ -f "$gt" ]; then
+    for gt in "$LOCAL/run/$l/GUARD_TRIPPED" "$NV2"/runs/*/*/"$l"/GUARD_TRIPPED; do
+      if [ -f "$gt" ]; then
       ts=$(date -u +%Y%m%d-%H%M%S)
       printf '%s %s %s %s\n' "$(date -u +%FT%T)" "${SLURM_JOB_ID:-}" "$l" "$(head -c 200 "$gt" | tr '\n' ' ')" >> "$NV2_DTT/TRIPPED" || return 1
-      mv -f "$gt" "$LOCAL/run/$l/GUARD_TRIPPED.dtt-$ts" || return 1
+      mv "$gt" "$gt.dtt-$ts" || return 1
       nv2_dtt_fail "$l: guard trip (no fallback/retry)"
       return 1
-    fi
+      fi
+    done
+    for status in "$LOCAL/run/$l/PROCESS_STATUS.json" "$NV2"/runs/*/*/"$l"/PROCESS_STATUS.json; do
+      [ -f "$status" ] || continue
+      if ! "$NV2_DTT_PY_STATUS" -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"] in ("OK","RUNNING")' "$status"; then
+        nv2_dtt_fail "$l: failed or invalid process status $status"; return 1
+      fi
+    done
   done
   return 0
+}
+
+nv2_dtt_finished() {
+  "$DTT_PY" -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x["status"]=="OK" and x["counters"]["steps"]==int(sys.argv[2])' "${1%/final_model.pt}/PROCESS_STATUS.json" "$2"
 }
 
 nv2_dtt_verify_pub() {
@@ -207,6 +227,7 @@ nv2_dtt_hold() {
   local f s arm lin cdl b bs g gs dst n
   NV2_DTT_STAGE="" NV2_DTT_ARM=""
   NV2_DTT="$NV2/council/dense-tera-20261206"
+  NV2_DTT_PY_STATUS=${DTT_PY:-python3}
   if [ -z "${LOCAL:-}" ]; then NV2_DTT_STAGE=train; NV2_DTT_ARM=E; return 1; fi
   mkdir -p "$NV2_DTT" || return 1
   nv2_dtt_trips || { nv2_dtt_tomode failed; return 1; }
@@ -243,6 +264,7 @@ nv2_dtt_hold() {
     mkdir -p "$dst" || { nv2_dtt_fail "arm $arm: mkdir $dst failed"; nv2_dtt_tomode failed; return 1; }
     if [ ! -e "$dst/BRANCH" ]; then
       case $f in */$lin/final_model.pt) ;; *) nv2_dtt_fail "arm $arm: cap state not final_model.pt ('$f', $s steps)"; nv2_dtt_tomode failed; return 1 ;; esac
+      nv2_dtt_finished "$f" "$s" || { nv2_dtt_fail "arm $arm: cap final lacks successful process completion"; nv2_dtt_tomode failed; return 1; }
       b="$dst/branch-$(printf %011d "$s").pt"
       cp -p "$f" "$b.tmp" && mv -f "$b.tmp" "$b" && chmod a-w "$b" && \
         printf '%s %s %s\n' "$b" "$s" "$(nv2_dtt_sha256 "$b")" > "$dst/BRANCH.tmp" && mv -f "$dst/BRANCH.tmp" "$dst/BRANCH" || \
@@ -259,6 +281,7 @@ nv2_dtt_hold() {
       NV2_DTT_STAGE=cooldown; NV2_DTT_ARM=$arm; return 1
     fi
     case $g in */$cdl/final_model.pt) ;; *) nv2_dtt_fail "arm $arm: cooldown state not final_model.pt ('$g', $gs steps)"; nv2_dtt_tomode failed; return 1 ;; esac
+    nv2_dtt_finished "$g" "$gs" || { nv2_dtt_fail "arm $arm: cooldown final lacks successful process completion"; nv2_dtt_tomode failed; return 1; }
     mkdir -p "$dst/final" || { nv2_dtt_fail "arm $arm: mkdir $dst/final failed"; nv2_dtt_tomode failed; return 1; }
     f="$dst/final/$(printf %011d "$gs").pt"
     cp -p "$g" "$f.tmp" && mv -f "$f.tmp" "$f" && chmod a-w "$f" && \

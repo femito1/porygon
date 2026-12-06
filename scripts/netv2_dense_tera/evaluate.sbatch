@@ -22,6 +22,13 @@ trap fail EXIT
 printf '%s  %s\n' "$PRESHA" "$D/PREREG.txt" | sha256sum --check > "$EVAL/prereg-check.log"
 [[ -s $D/ARMS_DONE && ! -e $D/FAILED ]]
 sha256sum --check "$D/CODE.sha256" > "$EVAL/code-check.log"
+sha256sum --check "$D/PS_BUILD.sha256" > "$EVAL/ps-check.log"
+for file in CODE.sha256 PS_BUILD.sha256 PREREG.txt E/FINAL C/FINAL; do sha256sum "$D/$file"; done > "$EVAL/PROVENANCE.new"
+if [[ -e $EVAL/PROVENANCE ]]; then
+  cmp "$EVAL/PROVENANCE" "$EVAL/PROVENANCE.new"
+else
+  mv "$EVAL/PROVENANCE.new" "$EVAL/PROVENANCE"
+fi
 export PYTHONPATH=$D/code/src
 export SPD_FASTENV_JS=$D/code/fastenv/js
 export PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11
@@ -49,8 +56,9 @@ run_shard() {
   local count=$1 shard=$2 seed=$3 dest=$4 stem fingerprint
   stem=$dest/shard-$(printf '%04d' "$shard")
   fingerprint=$(exp_of "$seed")
+  sha256sum --check "$D/PS_BUILD.sha256" > "$EVAL/ps-check-$shard.log"
   if [[ -f $stem.jsonl ]]; then
-    "$PY" "$AUDIT" "$stem.jsonl" --expected-pairs "$count" --first-pair "$((shard * count))" --exp "$fingerprint" > "$stem.audit.json"
+    "$PY" "$AUDIT" "$stem.jsonl" --expected-pairs "$count" --first-pair "$((shard * count))" --exp "$fingerprint" --seed "$seed" > "$stem.audit.json"
     return
   fi
   # Preserve interrupted output; no outcome-dependent skipping or denominator changes.
@@ -60,15 +68,15 @@ run_shard() {
   "$PY" "$H" run --a "$A" --b "$B" --pairs "$count" --shard "$shard" --seed "$seed" \
     --format gen9randombattle --workers 5 --device cuda --v2-src "$D/code/src" \
     --out "$dest" > "$EVAL/run-$seed-$shard-${SLURM_JOB_ID:?}.log" 2>&1
-  "$PY" "$AUDIT" "$stem.jsonl" --expected-pairs "$count" --first-pair "$((shard * count))" --exp "$fingerprint" > "$stem.audit.json"
+  "$PY" "$AUDIT" "$stem.jsonl" --expected-pairs "$count" --first-pair "$((shard * count))" --exp "$fingerprint" --seed "$seed" > "$stem.audit.json"
 }
 printf 'SMOKE\n' > "$EVAL/STATUS"
-run_shard 2 0 82637060 "$EVAL/smoke"
+run_shard 2 0 8263705 "$EVAL/smoke"
 printf 'PRIMARY\n' > "$EVAL/STATUS"
 for shard in $(seq 0 19); do
-  run_shard 400 "$shard" 82637061 "$EVAL/shards"
+  run_shard 400 "$shard" 8263706 "$EVAL/shards"
 done
-"$PY" "$AUDIT" "$EVAL"/shards/shard-*.jsonl --expected-pairs 8000 --exp "$(exp_of 82637061)" > "$EVAL/AUDIT.json"
+"$PY" "$AUDIT" "$EVAL"/shards/shard-*.jsonl --expected-pairs 8000 --exp "$(exp_of 8263706)" --seed 8263706 > "$EVAL/AUDIT.json"
 "$PY" - "$EVAL" <<'PY'
 import json, pathlib, sys
 p = pathlib.Path(sys.argv[1]); a = json.loads((p/"AUDIT.json").read_text())

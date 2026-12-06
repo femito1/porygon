@@ -12,7 +12,9 @@ import torch
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
-STUB = '''import argparse, json, os, pathlib
+STUB = '''import argparse, json, os, pathlib, sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[2]))
+from scripts.netv2_dense_tera.audit_h2h import seed_words
 def exp_id(a,b,fmt,seed): return str(seed)
 if __name__ == "__main__":
  p=argparse.ArgumentParser(); p.add_argument("cmd"); p.add_argument("--pairs",type=int)
@@ -23,8 +25,10 @@ if __name__ == "__main__":
  n=a.pairs-(1 if os.environ.get("DTT_TEST_DROP_PAIR") and a.pairs==400 else 0)
  with (d/f"shard-{a.shard:04d}.jsonl").open("w") as f:
   for i in range(n):
-   json.dump(dict(exp=str(a.seed),pair=a.shard*a.pairs+i,score=.5,games=[
+   pid=a.shard*a.pairs+i
+   json.dump(dict(exp=str(a.seed),pair=pid,seed=seed_words(a.seed,pid,0),team_seed=[seed_words(a.seed,pid,w) for w in (1,2)],score=.5,games=[
      dict(winner="tie",void=False,truncated=False),dict(winner="tie",void=False,truncated=False)]),f); f.write("\\n")
+ (d/f"shard-{a.shard:04d}.meta.json").write_text(json.dumps(dict(status="done",exp=str(a.seed),seed=a.seed,format="gen9randombattle",pairs=a.pairs,first=a.shard*a.pairs,end=(a.shard+1)*a.pairs)))
 '''
 
 
@@ -44,6 +48,7 @@ def test_driver_requires_all_pairs_before_verdict(tmp_path, drop_pair):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         code_manifest.append(f"{digest}  {path.relative_to(d)}\n")
     (d / "CODE.sha256").write_text("".join(code_manifest))
+    (d / "PS_BUILD.sha256").write_text(f"{hashlib.sha256((code/'scripts/wsp/spd_h2h.py').read_bytes()).hexdigest()}  {code/'scripts/wsp/spd_h2h.py'}\n")
     (d / "PREREG.txt").write_text("fixed fixture prereg\n")
     presha = hashlib.sha256((d / "PREREG.txt").read_bytes()).hexdigest()
     finals = []
