@@ -11,5 +11,14 @@ Changes:
    - Added `DENSE_TERA_TARGETS = false`, `setDenseTeraTargets(v)`, and `denseTeraTargets()` (exported in `module.exports`).
    - In `encodeAux`, when `DENSE_TERA_TARGETS && gen >= 9`, mirrors the exact Python resolution and `aux_tera === -1` fill behavior using `requestTera(opp)`.
 
-3. Invariants
-   - Flag-off output is identical; gen 4 is unchanged; no observation, policy-input, action-mask, model, or trainer changes.
+3. End-to-end CLI & fastenv transport (training aux targets only)
+   - `src/porygon/v2/train.py`: added OFF-by-default `--dense-tera-targets` CLI flag (`parse_args`) and `_validate_dense_tera_args(args, gen, ck)` called in `Trainer.__init__` before collector startup. Rejects `--dense-tera-targets` for non-gen9 (`gen < 9`) or non-fastenv (`collector != "fastenv"`), refuses resuming a checkpoint with `ck["args"]["dense_tera_targets"] == True` without `--dense-tera-targets`, keeps legacy checkpoints missing the key compatible via `getattr`/`dict.get(..., False)`, and allows `False -> True` for future forks. Checkpoint `args` already persists `vars(self.args)`.
+   - `src/porygon/fastenv_v2.py`: `build_env` reads `bool(getattr(args, "dense_tera_targets", False))` and passes `dense_tera_targets=...` to `FastEnv`.
+   - `src/porygon/fastenv.py`: `FastEnv.__init__` and `Worker.__init__` accept `dense_tera_targets: bool = False` (validating `gen >= 9` and `encoder == "v2"` when enabled) and pass `["--dense-tera-targets", "1"]` to `host.js`.
+   - `fastenv/js/host.js`: `parseArgs` parses `--dense-tera-targets` (`denseTeraTargets: 0` default); when truthy, verifies `GEN >= 9` and `typeof E.setDenseTeraTargets === 'function'`, then calls `E.setDenseTeraTargets(true)`.
+
+4. Invariants
+   - Flag-off output is identical; gen 4 is unchanged; no policy observation, action mask, model config, PPO loss, or checkpoint weight/flag changes.
+
+5. Remaining Gate
+   - Full real-game Python (`aux_targets(..., dense_tera_targets=True)`) vs Node (`E2.setDenseTeraTargets(true)`) streaming battle parity check over real Showdown battles (analogous to `scripts/netv2_p1tera/stage0_*`) before any training run enables `--dense-tera-targets`.

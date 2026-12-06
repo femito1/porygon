@@ -1,0 +1,7 @@
+# Dense Tera auxiliary-target real-game parity gate
+
+Registered2026-12-06 before this parity run. No network/training/strength measurement. Run paired fresh gen9 Showdown environments, same seeds/actions, dense flagOFFvsON.1workerx8battles each; fixed1000request batches; seed82634061. Default observations, masks, rewards, flags, simulator truth and every auxiliary field exceptaux_tera must be identical. Existing nonnegative Tera labels must be preserved. New known labels must equal independently transmitted simulator true-team Tera IDs for observed mons. Unknown/ambiguous truth is excluded, never fabricated.
+
+PASS requires zero other-column differences, zero existing-label changes, zero true-target mismatches, at least5000action rows and1000eligible observed hidden slots, and at least80%coverage of eligible hidden targets. Else FAILED, preserve output; no lowered thresholds after data. Coverage is an engineering measure under a random legal policy, not a representative training distribution. A pass authorizes consideration of a separately registered training fork, not promotion or a strength claim.
+
+Separate2batch smoke, seed82634060, excluded from official counts. CPU-only overlap in existing data host, at most30minutes. Frozen source/runner/prereg and Showdown SHA, no running trainer changes. Stop if K8 failed; wait for K8 completion before running to avoid contention. Shape/unit/request-alignment issues block the run and require a new attempt with the same seeds after correction.

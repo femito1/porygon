@@ -87,12 +87,15 @@ def build_env(args, seed: int | None = None) -> FastWorkers:
     pool = int(round(args.fastenv_battles * share))
     seed = seed if seed is not None else int.from_bytes(os.urandom(3), "little")  # restarts must not replay teams
     own_tera = bool(getattr(args, "own_tera_visible", False))  # spec v2.2a rows (the learner's; v2.1 policies: v21_view)
+    dense_tera_targets = bool(getattr(args, "dense_tera_targets", False))
     env = FastEnv(args.format, n, args.fastenv_battles, seed=seed, encoder="v2", shaping=tuple(args.shaping),
-                  dyn_bots="heuristic,max_power" if pool else "", own_tera=own_tera)
+                  dyn_bots="heuristic,max_power" if pool else "", own_tera=own_tera,
+                  dense_tera_targets=dense_tera_targets)
     env.restart_dead = True  # a crashed worker is replaced (its battles start over) instead of ending training
     print(f"fastenv: {n} workers x {args.fastenv_battles} battles ({pool} pool battles per worker: frozen net with p "
           f"{getattr(args, 'p_frozen', 0.0)}, baseline bot with p {args.p_baseline}, else a snapshot), seed {seed}"
-          + (", spec v2.2a rows (own tera visible; v2.1 pool nets get v21_view)" if own_tera else ""), flush=True)
+          + (", spec v2.2a rows (own tera visible; v2.1 pool nets get v21_view)" if own_tera else "")
+          + (", dense tera targets (aux only)" if dense_tera_targets else ""), flush=True)
     return FastWorkers(env, pool_per_worker=pool)
 
 

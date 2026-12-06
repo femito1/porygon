@@ -48,14 +48,14 @@ const MAGIC = 0x50594746, MAGIC_HELLO = 0x4c454846;  // 'FGYP', 'FHEL'
 function parseArgs(argv) {
   const a = {format: 'gen9randombattle', battles: 64, seed: 1, encoder: 'v1', fdIn: 0, fdOut: 1,
     shaping: '0.05,0.05,0', victory: 1, maxTurns: 1000, duplicate: 0, bot: '', botBattles: 0, bots: '',
-    waitRows: 0, dumpStates: '', dumpStreams: 0};
+    waitRows: 0, dumpStates: '', dumpStreams: 0, denseTeraTargets: 0};
   for (let i = 2; i < argv.length; i += 2) {
     const k = argv[i].replace(/^--/, '').replace(/-(.)/g, (_, c) => c.toUpperCase());
     a[k] = argv[i + 1];
   }
   a.battles = +a.battles; a.seed = +a.seed; a.fdIn = +a.fdIn; a.fdOut = +a.fdOut;
   a.victory = +a.victory; a.maxTurns = +a.maxTurns; a.duplicate = +a.duplicate; a.botBattles = +a.botBattles;
-  a.waitRows = +a.waitRows; a.dumpStreams = +a.dumpStreams;
+  a.waitRows = +a.waitRows; a.dumpStreams = +a.dumpStreams; a.denseTeraTargets = +a.denseTeraTargets;
   const [f, h, s] = String(a.shaping).split(',').map(Number);
   a.shapingW = {fainted: f, hp: h, status: s, victory: a.victory};
   return a;
@@ -66,6 +66,12 @@ console.log = (...x) => process.stderr.write(x.join(' ') + '\n');  // never corr
 const E = require(args.encoder === 'stub' ? './encoder_stub' : `./encoder_${args.encoder}`);
 const {SideTracker} = require(args.encoder === 'stub' ? './encoder_stub' : './tracker');
 const GEN = +args.format.match(/^gen(\d)/)[1];
+if (args.denseTeraTargets) {
+  if (GEN < 9 || typeof E.setDenseTeraTargets !== 'function') {
+    throw new Error(`--dense-tera-targets requires gen >= 9 and encoder v2 (got format=${args.format}, encoder=${args.encoder})`);
+  }
+  E.setDenseTeraTargets(true);
+}
 const D = E.OBS_DIM, A = E.nActions(GEN);
 const prng = new PRNG([args.seed & 0xffff, (args.seed >>> 16) & 0xffff, 0x5eed, 0xfa57]);
 const DUMP = args.dumpStates ? require('./dump') : null;

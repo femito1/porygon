@@ -101,7 +101,7 @@ class Worker:
     def __init__(self, index: int, fmt: str, battles: int, seed: int, encoder: str, shaping, node: str,
                  max_turns: int, duplicate: bool, bot: str, bot_battles: int, dyn_bots: str = "",
                  wait_rows: bool = False, dump_states: str = "", dump_streams: bool = False,
-                 own_tera: bool = False):
+                 own_tera: bool = False, dense_tera_targets: bool = False):
         self.index, self.battles = index, battles
         to_child_r, self.to_child = os.pipe()
         self.from_child, from_child_w = os.pipe()
@@ -110,7 +110,8 @@ class Worker:
                "--shaping", ",".join(map(str, shaping[:3])), "--max-turns", str(max_turns),
                "--duplicate", str(int(duplicate))] + (["--bot", bot, "--bot-battles", str(bot_battles)] if bot else []) \
             + (["--bots", dyn_bots] if dyn_bots else []) + (["--wait-rows", "1"] if wait_rows else []) \
-            + (["--dump-states", dump_states, "--dump-streams", str(int(dump_streams))] if dump_states else [])
+            + (["--dump-states", dump_states, "--dump-streams", str(int(dump_streams))] if dump_states else []) \
+            + (["--dense-tera-targets", "1"] if dense_tera_targets else [])
         env = {k: v for k, v in os.environ.items() if k != "PORYGON_V22A"}  # encoder_v2.js: spec v2.2a iff "1"
         if own_tera:
             env["PORYGON_V22A"] = "1"
@@ -210,7 +211,7 @@ class FastEnv:
                  seed: int = 0, encoder: str | None = None, shaping=SHAPING, node: str | None = None,
                  max_turns: int = 1000, duplicate: bool = False, bot: str = "", bot_battles: int = 0,
                  dyn_bots: str = "", wait_rows: bool = False, dump_states: str = "", dump_streams: bool = False,
-                 own_tera: bool = False):
+                 own_tera: bool = False, dense_tera_targets: bool = False):
         """bot: an env-side baseline ('heuristic' / 'max_power' = poke-env SimpleHeuristicsPlayer /
         MaxBasePowerPlayer, 'random') playing side two of the first bot_battles battles of every worker (those
         sides emit no rows); a comma list ('heuristic,max_power') assigns the bots to workers round-robin
@@ -237,11 +238,17 @@ class FastEnv:
         self.dead: list[tuple[int, str]] = []
         self.wait_rows = wait_rows
         self.own_tera = bool(own_tera)
+        self.dense_tera_targets = bool(dense_tera_targets)
+        if self.dense_tera_targets:
+            gen_str = "".join(c for c in battle_format[3:5] if c.isdigit()) if battle_format.startswith("gen") else ""
+            if encoder != "v2" or not gen_str or int(gen_str) < 9:
+                raise ValueError(f"dense_tera_targets requires gen9 and encoder='v2' (got {battle_format!r}, {encoder!r})")
         self._new_worker = lambda i, s: Worker(i, battle_format, battles_per_worker, s, encoder, shaping, node,
                                                max_turns, duplicate, self.worker_bot(i), self.bot_battles,
                                                ",".join(self.dyn_bots), wait_rows,
                                                dump_states.replace("{w}", str(i)) if dump_states else "",
-                                               dump_streams, own_tera=self.own_tera)
+                                               dump_streams, own_tera=self.own_tera,
+                                               dense_tera_targets=self.dense_tera_targets)
         self.workers = [self._new_worker(i, seed * 1000 + i) for i in range(n_workers)]
         self.span = 2 * battles_per_worker
         self._pending: dict[int, Batch] = {}  # worker -> batch whose decisions are not answered yet

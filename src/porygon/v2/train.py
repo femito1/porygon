@@ -694,6 +694,9 @@ def parse_args(argv=None):
       help="spec v2.2a for the learner (porygon.v2.spec.OWN_TERA_SPEC; gen 9, --collector fastenv): its observations "
            "carry its own tera types from the request from turn 1; its checkpoints / snapshots are flagged "
            "own_tera_visible; v2.1 pool / frozen / anchor nets keep the v2.1 view (v21_view)")
+    a("--dense-tera-targets", action="store_true",
+      help="training aux targets only (gen 9, --collector fastenv): fill hidden opponent aux_tera labels from "
+           "opponent private requests via E2.setDenseTeraTargets; no policy obs, action mask, model, or loss changes")
     a("--kl-anchor-coef", type=float, default=0.0, help="beta at step 0 (linear decay to 0)")
     a("--kl-anchor-decay-steps", type=int, default=50_000_000, help="env steps (lineage counter) at which beta = 0")
     a("--critic-warmup-steps", type=int, default=0, help="until this many env steps only value + aux heads train")
@@ -908,10 +911,23 @@ class PoolLoads:
         return st, msgs
 
 
+def _validate_dense_tera_args(args, gen: int, ck: dict | None = None) -> None:
+    """Validate --dense-tera-targets compatibility before spawning collectors."""
+    dense = bool(getattr(args, "dense_tera_targets", False))
+    if ck is not None:
+        ck_args = ck.get("args") or {}
+        if ck_args.get("dense_tera_targets", False) and not dense:
+            raise SystemExit(
+                f"{args.resume} was trained with --dense-tera-targets: resume it with --dense-tera-targets")
+    if dense and (gen < 9 or args.collector != "fastenv"):
+        raise SystemExit("--dense-tera-targets needs a gen-9 format and --collector fastenv")
+
+
 class Trainer:
     def __init__(self, args):
         self.args = args
         self.gen = gen_of(args.format)
+        _validate_dense_tera_args(args, self.gen)
         self.run_dir = args.run_dir
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.pool_dir = args.pool_dir or self.run_dir / "pool"
@@ -941,6 +957,7 @@ class Trainer:
         ck = None
         if args.resume:
             ck = torch.load(args.resume, map_location="cpu", weights_only=False)
+            _validate_dense_tera_args(args, self.gen, ck)
             self.net = net_from_checkpoint(ck)
             self.counters.update(ck.get("counters", {}))
         else:
@@ -1032,7 +1049,8 @@ class Trainer:
                  f"battles on ports {ports}, params={n_params:,}, cfg={self.net.cfg}, device={self.device}, "
                  f"amp={self.amp}, overlap={not args.no_overlap}, resume={args.resume}, "
                  f"steps={self.counters['steps']:,}, {lr_schedule_desc(args)}"
-                 + (", spec v2.2a (own tera visible)" if args.own_tera_visible else ""))
+                 + (", spec v2.2a (own tera visible)" if args.own_tera_visible else "")
+                 + (", dense tera targets (aux only)" if getattr(args, "dense_tera_targets", False) else ""))
         if self.kl_monitor is not None:
             self.log(f"kl-monitor: KL(pi || {args.kl_monitor}) on every update while steps <= "
                      f"{args.kl_monitor_until if args.kl_monitor_until is not None else 'always'} (no loss term)")
