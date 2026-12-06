@@ -401,7 +401,8 @@ def aux_targets(battle: AbstractBattle, opp_battle: AbstractBattle | None, obs: 
                 *, dense_tera_targets: bool = False) -> dict[str, np.ndarray]:
     """Targets from the opponent's own view of the same battle (self-play): its true sets for our opponent slots,
     the species we have not seen, and where each of its actions lands in our frame (spec.N_OPP_CLASSES).
-    dense_tera_targets fills missing gen9 Tera labels from the resolved opponent own-team request;
+    dense_tera_targets uses valid opponent own-team request Tera labels authoritatively for gen9,
+    with legacy fallback when the request is missing, invalid, or ambiguous;
     this training-only opt-in never changes policy observations and defaults to legacy labels."""
     gen = battle.gen
     out = empty(gen, aux=True)
@@ -428,12 +429,12 @@ def aux_targets(battle: AbstractBattle, opp_battle: AbstractBattle | None, obs: 
             continue
         out["aux_item"][k] = vid("items", true.item if true.item != UNKNOWN_ITEM else None)
         out["aux_ability"][k] = vid("abilities", true.ability)
-        if gen >= 9 and true.tera_type is not None:
-            out["aux_tera"][k] = type_id(true.tera_type)
-        if out["aux_tera"][k] == -1 and opp_req and true_key is not None:
-            req_t = opp_req.get(true_key)
+        if gen >= 9:
+            req_t = opp_req.get(true_key) if opp_req and true_key is not None else None
             if req_t and req_t in TYPE_ID:
                 out["aux_tera"][k] = TYPE_ID[req_t]
+            elif true.tera_type is not None:
+                out["aux_tera"][k] = type_id(true.tera_type)
         true_moves = list(true.moves)[:4]
         for j, m in enumerate(true_moves):
             out["aux_moves"][k, j] = vid("moves", m)

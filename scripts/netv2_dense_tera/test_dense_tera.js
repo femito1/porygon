@@ -85,7 +85,7 @@ assert.strictEqual(E2.denseTeraTargets(), false);
       ['p2: Rotom', makeMon('rotomwash', {teraType: null})],
     ],
     [],
-    {side: {pokemon: [{ident: 'p2: Garchomp', teraType: 'Fire'}, {ident: 'p2: Rotom', teraType: 'Steel'}]}},
+    {side: {pokemon: [{ident: 'p2: Garchomp', teraType: 'Water'}, {ident: 'p2: Rotom', teraType: 'Steel'}]}},
   );
   const outOff = E2.allocate(E2.auxFields(9), 1);
   E2.setDenseTeraTargets(false);
@@ -96,22 +96,54 @@ assert.strictEqual(E2.denseTeraTargets(), false);
   const outOn = E2.allocate(E2.auxFields(9), 1);
   E2.setDenseTeraTargets(true);
   E2.encodeAux(t, opp, null, outOn, 0);
-  assert.strictEqual(outOn.aux_tera[0], TYPE_ID.get('water'));  // public/post-Tera preserved
+  assert.strictEqual(outOn.aux_tera[0], TYPE_ID.get('water'));  // matching public/post-Tera preserved
   assert.strictEqual(outOn.aux_tera[1], TYPE_ID.get('steel'));  // hidden filled from opp private request
 }
 
-// 3. Missing private request stays -1
+// 2b. Stale tracker Poison/Dark regression: False->Poison, True->Dark, other aux/obs unchanged
+{
+  const t = makeTracker(9, [['p1: Pikachu', makeMon('pikachu', {active: true})]], [['p2: Zapdos', makeMon('zapdosgalar', {active: true})]]);
+  const opp = makeTracker(
+    9,
+    [['p2: Zapdos', makeMon('zapdosgalar', {teraType: 'POISON', active: true, moves: ['thunderouskick']})]],
+    [],
+    {side: {pokemon: [{ident: 'p2: Zapdos', teraType: 'Dark'}]}},
+  );
+  const outOff = E2.allocate(E2.auxFields(9), 1);
+  E2.setDenseTeraTargets(false);
+  E2.encodeAux(t, opp, null, outOff, 0);
+
+  const outOn = E2.allocate(E2.auxFields(9), 1);
+  E2.setDenseTeraTargets(true);
+  E2.encodeAux(t, opp, null, outOn, 0);
+
+  assert.strictEqual(outOff.aux_tera[0], TYPE_ID.get('poison'));
+  assert.strictEqual(outOn.aux_tera[0], TYPE_ID.get('dark'));
+  for (const [k] of E2.auxFields(9)) {
+    if (k !== 'aux_tera') assert.deepStrictEqual(outOff[k], outOn[k], `aux field ${k} changed`);
+  }
+}
+
+// 3. Missing or invalid private request keeps existing fallback
 {
   const t = makeTracker(9, [], [['p2: Rotom', makeMon('rotomwash', {active: true})]]);
   const oppNoReq = makeTracker(9, [['p2: Rotom', makeMon('rotomwash')]], [], null);
   const oppNoTera = makeTracker(9, [['p2: Rotom', makeMon('rotomwash')]], [], {side: {pokemon: [{ident: 'p2: Rotom'}]}});
+  const oppInvalidFallback = makeTracker(9, [['p2: Rotom', makeMon('rotomwash', {teraType: 'WATER'})]], [], {side: {pokemon: [{ident: 'p2: Rotom', teraType: 'NotAType'}]}});
+  const oppNoReqFallback = makeTracker(9, [['p2: Rotom', makeMon('rotomwash', {teraType: 'WATER'})]], [], null);
   E2.setDenseTeraTargets(true);
   const a1 = E2.allocate(E2.auxFields(9), 1);
   const a2 = E2.allocate(E2.auxFields(9), 1);
+  const a3 = E2.allocate(E2.auxFields(9), 1);
+  const a4 = E2.allocate(E2.auxFields(9), 1);
   E2.encodeAux(t, oppNoReq, null, a1, 0);
   E2.encodeAux(t, oppNoTera, null, a2, 0);
+  E2.encodeAux(t, oppInvalidFallback, null, a3, 0);
+  E2.encodeAux(t, oppNoReqFallback, null, a4, 0);
   assert.strictEqual(a1.aux_tera[0], -1);
   assert.strictEqual(a2.aux_tera[0], -1);
+  assert.strictEqual(a3.aux_tera[0], TYPE_ID.get('water'));
+  assert.strictEqual(a4.aux_tera[0], TYPE_ID.get('water'));
 }
 
 // 4. Reordered request and team

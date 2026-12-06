@@ -81,12 +81,12 @@ def test_dense_tera_hidden_and_preserve_public():
         9,
         {"p2: Garchomp": _mon("garchomp", tera_type="water"), "p2: Rotom": _mon("rotomwash", tera_type=None)},
         last_request={"side": {"pokemon": [
-            {"ident": "p2: Garchomp", "teraType": "Fire"},
+            {"ident": "p2: Garchomp", "teraType": "Water"},
             {"ident": "p2: Rotom", "teraType": "Steel"},
         ]}},
     )
     out = aux_targets(b, opp, obs, dense_tera_targets=True)
-    # Public/post-Tera label is preserved; hidden label is filled from opp's private request.
+    # Matching public/post-Tera label is preserved; hidden label is filled from opp's private request.
     assert out["aux_tera"][0] == TYPE_ID["water"]
     assert out["aux_tera"][1] == TYPE_ID["steel"]
     # Policy-observation dict passed to aux_targets is invariant.
@@ -94,13 +94,41 @@ def test_dense_tera_hidden_and_preserve_public():
         assert np.array_equal(obs[k], obs_before[k])
 
 
-def test_missing_private_request_stays_minus_one():
+def test_stale_tracker_poison_dark_regression():
+    obs = _obs(9)
+    obs_before = {k: v.copy() for k, v in obs.items()}
+    b = _battle(9, {"p2: Zapdos": _mon("zapdosgalar", active=True)})
+    opp = _opp_battle(
+        9,
+        {"p2: Zapdos": _mon("zapdosgalar", tera_type="poison", moves=("thunderouskick",))},
+        last_request={"side": {"pokemon": [{"ident": "p2: Zapdos", "teraType": "Dark"}]}},
+    )
+    out_off = aux_targets(b, opp, obs, dense_tera_targets=False)
+    out_on = aux_targets(b, opp, obs, dense_tera_targets=True)
+    assert out_off["aux_tera"][0] == TYPE_ID["poison"]
+    assert out_on["aux_tera"][0] == TYPE_ID["dark"]
+    for k in out_off:
+        if k != "aux_tera":
+            assert np.array_equal(out_off[k], out_on[k])
+    for k in obs:
+        assert np.array_equal(obs[k], obs_before[k])
+
+
+def test_missing_or_invalid_private_request_fallback():
     obs = _obs(9)
     b = _battle(9, {"p2: Rotom": _mon("rotomwash", active=True)})
     opp_none = _opp_battle(9, {"p2: Rotom": _mon("rotomwash")}, last_request=None)
     opp_empty = _opp_battle(9, {"p2: Rotom": _mon("rotomwash")}, last_request={"side": {"pokemon": [{"ident": "p2: Rotom"}]}})
+    opp_invalid_fallback = _opp_battle(
+        9,
+        {"p2: Rotom": _mon("rotomwash", tera_type="water")},
+        last_request={"side": {"pokemon": [{"ident": "p2: Rotom", "teraType": "NotAType"}]}},
+    )
+    opp_none_fallback = _opp_battle(9, {"p2: Rotom": _mon("rotomwash", tera_type="water")}, last_request=None)
     assert aux_targets(b, opp_none, obs, dense_tera_targets=True)["aux_tera"][0] == -1
     assert aux_targets(b, opp_empty, obs, dense_tera_targets=True)["aux_tera"][0] == -1
+    assert aux_targets(b, opp_invalid_fallback, obs, dense_tera_targets=True)["aux_tera"][0] == TYPE_ID["water"]
+    assert aux_targets(b, opp_none_fallback, obs, dense_tera_targets=True)["aux_tera"][0] == TYPE_ID["water"]
 
 
 def test_reordered_request_and_team():

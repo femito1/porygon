@@ -695,7 +695,7 @@ def parse_args(argv=None):
            "carry its own tera types from the request from turn 1; its checkpoints / snapshots are flagged "
            "own_tera_visible; v2.1 pool / frozen / anchor nets keep the v2.1 view (v21_view)")
     a("--dense-tera-targets", action="store_true",
-      help="training aux targets only (gen 9, --collector fastenv): fill hidden opponent aux_tera labels from "
+      help="training aux targets only (gen 9, --collector fastenv): source opponent aux_tera labels from "
            "opponent private requests via E2.setDenseTeraTargets; no policy obs, action mask, model, or loss changes")
     a("--kl-anchor-coef", type=float, default=0.0, help="beta at step 0 (linear decay to 0)")
     a("--kl-anchor-decay-steps", type=int, default=50_000_000, help="env steps (lineage counter) at which beta = 0")

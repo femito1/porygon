@@ -4,12 +4,12 @@ Changes:
 1. src/porygon/v2/encoder.py
    - `aux_targets(..., *, dense_tera_targets: bool = False)` gains keyword-only `dense_tera_targets=False`.
    - When `dense_tera_targets=True` and `gen >= 9`, reads `request_tera(opp_battle)` (from `opp_battle.last_request["side"]["pokemon"]`, keyed by `ident`).
-   - Preserves existing public/post-Tera `aux_tera[k]` when `true.tera_type is not None`; only fills `aux_tera[k] == -1`.
-   - Looks up by the resolved true mon's own-team key (`key` on direct ident match, or the unique `tk` on single-mon species fallback); ambiguous species matches (`len != 1`) leave `true_key = None` and do not create a dense target. Missing private requests leave `aux_tera[k] = -1`.
+   - Unlike the first failed fill-only protocol (which only filled `aux_tera[k] == -1` and kept stale `true.tera_type` labels around Illusion), the corrected mode treats a valid opponent private-request Tera keyed by resolved own-team ident (`true_key`) as AUTHORITATIVE even when `true.tera_type` is already nonnegative (correcting the target source).
+   - Missing, invalid, or ambiguous (`true_key = None` on `len(sp_matches) != 1`) requests fall back to the legacy `true.tera_type` label (or `-1` if `None`). `dense_tera_targets=False` remains exact legacy.
 
 2. fastenv/js/encoder_v2.js
    - Added `DENSE_TERA_TARGETS = false`, `setDenseTeraTargets(v)`, and `denseTeraTargets()` (exported in `module.exports`).
-   - In `encodeAux`, when `DENSE_TERA_TARGETS && gen >= 9`, mirrors the exact Python resolution and `aux_tera === -1` fill behavior using `requestTera(opp)`.
+   - In `encodeAux`, when `DENSE_TERA_TARGETS && gen >= 9`, mirrors the exact Python resolution and authoritative `requestTera(opp)` target-source behavior (with legacy `tr.teraType` fallback when missing/invalid/ambiguous).
 
 3. End-to-end CLI & fastenv transport (training aux targets only)
    - `src/porygon/v2/train.py`: added OFF-by-default `--dense-tera-targets` CLI flag (`parse_args`) and `_validate_dense_tera_args(args, gen, ck)` called in `Trainer.__init__` before collector startup. Rejects `--dense-tera-targets` for non-gen9 (`gen < 9`) or non-fastenv (`collector != "fastenv"`), refuses resuming a checkpoint with `ck["args"]["dense_tera_targets"] == True` without `--dense-tera-targets`, keeps legacy checkpoints missing the key compatible via `getattr`/`dict.get(..., False)`, and allows `False -> True` for future forks. Checkpoint `args` already persists `vars(self.args)`.
@@ -22,3 +22,5 @@ Changes:
 
 5. Remaining Gate
    - Full real-game Python (`aux_targets(..., dense_tera_targets=True)`) vs Node (`E2.setDenseTeraTargets(true)`) streaming battle parity check over real Showdown battles (analogous to `scripts/netv2_p1tera/stage0_*`) before any training run enables `--dense-tera-targets`.
+
+Candidate2 uses request-authoritative targets, correcting stale tracker labels as well as filling hidden labels. Validation is authoritative_parity.py / AUTHORITATIVE-PREREG.md / run_authoritative.sh. The original fill-only real_parity.py gate and frozen failed run are retained; they must not be relabelled PASS. No training or strength claim follows from label parity.

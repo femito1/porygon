@@ -68,7 +68,7 @@ const prod = sh => sh.reduce((a, b) => a * b, 1);
 let OWN_TERA = process.env.PORYGON_V22A === '1';  // spec v2.2a (see the header)
 function setOwnTeraVisible(v) { OWN_TERA = !!v; }
 function ownTeraVisible() { return OWN_TERA; }
-// Training labels only: opt-in missing Tera targets from the opponent own private request.
+// Training labels only: opt-in authoritative Tera targets from the opponent own private request.
 // Does not affect encodeFields or default legacy outputs; no trainer enables it automatically.
 let DENSE_TERA_TARGETS = false;
 function setDenseTeraTargets(v) { DENSE_TERA_TARGETS = !!v; }
@@ -498,11 +498,14 @@ function encodeAux(t, opp, oppTrueTeam, outs, row) {
     if (!tr) continue;
     outs.aux_item[R.aux_item + k] = idx('items', tr.item !== C.unknownItem ? tr.item : null);
     outs.aux_ability[R.aux_ability + k] = idx('abilities', tr.abilityP);
-    if (gen >= 9 && tr.teraType !== null) outs.aux_tera[R.aux_tera + k] = typeIdOf(tr.teraType);
-    if (outs.aux_tera[R.aux_tera + k] === -1 && oppReq !== null && trKey !== null) {
-      const reqT = oppReq.get(trKey);
+    if (gen >= 9) {
+      const reqT = oppReq !== null && trKey !== null ? oppReq.get(trKey) : undefined;
       const ty = reqT ? TYPE_ID.get(norm(reqT)) : undefined;
-      if (ty !== undefined) outs.aux_tera[R.aux_tera + k] = ty;
+      if (ty !== undefined) {
+        outs.aux_tera[R.aux_tera + k] = ty;
+      } else if (tr.teraType !== null) {
+        outs.aux_tera[R.aux_tera + k] = typeIdOf(tr.teraType);
+      }
     }
     const trueIds = [];
     for (const m of tr.movesMap().keys()) { if (trueIds.length >= 4) break; trueIds.push(idx('moves', m)); }
