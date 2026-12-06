@@ -28,6 +28,20 @@
         "total_tokens": 59760
       },
       "verification": "Orchestrator reviewed; fixture/default parity tested for code, primary verdict text checked for eight records."
+    },
+    {
+      "model_requested": "Gemini 4 Hydrogen (Medium)",
+      "task": "Off-by-default dense-target CLI/host wiring and focused tests",
+      "status": "SUCCESS",
+      "duration_seconds": 205.558370833,
+      "usage_as_reported": {
+        "input_tokens": 103934,
+        "output_tokens": 19021,
+        "thinking_tokens": 9836,
+        "cache_read_tokens": 1059480,
+        "total_tokens": 122955
+      },
+      "verification": "Orchestrator reviewed transport, restored original checkpoint load order, preserved state-dump options and validated integrated code."
     }
   ],
   "accounting": "Raw tool-reported fields; not merged into historical Claude or unavailable Codex gross totals."

@@ -29,3 +29,17 @@ Hydrogen completed both bounded tasks. Dense-label helper patch was reviewed and
 ## Reviewed publication
 
 Full repository validation after the isolated encoder helper:322passed,38skipped,7deselected in115.45seconds; focused label/own-Tera tests11passed, plus independent200fixture legacy default comparison. Feature remains opt-in and not deployed. A second bounded Hydrogen task is preparing CLI/host transport and focused tests in ws/netv2; that unreviewed wiring is not included in this publication.
+
+## Morning recovery (11:51UTC onwards)
+
+The interactive turn was interrupted overnight. K8 completed autonomously; no claim is made that further interactive work ran after interruption. Source wiring was still isolated in ws/netv2. On resumption, reviewed18focused tests passed and a CPU-only full real-game parity job was launched. Its fixed gate FAILED:14,799actionrows,63,593hidden slots all labelled,71truth comparisons disagreed; all policy/other-wire fields remained identical. This is not a strength result and blocks training with the flag. Same-seed diagnostics distinguish old/public-label mismatches from newly filled labels; the locked gate is not changed after data. Existing trainers remain untouched.
+
+K8 official measurements:mean update41.12vs170.57seconds and mean heldoutKL0.00630vs0.01080 for one/fourfreshblocks. Local surrogate improved, with extra compute and policy movement; no scientific winner or100Mfork is authorized. Raw metrics are archived and recorded as k8-s0.
+
+During integration, existing state-dump support conflicted with the older stream branch. Both features were preserved; the accidental test invocation before conflict resolution is invalid and was replaced with focused validation and a clean full-suite run.
+
+## Final recovered status
+
+Same-seed diagnostics preserved all71disagreements and classified every one as pre-existing (old==new); newly filled targets introduced zero disagreements against the transmitted truth feed. Example:Zapdos-Galar old/newPoison versuswireDark while observerTerastallized0. The precise old-label/truth alignment cause remains unresolved; do not assert the oracle or label is correct by fiat. The registered strict gate remains FAILED and no training uses the feature.
+
+Integrated full suite after preserving state-dump transport:322passed,38skipped,7deselected in113.71seconds. Focused label/transport/own-Tera/dump tests20passed; the diagnostic reporter was executed on the same frozen run/seed. No further full-suite repetition is warranted for report-only changes. K8 and dense parity are recorded as k8-s0/dense-tera-s0; live trainers and deployment unchanged.

@@ -1,0 +1,20 @@
+{
+  "decision": "MECHANICS-PASS",
+  "conditions": {
+    "1": {
+      "official_wall_s": 464.1533566159196,
+      "mean_update_s": 41.119054737035185,
+      "mean_kl": 0.006296977854799478,
+      "mean_surrogate": -0.0005512350279907819,
+      "mean_value_mse": 0.05987443500198422
+    },
+    "4": {
+      "official_wall_s": 1349.1493527609855,
+      "mean_update_s": 170.56924379919656,
+      "mean_kl": 0.010797610390000045,
+      "mean_surrogate": 0.00011520343981275448,
+      "mean_value_mse": 0.05990290641784668
+    }
+  },
+  "interpretation": "More fresh blocks improve the local surrogate on matched parent states while costing more and increasing KL. No battle-strength claim."
+}

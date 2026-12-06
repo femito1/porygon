@@ -1,0 +1,13 @@
+{
+  "decision": "FAILED",
+  "seed": 82634061,
+  "steps": 1000,
+  "rows": 14799,
+  "hidden_slots": 63593,
+  "hidden_labels": 63593,
+  "changed_labels": 63708,
+  "truth_mismatches": 71,
+  "hidden_coverage": 1.0,
+  "error": "RuntimeError: label differs from independently transmitted simulator team truth",
+  "wall_s": 30.444999419618398
+}

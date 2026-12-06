@@ -1,0 +1,713 @@
+{
+  "decision": "MECHANICS-PASS",
+  "config": {
+    "ckpt": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k8-outer-mechanics-20261206/parent.pt",
+    "sha256": "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+    "out": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k8-outer-mechanics-20261206/blocks-4",
+    "seed": 82622061,
+    "replicates": 4,
+    "rollout": 40960,
+    "rollout_blocks": 4,
+    "heldout": 40960,
+    "epochs": 3,
+    "arms": [
+      4096
+    ],
+    "workers": 3,
+    "device": "cuda",
+    "max_seconds": 6385.0,
+    "fresh_adam": false
+  },
+  "replicates": [
+    {
+      "replicate": 0,
+      "train_collection": [
+        {
+          "seed": 82622061,
+          "kept_rows": 40960,
+          "collected_rows": 41279,
+          "finished_games": 528,
+          "collect_s": 28.299964904785156,
+          "aux_tera_valid": 19782,
+          "aux_tera_valid_hidden": 12,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82622062,
+          "kept_rows": 40960,
+          "collected_rows": 41262,
+          "finished_games": 526,
+          "collect_s": 27.961599111557007,
+          "aux_tera_valid": 19798,
+          "aux_tera_valid_hidden": 10,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82622063,
+          "kept_rows": 40960,
+          "collected_rows": 41276,
+          "finished_games": 510,
+          "collect_s": 27.92695689201355,
+          "aux_tera_valid": 20614,
+          "aux_tera_valid_hidden": 29,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82622064,
+          "kept_rows": 40960,
+          "collected_rows": 41264,
+          "finished_games": 506,
+          "collect_s": 28.1509428024292,
+          "aux_tera_valid": 20091,
+          "aux_tera_valid_hidden": 102,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82622561,
+        "kept_rows": 40960,
+        "collected_rows": 41286,
+        "finished_games": 507,
+        "collect_s": 27.86198592185974,
+        "aux_tera_valid": 19699,
+        "aux_tera_valid_hidden": 54,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 163840,
+          "sample_presentations": 491520,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 120,
+          "update_wall_s": 175.25711998995394,
+          "epoch_monitor_s": 3.9890658096410334,
+          "update_s_excluding_monitor": 171.2680541803129,
+          "training_metrics": {
+            "perf/damage_s": 2.562439203262329,
+            "diag/first_ratio_mean": 1.0000022649765015,
+            "diag/first_ratio_std": 0.000835009035654366,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 3.5862632330463384e-07,
+            "aux/item_loss": 0.26622612290084363,
+            "aux/item_acc_hidden": 0.8369830323376545,
+            "aux/ability_loss": 0.03896828014403582,
+            "aux/ability_acc": 0.9777934540536128,
+            "aux/ability_acc_hidden": 0.9658935267305836,
+            "aux/tera_loss": 0.00015698671813879628,
+            "aux/moves_loss": 0.23284673895686864,
+            "aux/moves_acc_cand": 0.8139785007611902,
+            "aux/unseen_loss": 1.822346268594265,
+            "aux/unseen_recall6": 0.02662526605059676,
+            "aux/opp_action_loss": 1.1588488265872001,
+            "aux/opp_action_acc": 0.5692737390863872,
+            "aux/tera_acc_hidden": 1.0,
+            "loss/pg": -0.006084653669192145,
+            "loss/ent": 0.6179132242997487,
+            "loss/za": 4.510466396808624,
+            "loss/vf": 0.4839496351778507,
+            "loss/kl": 0.013167695452742597,
+            "loss/clip": 0.19818929036458333,
+            "loss/ptop": 0.40389438221851987,
+            "loss/aux": 3.5004573722680408,
+            "loss/total": 0.5932881707946459,
+            "diag/grad_norm": 0.7178118797640006,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8534625768661499,
+            "diag/value_mean": 0.006740361452102661
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.008302422240376472,
+              "surrogate_gain": 0.0029053793590975807,
+              "value_mse": 0.05033367685973644,
+              "entropy": 0.6644955575466156
+            },
+            {
+              "kl_parent_candidate": 0.00847069313749671,
+              "surrogate_gain": 0.0014963645648506704,
+              "value_mse": 0.05068298615515232,
+              "entropy": 0.6687256693840027
+            },
+            {
+              "kl_parent_candidate": 0.010393990203738213,
+              "surrogate_gain": 0.0035502187513377554,
+              "value_mse": 0.05073219910264015,
+              "entropy": 0.6769002974033356
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.01079264199361205,
+            "surrogate_gain": -0.0010029987313491988,
+            "value_mse": 0.057611458189785476,
+            "entropy": 0.6449206024408342
+          }
+        }
+      }
+    },
+    {
+      "replicate": 1,
+      "train_collection": [
+        {
+          "seed": 82623061,
+          "kept_rows": 40960,
+          "collected_rows": 41216,
+          "finished_games": 499,
+          "collect_s": 28.10252857208252,
+          "aux_tera_valid": 19494,
+          "aux_tera_valid_hidden": 9,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82623062,
+          "kept_rows": 40960,
+          "collected_rows": 41258,
+          "finished_games": 494,
+          "collect_s": 27.906934022903442,
+          "aux_tera_valid": 19870,
+          "aux_tera_valid_hidden": 95,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82623063,
+          "kept_rows": 40960,
+          "collected_rows": 41223,
+          "finished_games": 517,
+          "collect_s": 27.879340648651123,
+          "aux_tera_valid": 20229,
+          "aux_tera_valid_hidden": 65,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82623064,
+          "kept_rows": 40960,
+          "collected_rows": 41234,
+          "finished_games": 499,
+          "collect_s": 28.126540422439575,
+          "aux_tera_valid": 20929,
+          "aux_tera_valid_hidden": 16,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82623561,
+        "kept_rows": 40960,
+        "collected_rows": 41237,
+        "finished_games": 532,
+        "collect_s": 28.274150133132935,
+        "aux_tera_valid": 19261,
+        "aux_tera_valid_hidden": 2,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 163840,
+          "sample_presentations": 491520,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 120,
+          "update_wall_s": 172.91764778317884,
+          "epoch_monitor_s": 4.090967776719481,
+          "update_s_excluding_monitor": 168.82668000645936,
+          "training_metrics": {
+            "perf/damage_s": 2.4980244636535645,
+            "diag/first_ratio_mean": 0.9999779462814331,
+            "diag/first_ratio_std": 0.0007102665840648115,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.6184935109085927e-07,
+            "aux/item_loss": 0.2653835352510214,
+            "aux/item_acc_hidden": 0.8345979865799089,
+            "aux/ability_loss": 0.04074740507639944,
+            "aux/ability_acc": 0.977119033359112,
+            "aux/ability_acc_hidden": 0.9651797047675689,
+            "aux/tera_loss": 0.0011116130364371203,
+            "aux/tera_acc_hidden": 0.9135135135135135,
+            "aux/moves_loss": 0.2343397855758667,
+            "aux/moves_acc_cand": 0.8107773502767335,
+            "aux/unseen_loss": 1.8159140542149543,
+            "aux/unseen_recall6": 0.02594771153246683,
+            "aux/opp_action_loss": 1.1577112793922424,
+            "aux/opp_action_acc": 0.5714275697166458,
+            "loss/pg": -0.006372398749226705,
+            "loss/ent": 0.6248767971992493,
+            "loss/za": 4.510723129908244,
+            "loss/vf": 0.48262452756365143,
+            "loss/kl": 0.013063949810989565,
+            "loss/clip": 0.198968505859375,
+            "loss/ptop": 0.3987269915640354,
+            "loss/aux": 3.4946580787499744,
+            "loss/total": 0.5916890770196914,
+            "diag/grad_norm": 0.70451408897837,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8554114699363708,
+            "diag/value_mean": 0.006807037629187107
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.008143226616084576,
+              "surrogate_gain": 0.00013792647675813343,
+              "value_mse": 0.06832025945186615,
+              "entropy": 0.5873227119445801
+            },
+            {
+              "kl_parent_candidate": 0.010147696826606989,
+              "surrogate_gain": -0.00148042833027035,
+              "value_mse": 0.06826786696910858,
+              "entropy": 0.5970299541950226
+            },
+            {
+              "kl_parent_candidate": 0.0112041886895895,
+              "surrogate_gain": -0.0031607670885718813,
+              "value_mse": 0.06842814199626446,
+              "entropy": 0.6023128926753998
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.011030522128567099,
+            "surrogate_gain": -0.00019999201077978095,
+            "value_mse": 0.06422955375164746,
+            "entropy": 0.6204237967729568
+          }
+        }
+      }
+    },
+    {
+      "replicate": 2,
+      "train_collection": [
+        {
+          "seed": 82624061,
+          "kept_rows": 40960,
+          "collected_rows": 41210,
+          "finished_games": 511,
+          "collect_s": 27.801296949386597,
+          "aux_tera_valid": 19655,
+          "aux_tera_valid_hidden": 61,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82624062,
+          "kept_rows": 40960,
+          "collected_rows": 41252,
+          "finished_games": 494,
+          "collect_s": 27.794034957885742,
+          "aux_tera_valid": 19921,
+          "aux_tera_valid_hidden": 8,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82624063,
+          "kept_rows": 40960,
+          "collected_rows": 41288,
+          "finished_games": 523,
+          "collect_s": 28.101598501205444,
+          "aux_tera_valid": 19900,
+          "aux_tera_valid_hidden": 22,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82624064,
+          "kept_rows": 40960,
+          "collected_rows": 41242,
+          "finished_games": 509,
+          "collect_s": 28.06576108932495,
+          "aux_tera_valid": 19950,
+          "aux_tera_valid_hidden": 14,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82624561,
+        "kept_rows": 40960,
+        "collected_rows": 41224,
+        "finished_games": 505,
+        "collect_s": 28.115650177001953,
+        "aux_tera_valid": 20098,
+        "aux_tera_valid_hidden": 124,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 163840,
+          "sample_presentations": 491520,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 120,
+          "update_wall_s": 175.65262056188658,
+          "epoch_monitor_s": 4.1064472370781,
+          "update_s_excluding_monitor": 171.54617332480848,
+          "training_metrics": {
+            "perf/damage_s": 2.529472827911377,
+            "diag/first_ratio_mean": 0.9999675750732422,
+            "diag/first_ratio_std": 0.0007379583548754454,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.822202134211693e-07,
+            "aux/item_loss": 0.26948704905807974,
+            "aux/item_acc_hidden": 0.8350075267504781,
+            "aux/ability_loss": 0.04124004058539867,
+            "aux/ability_acc": 0.976993270517054,
+            "aux/ability_acc_hidden": 0.9643658511734272,
+            "aux/tera_loss": 0.0007852614516195899,
+            "aux/tera_acc_hidden": 0.8571428571428571,
+            "aux/moves_loss": 0.23425622712820768,
+            "aux/moves_acc_cand": 0.8114533692295705,
+            "aux/unseen_loss": 1.8227127552032472,
+            "aux/unseen_recall6": 0.027489336468939307,
+            "aux/opp_action_loss": 1.1552237391471862,
+            "aux/opp_action_acc": 0.56938280288377,
+            "loss/pg": -0.006376416847342625,
+            "loss/ent": 0.613615502913793,
+            "loss/za": 4.53602458635966,
+            "loss/vf": 0.49388186062375705,
+            "loss/kl": 0.012903451580094346,
+            "loss/clip": 0.20018310546875,
+            "loss/ptop": 0.40512094721198083,
+            "loss/aux": 3.503542270263036,
+            "loss/total": 0.5983906626701355,
+            "diag/grad_norm": 0.7157798243065675,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8447518944740295,
+            "diag/value_mean": 0.008587352000176907
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.007580739911645651,
+              "surrogate_gain": 0.002816550673917663,
+              "value_mse": 0.06221883371472359,
+              "entropy": 0.6357268393039703
+            },
+            {
+              "kl_parent_candidate": 0.010072493925690651,
+              "surrogate_gain": 0.00014883888635459528,
+              "value_mse": 0.062180373817682266,
+              "entropy": 0.6338605582714081
+            },
+            {
+              "kl_parent_candidate": 0.01044035842642188,
+              "surrogate_gain": 0.0028396656471303084,
+              "value_mse": 0.06199917942285538,
+              "entropy": 0.6495897471904755
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.011060034111142158,
+            "surrogate_gain": 0.0011757174941122526,
+            "value_mse": 0.059626650437712675,
+            "entropy": 0.6287251174449919
+          }
+        }
+      }
+    },
+    {
+      "replicate": 3,
+      "train_collection": [
+        {
+          "seed": 82625061,
+          "kept_rows": 40960,
+          "collected_rows": 41357,
+          "finished_games": 517,
+          "collect_s": 28.08788251876831,
+          "aux_tera_valid": 19683,
+          "aux_tera_valid_hidden": 43,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82625062,
+          "kept_rows": 40960,
+          "collected_rows": 41233,
+          "finished_games": 494,
+          "collect_s": 28.198813676834106,
+          "aux_tera_valid": 20501,
+          "aux_tera_valid_hidden": 38,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82625063,
+          "kept_rows": 40960,
+          "collected_rows": 41234,
+          "finished_games": 496,
+          "collect_s": 28.074039697647095,
+          "aux_tera_valid": 20340,
+          "aux_tera_valid_hidden": 88,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        },
+        {
+          "seed": 82625064,
+          "kept_rows": 40960,
+          "collected_rows": 41252,
+          "finished_games": 520,
+          "collect_s": 27.977434635162354,
+          "aux_tera_valid": 19739,
+          "aux_tera_valid_hidden": 58,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82625561,
+        "kept_rows": 40960,
+        "collected_rows": 41294,
+        "finished_games": 519,
+        "collect_s": 28.082237005233765,
+        "aux_tera_valid": 20112,
+        "aux_tera_valid_hidden": 23,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 163840,
+          "sample_presentations": 491520,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 120,
+          "update_wall_s": 174.638754457701,
+          "epoch_monitor_s": 4.002686772495508,
+          "update_s_excluding_monitor": 170.6360676852055,
+          "training_metrics": {
+            "perf/damage_s": 2.4962267875671387,
+            "diag/first_ratio_mean": 0.9999992847442627,
+            "diag/first_ratio_std": 0.0007661709096282721,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 3.016824621226988e-07,
+            "aux/item_loss": 0.2622548818588257,
+            "aux/item_acc_hidden": 0.8374987302683705,
+            "aux/ability_loss": 0.03829298662021756,
+            "aux/ability_acc": 0.9787651293732096,
+            "aux/ability_acc_hidden": 0.9672517672256694,
+            "aux/tera_loss": 8.233229277720966e-05,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23060495667159558,
+            "aux/moves_acc_cand": 0.8157324872430372,
+            "aux/unseen_loss": 1.8096023246645927,
+            "aux/unseen_recall6": 0.0285836467058552,
+            "aux/opp_action_loss": 1.1611299723386765,
+            "aux/opp_action_acc": 0.5684156523205802,
+            "loss/pg": -0.0063827654094590494,
+            "loss/ent": 0.6194306219617526,
+            "loss/za": 4.511514560381571,
+            "loss/vf": 0.4888980564971765,
+            "loss/kl": 0.01231562067226927,
+            "loss/clip": 0.19783732096354167,
+            "loss/ptop": 0.40137304241458577,
+            "loss/aux": 3.4826192100842794,
+            "loss/total": 0.5936684240897496,
+            "diag/grad_norm": 0.7177559373279413,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8485137820243835,
+            "diag/value_mean": 0.007373251020908356
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.008260542526841164,
+              "surrogate_gain": 0.003903917079471677,
+              "value_mse": 0.06087976321578026,
+              "entropy": 0.5828857719898224
+            },
+            {
+              "kl_parent_candidate": 0.010000171605497599,
+              "surrogate_gain": -0.00024293985278913668,
+              "value_mse": 0.06058482639491558,
+              "entropy": 0.5963525176048279
+            },
+            {
+              "kl_parent_candidate": 0.011035068426281214,
+              "surrogate_gain": -0.0020191348565939565,
+              "value_mse": 0.06098061427474022,
+              "entropy": 0.6012876629829407
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.01030724332667887,
+            "surrogate_gain": 0.0004880870072677451,
+            "value_mse": 0.0581439632922411,
+            "entropy": 0.6226526767015456
+          }
+        }
+      }
+    }
+  ],
+  "gpu": "NVIDIA A16",
+  "recipe_overrides": {
+    "lr_after_loading_adam": 7e-05,
+    "epochs": 3,
+    "collection": "selfplay-only, differs from mixed production league",
+    "damage_compilation": "eager"
+  },
+  "source_sha256": {
+    "porygon.v2.train": "da433aafbeaa8a7b416da1f9f64d1a19cd161f629d26e4d779f04ba0417e9206",
+    "porygon.v2.model": "707177212d8a6a3b9767764c4da66cb42293630f30e63fd68b1c4c9413e6808b",
+    "porygon.v2.workers": "53924b67411f2ed9eb6f54a8e3b0a3de9e419dcd0ee7231a662d6a1f1f0c06bc",
+    "porygon.v2.spec": "3e5aefc2d6f9ca0c922b9173f90cc3e812b3d2d7cee7e64f147b794b8a20900f",
+    "porygon.fastenv_v2": "287798976453b24a273a9b13ee13e038bad84c02617d22b5ffe05ca918cb3d58"
+  },
+  "showdown_path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11",
+  "adam_initialization": "checkpoint state identically restored per arm",
+  "interpretation": "Finite actual updates completed; no strength or sample-efficiency claim. No training fork is automatically authorised.",
+  "wall_s": 1349.1493527609855
+}

@@ -1,0 +1,197 @@
+{
+  "decision": "FAILED",
+  "seed": 82634061,
+  "steps": 1000,
+  "rows": 14799,
+  "hidden_slots": 63593,
+  "hidden_labels": 63593,
+  "changed_labels": 63708,
+  "truth_mismatches": 71,
+  "preexisting_mismatches": 71,
+  "new_mismatches": 0,
+  "mismatch_examples": [
+    {
+      "turn": 6,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 7,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 8,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 9,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 10,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 11,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 12,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 13,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 14,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 15,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 16,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 16,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 17,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 18,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 18,
+      "old": 14,
+      "new": 14,
+      "truth": 10,
+      "terastallized": 0.0,
+      "observed_species": 504,
+      "truth_species": 504
+    },
+    {
+      "turn": 19,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 19,
+      "old": 14,
+      "new": 14,
+      "truth": 10,
+      "terastallized": 0.0,
+      "observed_species": 504,
+      "truth_species": 504
+    },
+    {
+      "turn": 19,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    },
+    {
+      "turn": 19,
+      "old": 14,
+      "new": 14,
+      "truth": 10,
+      "terastallized": 0.0,
+      "observed_species": 504,
+      "truth_species": 504
+    },
+    {
+      "turn": 20,
+      "old": 14,
+      "new": 14,
+      "truth": 2,
+      "terastallized": 0.0,
+      "observed_species": 1501,
+      "truth_species": 1501
+    }
+  ],
+  "hidden_coverage": 1.0,
+  "error": "RuntimeError: label differs from independently transmitted simulator team truth",
+  "wall_s": 30.418785776011646
+}

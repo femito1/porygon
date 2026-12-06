@@ -89,3 +89,5 @@ The historical dated totals remain intact. No scientific result or remote-file e
 helper's authority alone.
 
 Overnight, Hydrogen Medium implemented an isolated opt-in dense-Tera auxiliary-target patch and fixtures; Hydrogen Low prepared a primary-verdict bookkeeping draft. The Codex orchestrator reviewed the patch, independently compared200seeded default fixtures, and verified eight source verdicts before CSV ingestion. One extraction field incorrectly named a tolerance as a measured maximum; the reviewed JSON corrects it. Both helpers stopped after bounded tasks. Raw usage metadata: `data/hydrogen-overnight-20261206.json`. No helper changed a live trainer or deployed policy.
+
+A further bounded Hydrogen Medium task prepared dense-target CLI/host transport. The orchestrator reviewed it, preserved existing state-dump support when merging, and ran focused and full integration checks. A strict real-game gate and same-seed diagnostic uncovered71unchanged legacy disagreements with the truth feed; no data-dependent threshold was relaxed and no training was enabled.
