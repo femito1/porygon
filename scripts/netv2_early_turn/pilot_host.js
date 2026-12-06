@@ -66,12 +66,15 @@ function submit(game, choices, forced) {
       if (forced) {
         const error = run.streams[side].slice(before).find(message => message.startsWith('|error|'));
         const trapped = commands[index].startsWith('switch ') && tracker.trapped &&
+          run.sim.request(side)?.active?.some(active => active.trapped) &&
+          run.sim.pendingSides().includes(side) &&
           error === "|error|[Unavailable choice] Can't switch: The active Pokémon is trapped";
         if (!trapped) throw new Error(`simulator rejected forced root action for side ${side}: ${error}`);
+      } else {
+        assert(tracker.decisionPending, 'rejection without a replacement decision');
       }
       // After a trap confirmation, the policy sees the corrected request. A valid
       // choice already submitted by the other side stays fixed in Showdown.
-      assert(tracker.decisionPending, 'rejection without a replacement decision');
       assert(++game.retries[side] <= 3, 'repeated policy rejection');
     } else {
       game.retries[side] = 0;
