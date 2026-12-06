@@ -74,13 +74,14 @@ def choose(net, fields, entries, pick_rng, device):
 def play(host, nets, device, initial, pick_rng, on_root, finish):
     states = initial
     rejects = {state["id"]: 0 for state in states}
+    root_traps = {state["id"]: state.get("root_traps", []) for state in states}
     while states:
         active = {}
         for state in states:
             game_id = state["id"]
             rejects[game_id] += len(state.get("rejected", []))
             if "decisions" not in state:
-                finish({**state, "rejections": rejects[game_id]})
+                finish({**state, "rejections": rejects[game_id], "root_traps": root_traps[game_id]})
             else:
                 active[game_id] = state
         actions = {game_id: [] for game_id in active}

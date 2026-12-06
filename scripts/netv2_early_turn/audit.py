@@ -76,8 +76,11 @@ def audit(rows):
         results[turn] = {"counts": dict(counts[turn]), "original_games": len(games),
                          "alternate_minus_baseline": mean,
                          "normal_ci95": [mean - radius, mean + radius] if radius is not None else None}
+    root_traps = [key for key, record in continuations.items() if record.get("root_traps")]
     return {"status": "COMPLETE", "original_games": len(games), "continuations": len(expected),
-            "by_turn": results, "rejections": sum(r["rejections"] for r in (*originals.values(), *continuations.values()))}
+            "by_turn": results, "rejections": sum(r["rejections"] for r in (*originals.values(), *continuations.values())),
+            "root_trap_trajectories": len(root_traps),
+            "roots_with_traps": len({key.rsplit(":", 2)[0] for key in root_traps})}
 
 
 def main():

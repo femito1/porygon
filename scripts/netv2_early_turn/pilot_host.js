@@ -58,13 +58,20 @@ function submit(game, choices, forced) {
   });
   const rejected = [];
   sides.forEach((side, index) => {
-    run.trackers[side].markChosen();
+    const tracker = run.trackers[side];
+    const before = run.streams[side].length;
+    tracker.markChosen();
     if (!run.sim.choose(side, commands[index])) {
       rejected.push(side);
-      if (forced) throw new Error('simulator rejected forced root action for side ' + side);
-      // Hidden trapping can invalidate a legal-looking switch. Use the updated request
-      // on the next decision, as in spd_host.js. Fail repeated rejection, with evidence.
-      assert(run.trackers[side].decisionPending, 'rejection without a replacement decision');
+      if (forced) {
+        const error = run.streams[side].slice(before).find(message => message.startsWith('|error|'));
+        const trapped = commands[index].startsWith('switch ') && tracker.trapped &&
+          error === "|error|[Unavailable choice] Can't switch: The active Pokémon is trapped";
+        if (!trapped) throw new Error(`simulator rejected forced root action for side ${side}: ${error}`);
+      }
+      // After a trap confirmation, the policy sees the corrected request. A valid
+      // choice already submitted by the other side stays fixed in Showdown.
+      assert(tracker.decisionPending, 'rejection without a replacement decision');
       assert(++game.retries[side] <= 3, 'repeated policy rejection');
     } else {
       game.retries[side] = 0;
@@ -91,7 +98,8 @@ function dispatch({op, ownTera, batch}) {
         games.set(id, game);
         if (op === 'fork') {
           run.sim.battle.resetRNG(seed);
-          submit(game, choices, true);
+          const rejected = submit(game, choices, true);
+          return {...observe(id, game), rejected, root_traps: rejected};
         }
         return observe(id, game);
       }
@@ -112,4 +120,7 @@ async function main() {
     process.stdout.write(JSON.stringify(dispatch(JSON.parse(line))) + '\n');
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) {
+  main().catch(error => { console.error(error); process.exitCode = 1; });
+}
+module.exports = {submit};

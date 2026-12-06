@@ -25,6 +25,14 @@ def test_contrast_and_missing_denominator():
     }
 
 
+def test_confirmed_root_trap_retains_terminal_outcome():
+    rows = list(records())
+    rows[5].update(rejections=1, root_traps=[0])
+    verdict = audit(rows)
+    assert verdict["root_trap_trajectories"] == verdict["roots_with_traps"] == 1
+    assert verdict["by_turn"][5]["alternate_minus_baseline"] == 1.0
+
+
 @pytest.mark.parametrize("change", [
     lambda rows: rows.pop(4),
     lambda rows: rows.insert(4, rows[4]),
