@@ -40,7 +40,7 @@ The common archive completed at15:26:13:1303eligible files,29.30GiB, each copied
 hashed and read back before COMPLETE. Neither source pool nor live source was changed.
 Separate persistent per-arm pools start from hardlinks to this archive. Existing best-policy
 rotation and subsequent arm-specific snapshots remain part of the common population schedule.
-The initial recent-four snapshot set matches the source catalog despite copy-time mtimes:
+The copy order's recent-four snapshot set matches the source-mtime-ranked catalog set [D]:
 03927540450,03930033947,03932523346,03935015913. This is the captured population,
 not proof of the exact historical live pool at parent creation.
 
@@ -79,6 +79,7 @@ First treatment updates:
 |---|---:|---:|---:|---:|---:|
 | 17:46:20 | 3,935,057,567 | 41,654 | 50 | 813.070 | 61 |
 | 17:55:35 | 3,935,099,085 | 41,518 | 73 | 504.023 | 53 |
+| 18:08:25 | 3,935,140,604 | 41,519 | 54 | 666.430 | 49 |
 
 The first update also loaded14frozen opponents; the second loaded none. No pool load failures,
 uniform-fallback actions or guard trip were observed through18:04UTC. On the second update,
@@ -101,3 +102,23 @@ The historical36.2–40.7GPU-hour estimate [E] used other workloads'1434–1613d
 These startup measurements do not support that forecast. Report actual phase/hardware times
 after throughput settles; do not extrapolate either startup stalls or old steady-state rates
 as an established completion time. Label accuracy/loss changes are not playing-strength gains.
+
+Update18:16UTC: a fourth update reached3,935,182,109 at91decisions/s. This remains well
+below the historical forecast. The sequential warm-up was slow; it was replaced with a
+read-only four-thread helper, preserving the same bytes/population/training cache capacities.
+Its first launch could not start threads because Slurm reset the interactive soft process
+limit to100. The relaunched Python helper explicitly raised its own limit before starting
+threads; no trainer limit or training process changed. By18:15it read100files/2.4GB;
+by18:17,125files/3.0GB. These include cache hits and are not a sustained NFS bandwidth
+benchmark. Completion and a training-speed benefit remain unverified. The helper is capped
+at7200seconds and only reads files; its code, failures, progress and subsequent training
+telemetry are retained in [performance update](evidence/dense-tera-performance-update.json).
+
+The existing check-in watches `council/*/{VERDICT.txt,FAILED}`, while the evaluator writes
+nested JSON/status files. A separate `council/dense-tera-evaluation-20261206` directory now
+links those two watched names to the canonical evaluation verdict/failure targets. The links
+remain absent to ordinary file checks until their real targets exist; no outcome was created.
+Frozen evaluator/source/manifests are unchanged. After a terminal benchmark outcome, the
+orchestrator must record RELEASE for1575733 and ingest the audited result; it is not a
+deployment decision. A preserved FAILED marker from an interrupted manual retry can coexist
+with a later valid verdict, so inspect canonical STATUS/audit rather than erasing history.

@@ -1,0 +1,126 @@
+{
+  "captured_utc": "2026-12-06T18:19:49.069926+00:00",
+  "trainer_status": {
+    "status": "RUNNING",
+    "pid": 3242647,
+    "counters": null,
+    "error": null
+  },
+  "train_log": "2026-12-06 17:31:54 v2 trainer: gen9randombattle gen9, collector fastenv, 16 self-play + 16 pool battles on ports [48688, 48689, 48690], params=5,809,977, cfg={'d_model': 256, 'n_layers': 4, 'n_heads': 8, 'ffn_mult': 1, 'd_move': 128, 'd_species': 128, 'd_move_emb': 96, 'd_item': 64, 'd_ability': 64, 'd_type': 32, 'pair_hidden': 32, 'value_hidden': 256, 'value_trunk_grad': 1.0, 'id_dropout': 0.1, 'use_damage': True, 'use_tables': True, 'qk_norm': True, 'mask_fainted': True, 'trim_moves': True}, device=cuda, amp=False, overlap=False, resume=/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/parent/ckpt_03935015913.pt, steps=3,935,015,913, lr schedule: wsd, lr 7e-05, warm-up 1000000, dense tera targets (aux only)\n2026-12-06 17:31:54 kl-monitor: KL(pi || /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/parent/ckpt_03935015913.pt) on every update while steps <= 3937015913 (no loss term)\n2026-12-06 17:31:54 stacked-opp: same-architecture pool opponents share one forward per collector step (perf/col_opp_fwds = forwards, perf/col_opp_fwd_nets = opponents served)\n2026-12-06 17:46:20 kl-monitor @ 3,935,057,567: KL(pi || ckpt_03935015913.pt) 0.0000, rows with a legal tera action 0.0000 (47.1% of 41,654)\n2026-12-06 17:46:20 upd 91551 steps 3,935,057,567 (+41654) sps 50 collect_sps 50 games/s 0.78 lr 7.00e-05 pg -0.0052 vf 0.4887 ent 0.622 za 4.589 kl 0.0077 clip 0.160 ev 0.851 gn 1.515 ratio 0.028 cos_pg 0.008 cos_vf 0.105 r0 1.000\u00b10.001 clip0 0.000 beh_off - lag 0.00/0 stale 0.000 len 31.7 kla 0.9349 beta 0.000 warm 0 wr_frozen 0.54 ptop 0.400 plf 0 mix 0.49/0.35/0.11/0.06 dst - dval - upd_s 29.1 | ability_acc=0.978 ability_acc_hidden=0.966 ability_loss=0.041 item_acc_hidden=0.834 item_loss=0.270 moves_acc_cand=0.813 moves_loss=0.240 opp_action_acc=0.567 opp_action_loss=1.170 tera_acc_hidden=0.463 tera_loss=2.537 unseen_loss=2.013 unseen_recall6=0.025\n2026-12-06 17:55:35 kl-monitor @ 3,935,099,085: KL(pi || ckpt_03935015913.pt) 0.0084, rows with a legal tera action 0.0104 (43.3% of 41,518)\n2026-12-06 17:55:35 upd 91552 steps 3,935,099,085 (+41518) sps 73 collect_sps 77 games/s 1.39 lr 7.00e-05 pg -0.0103 vf 0.4629 ent 0.637 za 4.439 kl 0.0099 clip 0.148 ev 0.864 gn 0.779 ratio - cos_pg - cos_vf - r0 1.000\u00b10.002 clip0 0.000 beh_off - lag 0.00/0 stale 0.002 len 34.5 kla - beta - warm 0 wr_frozen 0.55 ptop 0.390 plf 0 mix 0.49/0.34/0.13/0.04 dst - dval - upd_s 13.2 | ability_acc=0.980 ability_acc_hidden=0.969 ability_loss=0.040 item_acc_hidden=0.832 item_loss=0.274 moves_acc_cand=0.810 moves_loss=0.236 opp_action_acc=0.570 opp_action_loss=1.161 tera_acc_hidden=0.595 tera_loss=1.009 unseen_loss=1.767 unseen_recall6=0.025\n2026-12-06 18:08:25 kl-monitor @ 3,935,140,604: KL(pi || ckpt_03935015913.pt) 0.0168, rows with a legal tera action 0.0205 (42.5% of 41,519)\n2026-12-06 18:08:25 upd 91553 steps 3,935,140,604 (+41519) sps 54 collect_sps 55 games/s 1.03 lr 7.00e-05 pg -0.0106 vf 0.4640 ent 0.642 za 4.379 kl 0.0095 clip 0.148 ev 0.860 gn 0.777 ratio - cos_pg - cos_vf - r0 1.000\u00b10.001 clip0 0.000 beh_off - lag 0.00/0 stale 0.002 len 35.2 kla - beta - warm 0 wr_frozen 0.54 ptop 0.387 plf 0 mix 0.48/0.35/0.13/0.04 dst - dval - upd_s 13.3 | ability_acc=0.979 ability_acc_hidden=0.968 ability_loss=0.042 item_acc_hidden=0.834 item_loss=0.272 moves_acc_cand=0.812 moves_loss=0.232 opp_action_acc=0.569 opp_action_loss=1.167 tera_acc_hidden=0.616 tera_loss=0.852 unseen_loss=1.717 unseen_recall6=0.029\n2026-12-06 18:16:02 kl-monitor @ 3,935,182,109: KL(pi || ckpt_03935015913.pt) 0.0233, rows with a legal tera action 0.0290 (39.8% of 41,505)\n2026-12-06 18:16:02 upd 91554 steps 3,935,182,109 (+41505) sps 91 collect_sps 94 games/s 1.68 lr 7.00e-05 pg -0.0107 vf 0.4614 ent 0.651 za 4.377 kl 0.0098 clip 0.151 ev 0.860 gn 0.773 ratio - cos_pg - cos_vf - r0 1.000\u00b10.005 clip0 0.000 beh_off - lag 0.00/0 stale 0.002 len 35.9 kla - beta - warm 0 wr_frozen 0.59 ptop 0.385 plf 0 mix 0.50/0.34/0.13/0.04 dst - dval - upd_s 13.3 | ability_acc=0.974 ability_acc_hidden=0.960 ability_loss=0.049 item_acc_hidden=0.834 item_loss=0.278 moves_acc_cand=0.811 moves_loss=0.231 opp_action_acc=0.567 opp_action_loss=1.166 tera_acc_hidden=0.619 tera_loss=0.788 unseen_loss=1.703 unseen_recall6=0.023\n",
+  "memory_current": 51806044160,
+  "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\n",
+  "guard_files": [],
+  "prefetch_code": "import concurrent.futures,json,os,pathlib,signal,time\nroot=pathlib.Path('/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206')\nos.nice(10)\nsignal.signal(signal.SIGALRM,lambda *_:os._exit(124));signal.alarm(7200)\nmanifest=json.loads((root/'common-pool/manifest.json').read_text())\ndef read_one(row):\n path=root/'common-pool'/row['path']\n assert path.resolve().is_relative_to((root/'common-pool').resolve())\n count=0\n with path.open('rb') as f:\n  while data:=f.read(4*1024*1024):count+=len(data)\n assert count==row['size_bytes'],str(path)\n return count\nstart=time.monotonic();total=0;count=0\nprint('START readonly4threads',time.time(),len(manifest['files']),flush=True)\nwith concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:\n for future in concurrent.futures.as_completed([pool.submit(read_one,row) for row in manifest['files']]):\n  total+=future.result();count+=1\n  if count%25==0:print(count,total,round(time.monotonic()-start,1),flush=True)\nassert count==manifest['file_count'] and total==manifest['total_bytes']\nprint('CACHE-WARM-COMPLETE',count,total,round(time.monotonic()-start,1),flush=True)\n",
+  "prefetch_log": "HELPER_NPROC 100 598469\nSTART readonly4threads 1796580842.542249 1303\n25 603658725 0.1\n50 1207317450 0.2\n75 1810976175 5.3\n100 2414634900 62.1\n125 3018293625 146.7\n150 3621952350 199.4\n175 4225611075 266.8\n200 4829269800 317.0\n",
+  "prefetch_failed_first_parallel_log": "START readonly4threads 1796580773.287834 1303\nTraceback (most recent call last):\n  File \"/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/setup/prefetch-pool-v2.py\", line 17, in <module>\n    for future in concurrent.futures.as_completed([pool.submit(read_one,row) for row in manifest['files']]):\n                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/vol/bitbucket/fr1226/python/cpython-3.12.16/lib/python3.12/concurrent/futures/thread.py\", line 180, in submit\n    self._adjust_thread_count()\n  File \"/vol/bitbucket/fr1226/python/cpython-3.12.16/lib/python3.12/concurrent/futures/thread.py\", line 203, in _adjust_thread_count\n    t.start()\n  File \"/vol/bitbucket/fr1226/python/cpython-3.12.16/lib/python3.12/threading.py\", line 994, in start\n    _start_new_thread(self._bootstrap, ())\nRuntimeError: can't start new thread\nsrun: error: gpuvm33: task 0: Exited with exit code 1\n",
+  "tensorboard": {
+    "pool/load_attempts_snapshot": [
+      {
+        "step": 3935057567,
+        "value": 61.0
+      },
+      {
+        "step": 3935099085,
+        "value": 53.0
+      },
+      {
+        "step": 3935140604,
+        "value": 49.0
+      },
+      {
+        "step": 3935182109,
+        "value": 46.0
+      }
+    ],
+    "pool/load_attempts_frozen": [
+      {
+        "step": 3935057567,
+        "value": 14.0
+      },
+      {
+        "step": 3935099085,
+        "value": 0.0
+      },
+      {
+        "step": 3935140604,
+        "value": 0.0
+      },
+      {
+        "step": 3935182109,
+        "value": 0.0
+      }
+    ],
+    "pool/load_failures_snapshot": [
+      {
+        "step": 3935057567,
+        "value": 0.0
+      },
+      {
+        "step": 3935099085,
+        "value": 0.0
+      },
+      {
+        "step": 3935140604,
+        "value": 0.0
+      },
+      {
+        "step": 3935182109,
+        "value": 0.0
+      }
+    ],
+    "perf/col_opp_fwd_s": [
+      {
+        "step": 3935057567,
+        "value": 813.0700073242188
+      },
+      {
+        "step": 3935099085,
+        "value": 504.0234375
+      },
+      {
+        "step": 3935140604,
+        "value": 666.4298095703125
+      },
+      {
+        "step": 3935182109,
+        "value": 423.0611267089844
+      }
+    ],
+    "perf/collect_steps_per_s": [
+      {
+        "step": 3935057567,
+        "value": 49.76810836791992
+      },
+      {
+        "step": 3935099085,
+        "value": 76.71208190917969
+      },
+      {
+        "step": 3935140604,
+        "value": 54.837520599365234
+      },
+      {
+        "step": 3935182109,
+        "value": 93.51105499267578
+      }
+    ],
+    "perf/update_s": [
+      {
+        "step": 3935057567,
+        "value": 29.099822998046875
+      },
+      {
+        "step": 3935099085,
+        "value": 13.232250213623047
+      },
+      {
+        "step": 3935140604,
+        "value": 13.31057357788086
+      },
+      {
+        "step": 3935182109,
+        "value": 13.251043319702148
+      }
+    ]
+  }
+}

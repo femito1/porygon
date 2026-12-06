@@ -118,3 +118,11 @@ read-only council reviewers challenged the cold-NFS/cache explanation and recomm
 measurement before recipe changes. [Launch record](../council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md)
 separates measured engineering progress from unproven strength. Native Codex token usage
 was unavailable; no invented usage figure has been added.
+
+The two later council members then worked on the independent early-turn diagnostic. One
+implemented a163-line research-only simulator clone/parity spike; the other independently
+ran and reviewed it, prompting stronger joint-request, live-clone-isolation and full-reseeded-
+continuation tests. Codex independently ran the final local gate and the same immutable code
+against the cluster's pinned November runtime; both passed. No production collector/actor was
+edited, no policy campaign ran and no new strength result was recorded. The remaining
+information-boundary/actor/collection work is explicit in the [pilot design](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).

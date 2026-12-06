@@ -5,6 +5,11 @@ the fixed8000-pair evaluation is held as1575733. [TRAINING-LAUNCH.md](TRAINING-L
 records the immutable artifacts, launch checks and cold-NFS performance issue. Earlier statements
 below that no full trial has started are historical. No new playing-strength result is available.
 
+Productive follow-up while training runs: the two council members implemented and challenged
+an isolated full-battle clone/parity spike. The final gate passed locally and on the actual
+November cluster build at18:18UTC. [Early-turn pilot design](EARLY-TURN-PILOT.md) records the
+next actor/selection/analysis pieces; no tactical improvement or completed pilot is claimed.
+
 ## Completed
 
 - Two independent Codex council members exchanged explicit objections and revised their proposals. Their reports retain disagreements and distinguish mechanics, proxy results and demonstrated strength.

@@ -55,3 +55,12 @@ can bind callbacks without changing training or serving code. It must demonstrat
 Passing a simulator clone spike clears only its tested transport/parity cases. It does not
 validate trained-policy capture, actor RNG isolation, the complete information boundary or
 the100-battle statistical protocol. Freeze and test those pieces before running the pilot.
+
+## Mechanics progress — 2026-12-06 18:18UTC
+
+The isolated [clone spike](../../../../scripts/netv2_early_turn/README.md) passed locally and
+against the cluster's pinned November runtime after adversarial review. In its one scripted
+fixture, original/restored continuations matched every delivered stream, request, observation,
+mask and legal choice through turn46; two reseeded clones matched through turn47. All26legal
+root choices were accepted, and advancing one clone left another unchanged. This is unit/
+engineering verification, not a new battle-strength result or a completed pilot.
