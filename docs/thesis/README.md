@@ -72,3 +72,5 @@ The old `cal-05` pending placeholder is superseded by completed `fpc-01`–`fpc-
 Overnight update: eight of the nine audited diagnostic IDs have now been backfilled from primary verdicts, with source texts archived. `k3-s0` still awaits primary retrieval. The CSV now contains291unique result IDs, including K7; earlier audit counts are dated snapshots.
 
 Morning recovery: K8 completed as a mechanics diagnostic; dense-Tera strict parity failed because of71pre-existing label/truth-feed disagreements, with0new disagreements from added targets. Both are recorded; CSV now293unique IDs. No new strength result or feature promotion is claimed.
+
+The request-authoritative correction subsequently passed its separately registered two-sample parity check (dense-tera-s1). The old failed result is retained. The CSV has294unique records; no playing-strength gain or trained-policy promotion is claimed.

@@ -42,6 +42,20 @@
         "total_tokens": 122955
       },
       "verification": "Orchestrator reviewed transport, restored original checkpoint load order, preserved state-dump options and validated integrated code."
+    },
+    {
+      "model_requested": "Gemini 4 Hydrogen (Medium)",
+      "task": "Bounded request-authoritative target correction and regression fixtures",
+      "status": "SUCCESS",
+      "duration_seconds": 113.345115862,
+      "usage_as_reported": {
+        "input_tokens": 61673,
+        "output_tokens": 14315,
+        "thinking_tokens": 7401,
+        "cache_read_tokens": 360730,
+        "total_tokens": 75988
+      },
+      "verification": "Codex reviewed; separate frozen regression and fresh-seed parity samples passed; old FAILED gate preserved."
     }
   ],
   "accounting": "Raw tool-reported fields; not merged into historical Claude or unavailable Codex gross totals."

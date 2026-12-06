@@ -43,3 +43,11 @@ During integration, existing state-dump support conflicted with the older stream
 Same-seed diagnostics preserved all71disagreements and classified every one as pre-existing (old==new); newly filled targets introduced zero disagreements against the transmitted truth feed. Example:Zapdos-Galar old/newPoison versuswireDark while observerTerastallized0. The precise old-label/truth alignment cause remains unresolved; do not assert the oracle or label is correct by fiat. The registered strict gate remains FAILED and no training uses the feature.
 
 Integrated full suite after preserving state-dump transport:322passed,38skipped,7deselected in113.71seconds. Focused label/transport/own-Tera/dump tests20passed; the diagnostic reporter was executed on the same frozen run/seed. No further full-suite repetition is warranted for report-only changes. K8 and dense parity are recorded as k8-s0/dense-tera-s0; live trainers and deployment unchanged.
+
+## Corrected target-source candidate
+
+The isolated reference trace confirmed a stale tracker value: own Zapdos-Galar trackerPoison while its private request and actual simulator bothDark, with Zoroark active/terastallizedPoison. The new candidate changes the source of training targets to a valid private request keyed by true own-team identity, preserving legacy fallback only when unavailable/invalid/ambiguous. DefaultOFF and all policy inputs remain unchanged; the tracker itself is not modified.
+
+Under a separately registered intervention, old labels may change only as independently verified corrections. Both regression82634061 and fresh82634062 passed:29,562actionrows,127,053eligible hidden labels,zero known-truth mismatches,71old errors corrected.368labels lacked a usable legacy wire-truth value (including unsupported Stellar representation); these remain a validation limitation. Original fill-only gate stays FAILED. No training or policy promotion follows automatically.
+
+After correction:full repository322passed/38skipped/7deselected in117.47seconds; focused label/transport/own-Tera19passed. No new dependencies or model inputs. Source and prereg snapshots are frozen underC/runs/dense-tera-authoritative-20261206; result row dense-tera-s1.

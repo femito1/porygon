@@ -1,0 +1,544 @@
+{
+  "source": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/dense-tera-parity-20261206/reference-trace.log",
+  "cases": [
+    {
+      "turn": 6,
+      "side": 1,
+      "ident": "p1: Zapdos",
+      "label": 14,
+      "truth": 2,
+      "dense": 0,
+      "tracker": [
+        {
+          "id": "p1: Rampardos",
+          "species": "rampardos",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "sheerforce"
+        },
+        {
+          "id": "p1: Zoroark",
+          "species": "zoroark",
+          "teraType": "POISON",
+          "tera": true,
+          "active": true,
+          "ability": "illusion"
+        },
+        {
+          "id": "p1: Honchkrow",
+          "species": "honchkrow",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "moxie"
+        },
+        {
+          "id": "p1: Whimsicott",
+          "species": "whimsicott",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "prankster"
+        },
+        {
+          "id": "p1: Zapdos",
+          "species": "zapdosgalar",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "defiant"
+        },
+        {
+          "id": "p1: Glimmora",
+          "species": "glimmora",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "toxicdebris"
+        }
+      ],
+      "request": [
+        {
+          "ident": "p1: Zoroark",
+          "details": "Zoroark, L83, M",
+          "teraType": "Poison",
+          "condition": "94/235"
+        },
+        {
+          "ident": "p1: Honchkrow",
+          "details": "Honchkrow, L86, M",
+          "teraType": "Flying",
+          "condition": "312/312"
+        },
+        {
+          "ident": "p1: Whimsicott",
+          "details": "Whimsicott, L84, M",
+          "teraType": "Poison",
+          "condition": "238/238"
+        },
+        {
+          "ident": "p1: Rampardos",
+          "details": "Rampardos, L90, F",
+          "teraType": "Ground",
+          "condition": "265/321"
+        },
+        {
+          "ident": "p1: Glimmora",
+          "details": "Glimmora, L75, M",
+          "teraType": "Grass",
+          "condition": "248/248"
+        },
+        {
+          "ident": "p1: Zapdos",
+          "details": "Zapdos-Galar, L77",
+          "teraType": "Dark",
+          "condition": "265/265"
+        }
+      ],
+      "simulator": [
+        {
+          "name": "Zoroark",
+          "species": "Zoroark",
+          "setTera": "Poison",
+          "teraType": "Poison",
+          "terastallized": "Poison"
+        },
+        {
+          "name": "Honchkrow",
+          "species": "Honchkrow",
+          "setTera": "Flying",
+          "teraType": "Flying"
+        },
+        {
+          "name": "Whimsicott",
+          "species": "Whimsicott",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Rampardos",
+          "species": "Rampardos",
+          "setTera": "Ground",
+          "teraType": "Ground"
+        },
+        {
+          "name": "Glimmora",
+          "species": "Glimmora",
+          "setTera": "Grass",
+          "teraType": "Grass"
+        },
+        {
+          "name": "Zapdos",
+          "species": "Zapdos-Galar",
+          "setTera": "Dark",
+          "teraType": "Dark"
+        }
+      ]
+    },
+    {
+      "turn": 6,
+      "side": 1,
+      "ident": "p1: Zapdos",
+      "label": 14,
+      "truth": 2,
+      "dense": 1,
+      "tracker": [
+        {
+          "id": "p1: Rampardos",
+          "species": "rampardos",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "sheerforce"
+        },
+        {
+          "id": "p1: Zoroark",
+          "species": "zoroark",
+          "teraType": "POISON",
+          "tera": true,
+          "active": true,
+          "ability": "illusion"
+        },
+        {
+          "id": "p1: Honchkrow",
+          "species": "honchkrow",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "moxie"
+        },
+        {
+          "id": "p1: Whimsicott",
+          "species": "whimsicott",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "prankster"
+        },
+        {
+          "id": "p1: Zapdos",
+          "species": "zapdosgalar",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "defiant"
+        },
+        {
+          "id": "p1: Glimmora",
+          "species": "glimmora",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "toxicdebris"
+        }
+      ],
+      "request": [
+        {
+          "ident": "p1: Zoroark",
+          "details": "Zoroark, L83, M",
+          "teraType": "Poison",
+          "condition": "94/235"
+        },
+        {
+          "ident": "p1: Honchkrow",
+          "details": "Honchkrow, L86, M",
+          "teraType": "Flying",
+          "condition": "312/312"
+        },
+        {
+          "ident": "p1: Whimsicott",
+          "details": "Whimsicott, L84, M",
+          "teraType": "Poison",
+          "condition": "238/238"
+        },
+        {
+          "ident": "p1: Rampardos",
+          "details": "Rampardos, L90, F",
+          "teraType": "Ground",
+          "condition": "265/321"
+        },
+        {
+          "ident": "p1: Glimmora",
+          "details": "Glimmora, L75, M",
+          "teraType": "Grass",
+          "condition": "248/248"
+        },
+        {
+          "ident": "p1: Zapdos",
+          "details": "Zapdos-Galar, L77",
+          "teraType": "Dark",
+          "condition": "265/265"
+        }
+      ],
+      "simulator": [
+        {
+          "name": "Zoroark",
+          "species": "Zoroark",
+          "setTera": "Poison",
+          "teraType": "Poison",
+          "terastallized": "Poison"
+        },
+        {
+          "name": "Honchkrow",
+          "species": "Honchkrow",
+          "setTera": "Flying",
+          "teraType": "Flying"
+        },
+        {
+          "name": "Whimsicott",
+          "species": "Whimsicott",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Rampardos",
+          "species": "Rampardos",
+          "setTera": "Ground",
+          "teraType": "Ground"
+        },
+        {
+          "name": "Glimmora",
+          "species": "Glimmora",
+          "setTera": "Grass",
+          "teraType": "Grass"
+        },
+        {
+          "name": "Zapdos",
+          "species": "Zapdos-Galar",
+          "setTera": "Dark",
+          "teraType": "Dark"
+        }
+      ]
+    },
+    {
+      "turn": 18,
+      "side": 1,
+      "ident": "p1: Glimmora",
+      "label": 14,
+      "truth": 10,
+      "dense": 1,
+      "tracker": [
+        {
+          "id": "p1: Rampardos",
+          "species": "rampardos",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "sheerforce"
+        },
+        {
+          "id": "p1: Zoroark",
+          "species": "zoroark",
+          "teraType": "POISON",
+          "tera": true,
+          "active": false,
+          "ability": "illusion"
+        },
+        {
+          "id": "p1: Honchkrow",
+          "species": "honchkrow",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "moxie"
+        },
+        {
+          "id": "p1: Whimsicott",
+          "species": "whimsicott",
+          "teraType": "POISON",
+          "tera": false,
+          "active": true,
+          "ability": "prankster"
+        },
+        {
+          "id": "p1: Zapdos",
+          "species": "zapdosgalar",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "defiant"
+        },
+        {
+          "id": "p1: Glimmora",
+          "species": "glimmora",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "toxicdebris"
+        }
+      ],
+      "request": [
+        {
+          "ident": "p1: Whimsicott",
+          "details": "Whimsicott, L84, M",
+          "teraType": "Poison",
+          "condition": "50/238"
+        },
+        {
+          "ident": "p1: Zoroark",
+          "details": "Zoroark, L83, M",
+          "teraType": "Poison",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Rampardos",
+          "details": "Rampardos, L90, F",
+          "teraType": "Ground",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Zapdos",
+          "details": "Zapdos-Galar, L77",
+          "teraType": "Dark",
+          "condition": "218/265"
+        },
+        {
+          "ident": "p1: Honchkrow",
+          "details": "Honchkrow, L86, M",
+          "teraType": "Flying",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Glimmora",
+          "details": "Glimmora, L75, M",
+          "teraType": "Grass",
+          "condition": "248/248"
+        }
+      ],
+      "simulator": [
+        {
+          "name": "Whimsicott",
+          "species": "Whimsicott",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Zoroark",
+          "species": "Zoroark",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Rampardos",
+          "species": "Rampardos",
+          "setTera": "Ground",
+          "teraType": "Ground"
+        },
+        {
+          "name": "Zapdos",
+          "species": "Zapdos-Galar",
+          "setTera": "Dark",
+          "teraType": "Dark"
+        },
+        {
+          "name": "Honchkrow",
+          "species": "Honchkrow",
+          "setTera": "Flying",
+          "teraType": "Flying"
+        },
+        {
+          "name": "Glimmora",
+          "species": "Glimmora",
+          "setTera": "Grass",
+          "teraType": "Grass"
+        }
+      ]
+    },
+    {
+      "turn": 18,
+      "side": 1,
+      "ident": "p1: Glimmora",
+      "label": 14,
+      "truth": 10,
+      "dense": 0,
+      "tracker": [
+        {
+          "id": "p1: Rampardos",
+          "species": "rampardos",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "sheerforce"
+        },
+        {
+          "id": "p1: Zoroark",
+          "species": "zoroark",
+          "teraType": "POISON",
+          "tera": true,
+          "active": false,
+          "ability": "illusion"
+        },
+        {
+          "id": "p1: Honchkrow",
+          "species": "honchkrow",
+          "teraType": null,
+          "tera": false,
+          "active": false,
+          "ability": "moxie"
+        },
+        {
+          "id": "p1: Whimsicott",
+          "species": "whimsicott",
+          "teraType": "POISON",
+          "tera": false,
+          "active": true,
+          "ability": "prankster"
+        },
+        {
+          "id": "p1: Zapdos",
+          "species": "zapdosgalar",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "defiant"
+        },
+        {
+          "id": "p1: Glimmora",
+          "species": "glimmora",
+          "teraType": "POISON",
+          "tera": false,
+          "active": false,
+          "ability": "toxicdebris"
+        }
+      ],
+      "request": [
+        {
+          "ident": "p1: Whimsicott",
+          "details": "Whimsicott, L84, M",
+          "teraType": "Poison",
+          "condition": "50/238"
+        },
+        {
+          "ident": "p1: Zoroark",
+          "details": "Zoroark, L83, M",
+          "teraType": "Poison",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Rampardos",
+          "details": "Rampardos, L90, F",
+          "teraType": "Ground",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Zapdos",
+          "details": "Zapdos-Galar, L77",
+          "teraType": "Dark",
+          "condition": "218/265"
+        },
+        {
+          "ident": "p1: Honchkrow",
+          "details": "Honchkrow, L86, M",
+          "teraType": "Flying",
+          "condition": "0 fnt"
+        },
+        {
+          "ident": "p1: Glimmora",
+          "details": "Glimmora, L75, M",
+          "teraType": "Grass",
+          "condition": "248/248"
+        }
+      ],
+      "simulator": [
+        {
+          "name": "Whimsicott",
+          "species": "Whimsicott",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Zoroark",
+          "species": "Zoroark",
+          "setTera": "Poison",
+          "teraType": "Poison"
+        },
+        {
+          "name": "Rampardos",
+          "species": "Rampardos",
+          "setTera": "Ground",
+          "teraType": "Ground"
+        },
+        {
+          "name": "Zapdos",
+          "species": "Zapdos-Galar",
+          "setTera": "Dark",
+          "teraType": "Dark"
+        },
+        {
+          "name": "Honchkrow",
+          "species": "Honchkrow",
+          "setTera": "Flying",
+          "teraType": "Flying"
+        },
+        {
+          "name": "Glimmora",
+          "species": "Glimmora",
+          "setTera": "Grass",
+          "teraType": "Grass"
+        }
+      ]
+    }
+  ],
+  "interpretation": "Private requests and simulator agree; stale tracker Tera differs. Recorded diagnostic, not a strength claim."
+}

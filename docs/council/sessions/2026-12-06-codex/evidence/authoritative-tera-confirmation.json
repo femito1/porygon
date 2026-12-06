@@ -1,0 +1,17 @@
+{
+  "decision": "PARITY-PASS",
+  "seed": 82634062,
+  "steps": 1000,
+  "rows": 14763,
+  "hidden_slots": 63460,
+  "hidden_labels": 63460,
+  "changed_labels": 63546,
+  "truth_mismatches": 0,
+  "preexisting_mismatches": 0,
+  "new_mismatches": 0,
+  "corrected_existing": 0,
+  "unknown_truth_labels": 86,
+  "mismatch_examples": [],
+  "hidden_coverage": 1.0,
+  "wall_s": 30.475254781078547
+}
