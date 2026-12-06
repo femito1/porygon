@@ -1,0 +1,40 @@
+import pytest
+
+from audit import audit
+
+
+def records():
+    yield {"kind": "config", "games": 2, "replicates": 1}
+    yield {"kind": "root", "game": 0, "turn": 5, "choices": [
+        {"side": 0, "action": 0}, {"side": 1, "action": 2}], "alternate": 3}
+    terminal = {"terminal": True, "truncated": False, "rejections": 0, "winner": "p2"}
+    yield {"kind": "original", "id": 0, "turn": 12, "missing_turns": [10, 15], **terminal}
+    yield {"kind": "original", "id": 1, "turn": 4, "missing_turns": [5, 10, 15], **terminal}
+    yield {"kind": "continuation", "id": "0:5:0:0", **terminal}
+    yield {"kind": "continuation", "id": "0:5:0:1", **terminal, "winner": "p1"}
+    yield {"kind": "end", "games": 2, "branches": 2, "failures": 0}
+
+
+def test_contrast_and_missing_denominator():
+    verdict = audit(list(records()))
+    assert verdict["by_turn"][5] == {
+        "counts": {"contrasts": 1, "ended_before_turn": 1},
+        "original_games": 2,
+        "alternate_minus_baseline": 1.0,
+        "normal_ci95": None,
+    }
+
+
+@pytest.mark.parametrize("change", [
+    lambda rows: rows.pop(4),
+    lambda rows: rows.insert(4, rows[4]),
+    lambda rows: rows[4].update(truncated=True),
+    lambda rows: rows[4].update(error="simulator rejected forced root action"),
+    lambda rows: rows[3].update(missing_turns=[5, 10]),
+    lambda rows: rows.pop(),
+])
+def test_reject_incomplete_runs(change):
+    rows = list(records())
+    change(rows)
+    with pytest.raises(ValueError):
+        audit(rows)

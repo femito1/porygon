@@ -1,0 +1,115 @@
+'use strict';
+// Private simulator state and client prefixes stay in this process.
+const assert = require('node:assert/strict');
+const readline = require('node:readline');
+const {TrackedBattle} = require('./clone');
+const {Teams} = require('../../fastenv/js/ps');
+const E = require('../../fastenv/js/encoder_v2');
+
+const FORMAT = 'gen9randombattle';
+const TURNS = new Set([5, 10, 15]);
+const MAX_ROUNDS = 2000;
+const games = new Map();
+const roots = new Map();
+
+function view(tracker) {
+  const obs = E.allocate(E.fields(9), 1);
+  E.encodeFields(tracker, obs, 0);
+  return Object.fromEntries(Object.entries(obs).map(([name, data]) => [name, Array.from(data)]));
+}
+
+function observe(id, game) {
+  const {run} = game;
+  const {sim} = run;
+  if (sim.ended || game.rounds >= MAX_ROUNDS) {
+    games.delete(id);
+    return {id, turn: sim.turn, terminal: sim.ended, truncated: !sim.ended, winner: sim.ended ? sim.winner : null};
+  }
+  const sides = sim.pendingSides();
+  assert(sides.length > 0, 'waiting without a pending choice');
+  let root = null;
+  if (game.original && TURNS.has(sim.turn) && sides.length === 2 &&
+      sides.every(side => {
+        const req = sim.request(side);
+        return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
+          sim.battle.sides[side].choice.actions.length === 0;
+      })) {
+    const key = id + ':' + sim.turn;
+    if (!roots.has(key)) {
+      roots.set(key, run.snapshot());
+      root = key;
+    }
+  }
+  return {id, turn: sim.turn, root, decisions: sides.map(side => ({side, obs: view(run.trackers[side])}))};
+}
+
+function submit(game, choices, forced) {
+  const {run} = game;
+  const sides = run.sim.pendingSides();
+  assert.deepEqual(choices.map(choice => choice.side), sides);
+  // Convert both actions before either is submitted.
+  const commands = choices.map(({side, action}) => {
+    const mask = new Uint8Array(E.nActions(9));
+    E.actionMask(run.trackers[side], mask);
+    assert(Number.isInteger(action) && mask[action], 'action outside own-side mask');
+    const command = E.actionToChoice(run.trackers[side], action);
+    assert.notEqual(command, 'default', 'masked action fell back to default');
+    return command;
+  });
+  const rejected = [];
+  sides.forEach((side, index) => {
+    run.trackers[side].markChosen();
+    if (!run.sim.choose(side, commands[index])) {
+      rejected.push(side);
+      if (forced) throw new Error('simulator rejected forced root action for side ' + side);
+      // Hidden trapping can invalidate a legal-looking switch. Use the updated request
+      // on the next decision, as in spd_host.js. Fail repeated rejection, with evidence.
+      assert(run.trackers[side].decisionPending, 'rejection without a replacement decision');
+      assert(++game.retries[side] <= 3, 'repeated policy rejection');
+    } else {
+      game.retries[side] = 0;
+    }
+  });
+  game.rounds++;
+  return rejected;
+}
+
+function dispatch({op, ownTera, batch}) {
+  if (op === 'hello') {
+    E.setOwnTeraVisible(ownTera);
+    return E.fields(9);
+  }
+  return batch.map(message => {
+    const {id, seed, teamSeeds, root, choices} = message;
+    try {
+      if (op === 'new' || op === 'fork') {
+        assert(!games.has(id));
+        const run = op === 'new'
+          ? new TrackedBattle(FORMAT, seed, teamSeeds.map(words => Teams.generate(FORMAT, {seed: words})))
+          : TrackedBattle.restore(roots.get(root));
+        const game = {run, original: op === 'new', rounds: 0, retries: [0, 0]};
+        games.set(id, game);
+        if (op === 'fork') {
+          run.sim.battle.resetRNG(seed);
+          submit(game, choices, true);
+        }
+        return observe(id, game);
+      }
+      assert.equal(op, 'step');
+      const game = games.get(id);
+      const rejected = submit(game, choices, false);
+      return {...observe(id, game), rejected};
+    } catch (error) {
+      games.delete(id);
+      return {id, error: String(error)};
+    }
+  });
+}
+
+async function main() {
+  const input = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
+  for await (const line of input) {
+    process.stdout.write(JSON.stringify(dispatch(JSON.parse(line))) + '\n');
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
