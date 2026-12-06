@@ -15,6 +15,7 @@ SB=$(readlink -f "$1"); ENVF=$(readlink -f "$2"); OLD=${3:-}
 M=${MOCK_ROOT:-/tmp/netv2-job-mock}
 WDB=$(dirname "$(readlink -f "$0")")/netv2_wd_stubs
 pass=0; fail=0
+P4_CAP=${MOCK_P4_CAP:-2000000000}
 ok() { pass=$((pass + 1)); echo "  PASS $1"; }
 bad() { fail=$((fail + 1)); echo "  FAIL $1"; }
 expect() { if printf '%s\n' "$3" | grep -qE -- "$2"; then ok "$1"; else bad "$1: /$2/ not in: $3"; fi; }
@@ -693,7 +694,7 @@ if [ -z "${MOCK_SKIP_G9T:-}" ] && [ -z "${MOCK_SKIP_G9Q2:-}" ] && [ -z "${MOCK_S
     lineage "$M/nv2/runs/r1/20261123-111353-1483048/G9q" G9q-mirror '24 12:30' 02198000000
     mkdir -p "$M/nv2/runs/g4r1bf"; touch "$M/nv2/runs/g4r1bf/R1BF_STARTED"; lineage "$M/nv2/runs/g4r1bf/20261123-092303-1175389/R1bF" R1bF-mirror '24 12:30' 00633000000
     echo 46068 > "$M/gpu_mib-1552709"; echo 24576 > "$M/gpu_mib-1552742"; echo 15360 > "$M/gpu_mib-1552671"
-    for x in "g9 1552709 10 a40 ws-netv2-g9 G9P4 2000000000 $G/20261123-103220-1175374" \
+    for x in "g9 1552709 10 a40 ws-netv2-g9 G9P4 $P4_CAP $G/20261123-103220-1175374" \
              "r1 1552742 30 a30 ws-netv2-r1 G9q 5000000000 $M/nv2/runs/r1/20261123-111353-1483048" \
              "g4r1bf 1552671 10 training ws-netv2-g4 R1bF 2000000000 $M/nv2/runs/g4r1bf/20261123-092303-1175389"; do
       read -r r j cpu part nm lin cap mj <<< "$x"; rm -f "$M/sbatch.log"; : > "$WQ"
@@ -728,7 +729,7 @@ if [ -z "${MOCK_SKIP_G9T:-}" ] && [ -z "${MOCK_SKIP_G9Q2:-}" ] && [ -z "${MOCK_S
     expect "S21 argv 2 / 4: the cooldowns (5M x0.1 floor 0.35 --seed 9241102), the flag only for E" " --total-steps 2245061139 .* --own-tera-visible --cooldown-start 2240061139 --final-lr-frac 0.1 --guard-entropy-min 0.35 --seed 9241102 --resume $CP/E/branch-02240061139.pt \| .* --total-steps 2245051139 .*--snapshot-cache-cpu 200 --cooldown-start 2240051139 --final-lr-frac 0.1 --guard-entropy-min 0.35 --seed 9241102 --resume $CP/C/branch-02240051139.pt$" "$(sed -n 2p <<< "$a21") | $(sed -n 4p <<< "$a21")"
     expect "S21 argv 3: C = E's argv without the flag" "--total-steps 2240021139 .*--snapshot-cache-cpu 200 --kl-monitor $PAR --kl-monitor-until 2212021139 --seed 9241101 --resume $PAR$" "$(sed -n 3p <<< "$a21")"
     if grep -q -- "own-tera-visible" <<< "$(sed -n 3p <<< "$a21"; sed -n 4p <<< "$a21"; sed -n 5p <<< "$a21")"; then bad "S21 the flag outside arm E"; else ok "S21 the flag only in arm E"; fi
-    expect "S21 argv 5: G9-P4's own recipe, --total-steps 2e9" " --total-steps 2000000000 .*--kl-anchor $P4 .*--resume $L21/run/G9P4/final_model.pt$" "$(sed -n 5p <<< "$a21")"
+    expect "S21 argv 5: G9-P4's own recipe, cap $P4_CAP" " --total-steps $P4_CAP .*--kl-anchor $P4 .*--resume $L21/run/G9P4/final_model.pt$" "$(sed -n 5p <<< "$a21")"
     expect "S21 finals r--, ARMS_DONE, MODE g9p4, the park pointer, no FAILED, no sbatch" "^r-- r-- \| 2 \| g9p4 \| park \| nofail \| 0$" "$(stat -c %A "$CP"/E/final/02245101139.pt | cut -c2-4) $(stat -c %A "$CP"/C/final/02245091139.pt | cut -c2-4) | $(wc -l < "$CP/ARMS_DONE") | $(cat "$G/MODE") | $(grep -q "^newest G9P4 state: $L21/run/G9P4/final_model.pt" "$CP/G9P4-PARK.txt" && echo park) | $([ -e "$CP/FAILED" ] && echo FAILED || echo nofail) | $(grep -c . "$M/sbatch.log" 2>/dev/null || echo 0)"
     chmod -R u+w "$M/nv2/council"; rm -rf "$M/nv2/council" "$M/nv2/bin/py-tree-2e03cc6" "$M/save-steps-1175374" "$M/gpu_mib-1175374" "$G/restart"
   fi

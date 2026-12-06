@@ -1135,6 +1135,7 @@ fi
 # v22 (MOCK_SKIP_V22=1, or V21 / V20): 3e9 / the global 1e9 / the global 1e9. Cases 63, 64a2 and 65 expect these.
 CAP_G9Q=5000000000 CAP_P4=2000000000 CAP_R1BF=2000000000
 if [ -n "${MOCK_SKIP_V22:-}${MOCK_SKIP_V21:-}${MOCK_SKIP_V20:-}" ]; then CAP_G9Q=3000000000 CAP_P4=1000000000 CAP_R1BF=1000000000; fi
+CAP_P4=${MOCK_P4_CAP:-$CAP_P4}  # v24 raises only the keep-alive cap to 3B.
 if [ -z "${MOCK_SKIP_V20:-}" ] && [ -z "${MOCK_SKIP_V19:-}" ] && [ -z "${MOCK_SKIP_V18:-}" ] && [ -z "${MOCK_SKIP_V17:-}" ] && [ -z "${MOCK_SKIP_G9Q2:-}" ]; then
 # 63 (v20, 2026-11-17; G9q hit the global TOTAL 1e9): TOTAL=3e9 in the r1 MODE g9q branch only (first source and a
 # restart in place); the g9 run (MODE g9q2, the bridge MODE g9qbf, MODE g9p4) and g4r1bf keep the global 1e9.
