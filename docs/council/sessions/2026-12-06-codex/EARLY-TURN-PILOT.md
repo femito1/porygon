@@ -108,3 +108,23 @@ Fresh seed 8264704 started after that gate on the existing CPU data host. It has
 100 originals, eight replicates per action, models, caps and fixed completeness audit.
 Canonical run directory is `/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-pilot-v2-recovery-20261206`.
 [Revised protocol](../../../../scripts/netv2_early_turn/PILOT-V2-PREREG.md).
+
+## Audited result, 2026-12-06 21:34 UTC
+
+The registered fresh seed completed all 100 originals and 4,704 continuations in
+1,138.1 seconds [M]. The independent audit of the raw records matched the cluster
+audit exactly. There were 191 ordinary simulator choice rejections and zero
+confirmed root-trap branches in this seed. The original incident remains in its
+separate regression record.
+
+| Public turn | Eligible originals of 100 | Alternate minus baseline [D] | Exploratory 95% interval |
+|---|---:|---:|---:|
+| 5 | 99 | +3.16 pp | −1.62 to +7.93 pp |
+| 10 | 99 | −0.25 pp | −5.67 to +5.16 pp |
+| 15 | 96 | −2.08 pp | −5.95 to +1.78 pp |
+
+One state at each of turns 5 and 10 had a single legal action. Four games ended
+before turn 15. Intervals cluster by original battle and all include zero.
+The strongest estimate is at turn 5, with substantial uncertainty. This test
+compares specific proposals in one matchup against our cooled incumbent.
+[Audited result and raw-log checksum](evidence/early-turn-pilot-v2-result.json).

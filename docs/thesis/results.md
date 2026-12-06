@@ -556,3 +556,16 @@ Recovered eight previously missing diagnostic records from primary cluster verdi
 - **dense-tera-s0** (2026-12-06): strict real-game all-label truth gate FAILED [M]. Over14,799actionrows,63,593eligible hidden slots were labelled; policy inputs/masks and all other wire fields were identical.71label-to-truth-feed disagreements. Same-seed diagnostic found71already in old labels,0introduced by newly filled targets. Do not infer which side of the old disagreement is wrong without further tracking analysis. Keep original failed gate and leave feature disabled in training. Raw evidence: `docs/council/sessions/2026-12-06-codex/evidence/dense-tera-*`.
 
 - **dense-tera-s1** (2026-12-06): request-authoritative candidate passed its separately registered regression and fresh-seed parity samples [M].29,562actionrows,127,053eligiblehiddenlabels,0known-truth mismatches;71stale old targets corrected; every non-aux_tera wire field remained identical.368labels lacked usable wire truth and were excluded under the preregistered limitation. Original fill-only dense-tera-s0 FAILED remains unchanged. This is label consistency, not a playing-strength gain. Evidence: `docs/council/sessions/2026-12-06-codex/evidence/authoritative-tera-*`.
+
+## Early-turn action proposals, 2026-12-06
+
+**early-turn-v1-fail** [M] recorded eight forced-choice errors from the same
+hidden-trapped switch. The original run failed its strict gate.
+
+The fresh early-turn v2 pilot completed 100 original games and 4,704 full
+continuations [M]. For turns 5, 10 and 15, the alternate-minus-baseline
+terminal-score differences were +3.16, −0.25 and −2.08 percentage points [D].
+Exploratory 95% intervals clustered by original battle were [−1.62, +7.93],
+[−5.67, +5.16] and [−5.95, +1.78]. Eligible originals were 99, 99 and 96.
+All three intervals include zero. The opponent was our frozen cooled incumbent.
+[Protocol and evidence](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
