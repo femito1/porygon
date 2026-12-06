@@ -68,3 +68,5 @@ The dated November snapshots above remain historical. At 01:21 UTC, the new K7 a
 it establishes no new battle-strength result.
 
 The old `cal-05` pending placeholder is superseded by completed `fpc-01`–`fpc-04` entries from the same fpcal reading; it is not a new pending job. Historical CSV rows remain unchanged.
+
+Overnight update: eight of the nine audited diagnostic IDs have now been backfilled from primary verdicts, with source texts archived. `k3-s0` still awaits primary retrieval. The CSV now contains291unique result IDs, including K7; earlier audit counts are dated snapshots.

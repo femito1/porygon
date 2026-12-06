@@ -545,3 +545,8 @@ F3915 exact pair statistics:179won-both,248split,67lost-both; pairmean=(179+248/
 - **c3-length01** (2026-12-06): F3915 final-length split,168/330wins below25turns (**50.91%**) versus438/659 (**66.46%**) at least25turns [D from raw counts]. Incomplete nominal1000-game run; descriptive per-game groups, not a causal or paired treatment effect; different teams from dg-08. Source: `docs/council/sessions/2026-12-06-codex/evidence/F3915-length.json`.
 
 - **k7-s0** (2026-12-06): MECHANICS-PASS,4paired mechanics replicates onA16,914.2seconds official wall [M]. Inner4,096/8,192/32,768 produced30/15/6Adamsteps and meanheldoutKL0.00638/0.00304/0.00132 [D]. Update times~41.5seconds for allarms: no measured speed benefit from larger inner batches here. Fixed-advantage surrogate is not battle return; no stronger policy or winning optimizer is claimed. Frozen source/rawmetrics: `docs/council/sessions/2026-12-06-codex/evidence/K7-metrics.json`; summary `K7-summary.json`.
+
+
+## Overnight primary-verdict backfill (2026-12-06)
+
+Recovered eight previously missing diagnostic records from primary cluster verdicts: `k0-s0`, `k1-s0-fail`, `k1-r6`, `k1-s0`, `k2-s0`, `k4-s0`, `k5-s0`, `k6-s0`. Original dates and registered verdicts retained; these are diagnostic metrics, not win-rate estimates. Exact texts/provenance: `data/backfill-primary-20261206.json`; reviewed extraction: `data/backfill-reviewed-20261206.json`. K3 remains pending primary retrieval. K1 NLL improved while ECE failed; its historical KILL stands. K0 categories are same-critic proxies and do not establish causal lost equity.

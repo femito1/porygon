@@ -1,0 +1,34 @@
+{
+  "date_utc": "2026-12-06",
+  "runs": [
+    {
+      "model_requested": "Gemini 4 Hydrogen (Medium)",
+      "task": "Isolated off-by-default training-label patch and fixture tests",
+      "status": "SUCCESS",
+      "duration_seconds": 285.961568652,
+      "usage_as_reported": {
+        "input_tokens": 123604,
+        "output_tokens": 24925,
+        "thinking_tokens": 12099,
+        "cache_read_tokens": 1510055,
+        "total_tokens": 148529
+      },
+      "verification": "Orchestrator reviewed; fixture/default parity tested for code, primary verdict text checked for eight records."
+    },
+    {
+      "model_requested": "Gemini 4 Hydrogen (Low)",
+      "task": "Primary-verdict bookkeeping draft",
+      "status": "SUCCESS",
+      "duration_seconds": 48.35875865,
+      "usage_as_reported": {
+        "input_tokens": 51214,
+        "output_tokens": 8546,
+        "thinking_tokens": 4307,
+        "cache_read_tokens": 92245,
+        "total_tokens": 59760
+      },
+      "verification": "Orchestrator reviewed; fixture/default parity tested for code, primary verdict text checked for eight records."
+    }
+  ],
+  "accounting": "Raw tool-reported fields; not merged into historical Claude or unavailable Codex gross totals."
+}

@@ -21,3 +21,11 @@ Gemini4Hydrogen(Medium) has a bounded task in ws/netv2: opt-in dense training-on
 ## Boundaries and next decisions
 
 Keep the three existing trainers/deployment unchanged. Do not spend a100Mfork based on local surrogate scores. After K8 and target parity, decide whether independent-block collection is ready for a proper training implementation and fixed-n strength evaluation. Preserve prior negative results and pre-existing working-tree changes. Use short helper tasks and sparse result-driven checks to conserve context; no new large Codex council before the stated reset.
+
+## 01:54UTC review update
+
+Hydrogen completed both bounded tasks. Dense-label helper patch was reviewed and committed, OFF by default, with7focused fixtures including Node checks plus4own-Tera regression tests; legacy defaults independently identical on200seeded Python fixtures. Full repository suite is being run before publication. Trainer/collector wiring and real-game Python/JS target parity remain future gates; no feature deployment or strength claim. Eight primary-verified diagnostic records were backfilled; k3-s0 remains pending raw retrieval.
+
+## Reviewed publication
+
+Full repository validation after the isolated encoder helper:322passed,38skipped,7deselected in115.45seconds; focused label/own-Tera tests11passed, plus independent200fixture legacy default comparison. Feature remains opt-in and not deployed. A second bounded Hydrogen task is preparing CLI/host transport and focused tests in ws/netv2; that unreviewed wiring is not included in this publication.

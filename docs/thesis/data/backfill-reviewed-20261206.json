@@ -1,0 +1,368 @@
+{
+  "draft_entries_reviewed": [
+    {
+      "id": "k0-s0",
+      "date": "2026-11-30",
+      "date_provenance": "LEDGER.md",
+      "question": "K0 fixed-turn error decomposition",
+      "prereg": "K0-PREREG.md",
+      "prereg_md5": "cff8ba3e",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k0-s0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "REPORT",
+      "verdict_note": "This result does not authorise Stage 1.",
+      "metrics": {
+        "n": {
+          "value": 200,
+          "unit": "decisions"
+        },
+        "errors": {
+          "value": 9,
+          "unit": "count"
+        },
+        "lost_equity": {
+          "value": 42,
+          "total": 200,
+          "unit": "decisions",
+          "breakdown": {
+            "policy": 17,
+            "leaf": 14,
+            "opponent": 11
+          }
+        },
+        "uncertainty": {
+          "value": 64,
+          "unit": "decisions"
+        },
+        "aligned": {
+          "value": 94,
+          "unit": "decisions"
+        },
+        "pool_mean": {
+          "value": 0.6115,
+          "unit": "frozen-pool win rate (proportion)"
+        },
+        "label": "NOT-TRIVIAL",
+        "n_log": {
+          "value": 20,
+          "unit": "count"
+        }
+      },
+      "missing_fields": [
+        "ci_low",
+        "ci_high",
+        "ci_type"
+      ]
+    },
+    {
+      "id": "k1-s0-fail",
+      "date": "2026-11-29",
+      "date_provenance": "LEDGER.md",
+      "question": "K1 incumbent audit (first attempt)",
+      "prereg": "K1-INCUMBENT-PREREG.md",
+      "prereg_md5": "a374d094",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-incumbent/VERDICT.txt",
+      "source_available": true,
+      "verdict": "FAILED",
+      "verdict_note": "Harness failure (superseded by r2/r6).",
+      "metrics": {
+        "decisions_with_private_bench_mon": {
+          "value": 0,
+          "threshold": 100,
+          "unit": "decisions"
+        }
+      },
+      "missing_fields": [
+        "ci_low",
+        "ci_high",
+        "ci_type",
+        "tv_metrics"
+      ]
+    },
+    {
+      "id": "k1-r6",
+      "date": "2026-11-30",
+      "date_provenance": "LEDGER.md",
+      "question": "K1 incumbent audit (r6)",
+      "prereg": "K1-INCUMBENT-PREREG.md",
+      "prereg_md5": "7a63c4dd",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-incumbent-r6/VERDICT.txt",
+      "source_available": true,
+      "verdict": "PASS",
+      "metrics": {
+        "tv_gt_0_05": {
+          "count": 284,
+          "total": 400,
+          "proportion": 0.71,
+          "threshold_min": 0.05,
+          "unit": "proportion of decisions (TV > 0.05)"
+        },
+        "root_flips": {
+          "count": 185,
+          "total": 400,
+          "proportion": 0.4625,
+          "threshold_min": 0.03,
+          "unit": "proportion of decisions"
+        }
+      },
+      "missing_fields": [
+        "ci_low",
+        "ci_high",
+        "ci_type"
+      ]
+    },
+    {
+      "id": "k1-s0",
+      "date": "2026-11-30",
+      "date_provenance": "LEDGER.md",
+      "question": "K1 repair Stage 0 (information-set reply + opponent posterior)",
+      "prereg": "K1-REPAIR-PREREG.md",
+      "prereg_md5": "13df05a7",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-repair-s0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "KILL",
+      "verdict_note": "Gate A PASS; Gate B KILL: ECE failed while NLL improved (q < NLL_static). Does not authorise Stage 1.",
+      "metrics": {
+        "invariant": {
+          "count": 400,
+          "total": 400,
+          "proportion": 1.0,
+          "threshold": 1.0,
+          "unit": "proportion of decisions",
+          "tv_tolerance": 1e-06
+        },
+        "posterior_nll_q": {
+          "value": 1.120512,
+          "unit": "nats"
+        },
+        "posterior_nll_static": {
+          "value": 1.812308,
+          "unit": "nats"
+        },
+        "nll_relative": {
+          "value": -0.381721,
+          "threshold_max": 0.01,
+          "unit": "relative NLL change ((q - static)/static; negative = improvement)"
+        },
+        "ece_q": {
+          "value": 0.033579,
+          "threshold_max": 0.02,
+          "unit": "ECE (failed)"
+        }
+      },
+      "missing_fields": [
+        "ci_low",
+        "ci_high",
+        "ci_type"
+      ]
+    },
+    {
+      "id": "k2-s0",
+      "date": "2026-11-28",
+      "date_provenance": "LEDGER.md",
+      "question": "K2 Stage 0, PPO batch geometry at fixed lr 7e-5",
+      "prereg": "K2-STAGE0-PREREG.md",
+      "prereg_md5": "1a0ac774",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k2-stage0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "KILL",
+      "metrics": {
+        "half_cosine_8192": {
+          "value": 0.003853,
+          "unit": "cosine similarity"
+        },
+        "half_cosine_4096": {
+          "value": 0.001449,
+          "unit": "cosine similarity"
+        },
+        "cross_rollout_cosine_32768": {
+          "value": 0.02381,
+          "threshold_min": 0.025,
+          "unit": "cosine similarity"
+        }
+      },
+      "missing_fields": [
+        "ci_low",
+        "ci_high",
+        "ci_type"
+      ]
+    },
+    {
+      "id": "k3-s0",
+      "date": "2026-11-30",
+      "date_provenance": "LEDGER.md",
+      "question": "K3 Stage 0, attention-pool vs fresh mean-pool critic",
+      "prereg": "K3-STAGE0-PREREG.md",
+      "prereg_md5": "a217c57d",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k3-s0/VERDICT.txt",
+      "source_available": false,
+      "verdict": "pending_primary_verification",
+      "metrics": {},
+      "missing_fields": [
+        "raw_verdict_text",
+        "primary_verdict",
+        "primary_metrics"
+      ]
+    },
+    {
+      "id": "k4-s0",
+      "date": "2026-12-01",
+      "date_provenance": "LEDGER.md",
+      "question": "K4 Stage 0, privileged critic vs a fresh public critic",
+      "prereg": "K4-STAGE0-PREREG.md",
+      "prereg_md5": "196c7e48",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k4-s0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "KILL",
+      "verdict_note": "This result does not authorise Stage 1.",
+      "metrics": {
+        "mse_reduction": {
+          "value": -0.263845,
+          "ci_low": -0.292773,
+          "ci_high": -0.2358,
+          "ci_type": "95% CI",
+          "threshold_min": 0.2,
+          "unit": "relative MSE reduction"
+        },
+        "coherence_public": {
+          "value": 0.0086,
+          "unit": "coherence"
+        },
+        "coherence_privileged": {
+          "value": 0.004233,
+          "threshold_min": 0.01,
+          "unit": "coherence"
+        },
+        "coherence_lift": {
+          "value": -0.004407,
+          "ci_low": -0.007345,
+          "ci_high": -0.0011,
+          "ci_type": "95% CI",
+          "threshold_min": 0.005,
+          "unit": "coherence difference"
+        }
+      },
+      "missing_fields": []
+    },
+    {
+      "id": "k5-s0",
+      "date": "2026-12-02",
+      "date_provenance": "LEDGER.md",
+      "question": "K5 Stage 0, ordered public-history tokens vs observation-only and shuffled",
+      "prereg": "K5-STAGE0-PREREG.md",
+      "prereg_md5": "6ff1f15f",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k5-s0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "KILL",
+      "verdict_note": "This result does not authorise Stage 1.",
+      "metrics": {
+        "ce_obs": {
+          "value": 1.6871,
+          "unit": "nats (cross-entropy)"
+        },
+        "ce_ordered": {
+          "value": 1.6888,
+          "unit": "nats (cross-entropy)"
+        },
+        "ce_shuffled": {
+          "value": 1.6881,
+          "unit": "nats (cross-entropy)"
+        },
+        "next_action_ce_rel_vs_obs": {
+          "value": -0.001,
+          "ci_low": -0.001907,
+          "threshold_min": 0.015,
+          "unit": "relative CE improvement"
+        },
+        "next_action_ce_rel_vs_shuffled": {
+          "value": -0.0004,
+          "ci_low": -0.000973,
+          "threshold_min": 0.015,
+          "unit": "relative CE improvement"
+        },
+        "brier_obs": {
+          "value": 0.0726,
+          "unit": "Brier score"
+        },
+        "brier_ordered": {
+          "value": 0.0727,
+          "unit": "Brier score"
+        },
+        "brier_shuffled": {
+          "value": 0.0724,
+          "unit": "Brier score"
+        },
+        "return_brier_rel_vs_obs": {
+          "value": -0.0013,
+          "ci_low": -0.000145,
+          "threshold_min": 0.01,
+          "unit": "relative Brier improvement"
+        },
+        "return_brier_rel_vs_shuffled": {
+          "value": -0.004,
+          "ci_low": -0.000347,
+          "threshold_min": 0.01,
+          "unit": "relative Brier improvement"
+        }
+      },
+      "missing_fields": [
+        "ce_upper_ci",
+        "brier_upper_ci"
+      ]
+    },
+    {
+      "id": "k6-s0",
+      "date": "2026-12-04",
+      "date_provenance": "LEDGER.md",
+      "question": "K6 Stage 0, detached recurrent belief vs nonrecurrent and shuffled history",
+      "prereg": "K6-STAGE0-PREREG.md",
+      "prereg_md5": "66e65862",
+      "raw_verdict_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k6-s0/VERDICT.txt",
+      "source_available": true,
+      "verdict": "KILL",
+      "verdict_note": "This result does not authorise Stage 1.",
+      "metrics": {
+        "macro_log_loss_recurrent": {
+          "value": 4.045434,
+          "unit": "nats"
+        },
+        "macro_log_loss_nonrecurrent": {
+          "value": 4.030067,
+          "unit": "nats"
+        },
+        "macro_log_loss_shuffle": {
+          "value": 4.038389,
+          "unit": "nats"
+        },
+        "nonrecurrent_relative": {
+          "value": -0.003813,
+          "ci_low": -0.0163771,
+          "unit": "relative log-loss improvement"
+        },
+        "shuffle_relative": {
+          "value": -0.001744,
+          "ci_low": -0.00781127,
+          "unit": "relative log-loss improvement"
+        }
+      },
+      "missing_fields": [
+        "nonrecurrent_upper_ci",
+        "shuffle_upper_ci"
+      ]
+    }
+  ],
+  "correction": "K1 invariant tv_max was renamed tv_tolerance: primary text supplies a threshold, not measured maximum. Official CSV verdicts use primary text directly.",
+  "ingested_ids": [
+    "k0-s0",
+    "k1-s0-fail",
+    "k1-r6",
+    "k1-s0",
+    "k2-s0",
+    "k4-s0",
+    "k5-s0",
+    "k6-s0"
+  ],
+  "pending_primary": [
+    "k3-s0"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "fetched_date_utc": "2026-12-06",
+  "verdicts": {
+    "k2-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k2-stage0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: KILL\n8192: half-cosine 0.003853 < 4096 half-cosine 0.001449 + 0.005\n32768: cross-rollout cosine 0.02381 < 0.025\n"
+    },
+    "k1-s0-fail": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-incumbent/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: FAILED\n0 decisions had a private bench mon, need 100\n"
+    },
+    "k1-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-repair-s0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: KILL\ninvariant on 400/400 = 1.0000 (need 1, tv<=1e-06)\nposterior nll_q=1.120512 nll_static=1.812308 rel=-0.381721 (need <= 0.01)\nece_q=0.033579 (need <= 0.02)\nThis result does not authorise Stage 1.\n"
+    },
+    "k0-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k0-s0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: REPORT\nn=200 errors=9\nlost=42/200 policy=17 leaf=14 opponent=11 uncertainty=64 aligned=94\npool_mean=0.6115 label=NOT-TRIVIAL n_log=20\nThis result does not authorise Stage 1.\n"
+    },
+    "k3-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k3-s0/VERDICT.txt",
+      "exists": false,
+      "text": null
+    },
+    "k4-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k4-s0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: KILL\nmse reduction -0.263845 is below 0.2\nmse reduction lower CI -0.292773 is not above 0\nprivileged coherence 0.004233 is below 0.01\ncoherence lift -0.004407 is below 0.005\ncoherence lift lower CI -0.007345 is not above 0\nmse reduction -0.2638 (95% CI -0.2928 to -0.2358); coherence public 0.0086, privileged 0.0042, lift -0.0044 (95% CI -0.0073 to -0.0011)\nThis result does not authorise Stage 1.\n"
+    },
+    "k1-r6": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k1-incumbent-r6/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: PASS\nTV>0.05 on 284/400 = 0.7100 (need 0.05)\nroot flips 185/400 = 0.4625 (need 0.03)\n"
+    },
+    "k5-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k5-s0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: KILL\nnext-action CE vs obs -0.0010 is below 0.015\nCE difference vs obs lower CI -0.001907 is not above 0\nreturn Brier vs obs -0.0013 is below 0.01\nBrier difference vs obs lower CI -0.000145 is not above 0\nnext-action CE vs shuffled -0.0004 is below 0.015\nCE difference vs shuffled lower CI -0.000973 is not above 0\nreturn Brier vs shuffled -0.0040 is below 0.01\nBrier difference vs shuffled lower CI -0.000347 is not above 0\nCE obs 1.6871 ordered 1.6888 shuffled 1.6881 (rel -0.0010, -0.0004); Brier obs 0.0726 ordered 0.0727 shuffled 0.0724 (rel -0.0013, -0.0040)\nThis result does not authorise Stage 1.\n"
+    },
+    "k6-s0": {
+      "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k6-s0/VERDICT.txt",
+      "exists": true,
+      "text": "DECISION: KILL\nmacro recurrent 4.045434 nonrecurrent 4.030067 shuffle 4.038389\nnonrecurrent relative -0.003813; nonrecurrent ci -0.0163771; shuffle relative -0.001744; shuffle ci -0.00781127\nThis result does not authorise Stage 1.\n"
+    },
+    "k3_candidates": []
+  },
+  "review": "Eight primary available verdicts independently checked before ingestion. k3-s0 remains pending, not an absent experiment. No diagnostic loss was converted to win percentage."
+}

@@ -87,3 +87,5 @@ as the orchestrator's independent extraction. Its raw response and tool-reported
 with cache-read 123,629 and thinking 2,205 separately reported; these fields are retained without asserting a new gross-token accounting convention.
 The historical dated totals remain intact. No scientific result or remote-file existence claim was accepted on the
 helper's authority alone.
+
+Overnight, Hydrogen Medium implemented an isolated opt-in dense-Tera auxiliary-target patch and fixtures; Hydrogen Low prepared a primary-verdict bookkeeping draft. The Codex orchestrator reviewed the patch, independently compared200seeded default fixtures, and verified eight source verdicts before CSV ingestion. One extraction field incorrectly named a tolerance as a measured maximum; the reviewed JSON corrects it. Both helpers stopped after bounded tasks. Raw usage metadata: `data/hydrogen-overnight-20261206.json`. No helper changed a live trainer or deployed policy.
