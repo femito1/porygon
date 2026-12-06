@@ -397,10 +397,12 @@ def _same_move(a: str, b: str) -> bool:
     return a == b or (a.startswith("hiddenpower") and b.startswith("hiddenpower"))
 
 
-def aux_targets(battle: AbstractBattle, opp_battle: AbstractBattle | None, obs: dict[str, np.ndarray]
-                ) -> dict[str, np.ndarray]:
+def aux_targets(battle: AbstractBattle, opp_battle: AbstractBattle | None, obs: dict[str, np.ndarray],
+                *, dense_tera_targets: bool = False) -> dict[str, np.ndarray]:
     """Targets from the opponent's own view of the same battle (self-play): its true sets for our opponent slots,
-    the species we have not seen, and where each of its actions lands in our frame (spec.N_OPP_CLASSES)."""
+    the species we have not seen, and where each of its actions lands in our frame (spec.N_OPP_CLASSES).
+    dense_tera_targets fills missing gen9 Tera labels from the resolved opponent own-team request;
+    this training-only opt-in never changes policy observations and defaults to legacy labels."""
     gen = battle.gen
     out = empty(gen, aux=True)
     for k in out:
@@ -411,17 +413,27 @@ def aux_targets(battle: AbstractBattle, opp_battle: AbstractBattle | None, obs: 
     if opp_battle is None:
         return out
     theirs = opp_battle.team  # key "p2: Name" -> Pokemon (full info from its requests)
+    opp_req = request_tera(opp_battle) if dense_tera_targets and gen >= 9 else {}
     seen = list(battle.opponent_team)
     for k, key in enumerate(seen[:6]):
+        true_key = key if key in theirs else None
         true = theirs.get(key)
         if true is None:  # identifiers differ (e.g. illusion): match by species
-            true = next((m for m in theirs.values() if m.species == battle.opponent_team[key].species), None)
+            sp_matches = [(tk, m) for tk, m in theirs.items() if m.species == battle.opponent_team[key].species]
+            if sp_matches:
+                true = sp_matches[0][1]
+                if len(sp_matches) == 1:
+                    true_key = sp_matches[0][0]
         if true is None:
             continue
         out["aux_item"][k] = vid("items", true.item if true.item != UNKNOWN_ITEM else None)
         out["aux_ability"][k] = vid("abilities", true.ability)
         if gen >= 9 and true.tera_type is not None:
             out["aux_tera"][k] = type_id(true.tera_type)
+        if out["aux_tera"][k] == -1 and opp_req and true_key is not None:
+            req_t = opp_req.get(true_key)
+            if req_t and req_t in TYPE_ID:
+                out["aux_tera"][k] = TYPE_ID[req_t]
         true_moves = list(true.moves)[:4]
         for j, m in enumerate(true_moves):
             out["aux_moves"][k, j] = vid("moves", m)

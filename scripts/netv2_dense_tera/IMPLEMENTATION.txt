@@ -1,0 +1,15 @@
+Dense hidden-Tera auxiliary target supervision (opt-in, OFF by default)
+
+Changes:
+1. src/porygon/v2/encoder.py
+   - `aux_targets(..., *, dense_tera_targets: bool = False)` gains keyword-only `dense_tera_targets=False`.
+   - When `dense_tera_targets=True` and `gen >= 9`, reads `request_tera(opp_battle)` (from `opp_battle.last_request["side"]["pokemon"]`, keyed by `ident`).
+   - Preserves existing public/post-Tera `aux_tera[k]` when `true.tera_type is not None`; only fills `aux_tera[k] == -1`.
+   - Looks up by the resolved true mon's own-team key (`key` on direct ident match, or the unique `tk` on single-mon species fallback); ambiguous species matches (`len != 1`) leave `true_key = None` and do not create a dense target. Missing private requests leave `aux_tera[k] = -1`.
+
+2. fastenv/js/encoder_v2.js
+   - Added `DENSE_TERA_TARGETS = false`, `setDenseTeraTargets(v)`, and `denseTeraTargets()` (exported in `module.exports`).
+   - In `encodeAux`, when `DENSE_TERA_TARGETS && gen >= 9`, mirrors the exact Python resolution and `aux_tera === -1` fill behavior using `requestTera(opp)`.
+
+3. Invariants
+   - Flag-off output is identical; gen 4 is unchanged; no observation, policy-input, action-mask, model, or trainer changes.

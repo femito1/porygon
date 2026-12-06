@@ -68,6 +68,11 @@ const prod = sh => sh.reduce((a, b) => a * b, 1);
 let OWN_TERA = process.env.PORYGON_V22A === '1';  // spec v2.2a (see the header)
 function setOwnTeraVisible(v) { OWN_TERA = !!v; }
 function ownTeraVisible() { return OWN_TERA; }
+// Training labels only: opt-in missing Tera targets from the opponent own private request.
+// Does not affect encodeFields or default legacy outputs; no trainer enables it automatically.
+let DENSE_TERA_TARGETS = false;
+function setDenseTeraTargets(v) { DENSE_TERA_TARGETS = !!v; }
+function denseTeraTargets() { return DENSE_TERA_TARGETS; }
 
 const LIB = {};
 function lib(gen) {
@@ -473,15 +478,32 @@ function encodeAux(t, opp, oppTrueTeam, outs, row) {
   for (const [k] of A) { const w = W[k]; R[k] = row * w; outs[k].fill(k === 'aux_opp_target' ? 0 : -1, row * w, (row + 1) * w); }
   if (!opp) return;
   const theirs = opp.team;
+  const oppReq = DENSE_TERA_TARGETS && gen >= 9 ? requestTera(opp) : null;
   const seen = [...t.oppTeam.keys()];
   const ourOpp = [...t.oppTeam.values()];
   for (let k = 0; k < Math.min(6, seen.length); k++) {
-    let tr = theirs.get(seen[k]);
-    if (!tr) { for (const m of theirs.values()) if (m.species === ourOpp[k].species) { tr = m; break; } }
+    let trKey = seen[k];
+    let tr = theirs.get(trKey);
+    if (!tr) {
+      trKey = null;
+      let nMatches = 0;
+      for (const [tk, m] of theirs.entries()) {
+        if (m.species === ourOpp[k].species) {
+          if (!tr) { tr = m; trKey = tk; }
+          nMatches++;
+        }
+      }
+      if (nMatches !== 1) trKey = null;
+    }
     if (!tr) continue;
     outs.aux_item[R.aux_item + k] = idx('items', tr.item !== C.unknownItem ? tr.item : null);
     outs.aux_ability[R.aux_ability + k] = idx('abilities', tr.abilityP);
     if (gen >= 9 && tr.teraType !== null) outs.aux_tera[R.aux_tera + k] = typeIdOf(tr.teraType);
+    if (outs.aux_tera[R.aux_tera + k] === -1 && oppReq !== null && trKey !== null) {
+      const reqT = oppReq.get(trKey);
+      const ty = reqT ? TYPE_ID.get(norm(reqT)) : undefined;
+      if (ty !== undefined) outs.aux_tera[R.aux_tera + k] = ty;
+    }
     const trueIds = [];
     for (const m of tr.movesMap().keys()) { if (trueIds.length >= 4) break; trueIds.push(idx('moves', m)); }
     for (let j = 0; j < trueIds.length; j++) outs.aux_moves[R.aux_moves + 4 * k + j] = trueIds[j];
@@ -533,6 +555,6 @@ function allocate(fieldList, rows) {
   return o;
 }
 
-module.exports = {SPEC_VERSION: S.version, fields, auxFields, encodeFields, encodeAux, allocate, setOwnTeraVisible, ownTeraVisible, v21Fields,
+module.exports = {SPEC_VERSION: S.version, fields, auxFields, encodeFields, encodeAux, allocate, setOwnTeraVisible, ownTeraVisible, setDenseTeraTargets, denseTeraTargets, v21Fields,
   nActions: E1.nActions, actionMask: E1.actionMask, actionToChoice: E1.actionToChoice, validChoices: E1.validChoices,
   stateValue: E1.stateValue, posterior};
