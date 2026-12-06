@@ -122,3 +122,9 @@ Frozen evaluator/source/manifests are unchanged. After a terminal benchmark outc
 orchestrator must record RELEASE for1575733 and ingest the audited result; it is not a
 deployment decision. A preserved FAILED marker from an interrupted manual retry can coexist
 with a later valid verdict, so inspect canonical STATUS/audit rather than erasing history.
+
+At 19:46 UTC the read-only prefetch had finished reading all 1,303 files in 2,155.4 seconds.
+DTE reached 3,937,469,477 decisions at 19:45:56 with no guard marker observed. The most
+recent 20 updates had a median of 690 decisions/s and ranged from 301 to 1,155. The file
+cache pass coincided with much faster collection, with substantial variation still present.
+These measurements cover one warmed node and do not establish an allocation-independent ETA.

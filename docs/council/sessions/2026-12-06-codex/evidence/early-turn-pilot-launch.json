@@ -1,0 +1,36 @@
+{
+  "captured_utc": "2026-12-06T19:48:24.097785+00:00",
+  "experiment_root": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-pilot-20261206",
+  "files": {
+    "MANIFEST.json": "{\n  \"source\": \"85d28eea18b086b7fd8eb1a2635edad136625b8d\",\n  \"files\": {\n    \"clone.js\": \"975051c17ecfaee7707ee04c1d630350e7cddcac006c984e44be884c7f09a04a\",\n    \"pilot_host.js\": \"59bddca4397746a7164118ee243c45c38a8dda2bfc33c234e5f6d468e219cd09\",\n    \"pilot.py\": \"7c8a466b40dca69b954abd3d7ca4189fc9042ed8db143801a04b295abf6d4ddb\",\n    \"audit.py\": \"3954891ea2fd437057fac5a5d235a3d50f86d72ca742ba67607522689aec2e69\",\n    \"PILOT-PREREG.md\": \"30b9cefe07f044e9c398d00d9de87766e09e9c123975452f6d9b07a528fb879b\"\n  },\n  \"frozen_code_manifest\": \"ada1515ce959a7360881ac11b7d7d4ad1ac44885a7f3a930249a78721a05c48b\",\n  \"simulator_manifest\": \"0466717e87ac16896897fc79e3b1cf50a2299ed569d9b916d42d310e4051b552\",\n  \"config\": {\n    \"games\": 100,\n    \"replicates\": 8,\n    \"seed\": 8264703,\n    \"batch\": 32,\n    \"temperature\": 0.5,\n    \"device\": \"cpu\",\n    \"turns\": [\n      5,\n      10,\n      15\n    ],\n    \"sha256\": [\n      \"ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3\",\n      \"de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6\"\n    ]\n  }\n}\n",
+    "driver.py": "\nimport datetime,hashlib,json,os,pathlib,resource,subprocess,sys,time\nb=pathlib.Path('/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-pilot-20261206');d=pathlib.Path('/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206')\nscripts=b/'code/scripts/netv2_early_turn'\nmanifest=json.loads((b/'MANIFEST.json').read_text())\nexpected=manifest['config']\npython='/vol/bitbucket/fr1226/gloria/.venv/bin/python'\nmodels=[d/'parent/ckpt_03935015913.pt',d.parent.parent/'runs/g9q-cd2030/final/02035041391.pt']\nenv=dict(os.environ,PYTHONPATH=str(d/'code/src'),PORYGON_PS='/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11',PORYGON_NODE='/vol/bitbucket/fr1226/gloria/.node/bin/node',OMP_NUM_THREADS='2',MKL_NUM_THREADS='2',CUDA_VISIBLE_DEVICES='')\n_,high=resource.getrlimit(resource.RLIMIT_NPROC);resource.setrlimit(resource.RLIMIT_NPROC,(high,high))\ndef status(value):\n target=b/'STATUS.new';target.write_text(value+'\\n');target.replace(b/'STATUS')\ndef sha(path):\n with path.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()\nstart=time.monotonic()\ntry:\n status('VERIFYING')\n assert {name:sha(scripts/name) for name in manifest['files']}==manifest['files']\n assert sha(d/'CODE.sha256')==manifest['frozen_code_manifest']\n assert sha(d/'PS_BUILD.sha256')==manifest['simulator_manifest']\n assert [sha(p) for p in models]==expected['sha256']\n with (b/'checks.log').open('x') as log:\n  for name in ('CODE.sha256','PS_BUILD.sha256'):\n   subprocess.run(['sha256sum','-c',str(d/name)],cwd=d,stdout=log,stderr=log,check=True,timeout=60)\n status('RUNNING')\n command=[python,str(scripts/'pilot.py'),'--focal',str(models[0]),'--opponent',str(models[1]),'--out',str(b/'pilot.jsonl')]\n for name in ('games','replicates','seed','batch','device'):command.extend(['--'+name,str(expected[name])])\n with (b/'pilot.log').open('x') as log:\n  subprocess.run(command,env=env,stdout=log,stderr=log,check=True,timeout=max(1,10800-(time.monotonic()-start)))\n with (b/'pilot.jsonl').open() as file: config=json.loads(file.readline())\n assert {key:config[key] for key in expected}==expected\n assert [sha(p) for p in models]==expected['sha256']\n summary=subprocess.check_output([python,str(scripts/'audit.py'),str(b/'pilot.jsonl')],text=True,timeout=30)\n (b/'AUDIT.json').write_text(summary)\n a=json.loads(summary);assert a['status']=='COMPLETE' and a['original_games']==100\n elapsed=time.monotonic()-start\n verdict='DECISION: COMPLETE exploratory early-turn pilot; 100 original games, '+str(a['continuations'])+' continuations, '+str(round(elapsed,1))+' seconds. See AUDIT.json.\\n'\n (b/'VERDICT.new').write_text(verdict);(b/'VERDICT.new').replace(b/'VERDICT.txt')\n status('COMPLETE')\n print(verdict,flush=True)\nexcept BaseException as error:\n (b/'FAILED').write_text(datetime.datetime.now(datetime.timezone.utc).isoformat()+' '+repr(error)+'\\n')\n status('FAILED')\n raise\n",
+    "STATUS": "RUNNING\n",
+    "LAUNCHER_PID": "2413002\n"
+  },
+  "config": {
+    "kind": "config",
+    "models": [
+      "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/parent/ckpt_03935015913.pt",
+      "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/g9q-cd2030/final/02035041391.pt"
+    ],
+    "sha256": [
+      "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+      "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6"
+    ],
+    "seed": 8264703,
+    "temperature": 0.5,
+    "device": "cpu",
+    "batch": 32,
+    "games": 100,
+    "replicates": 8,
+    "turns": [
+      5,
+      10,
+      15
+    ]
+  },
+  "counts": {
+    "config": 1
+  },
+  "failures": 0
+}

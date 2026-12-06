@@ -64,3 +64,27 @@ fixture, original/restored continuations matched every delivered stream, request
 mask and legal choice through turn46; two reseeded clones matched through turn47. All26legal
 root choices were accepted, and advancing one clone left another unchanged. This is unit/
 engineering verification, not a new battle-strength result or a completed pilot.
+
+## Frozen-policy run — 2026-12-06 19:48 UTC
+
+The runner and audit now implement the design. Each simulation actor receives its own
+tracker's observation fields and mask. Each action pair shares the future simulator seed.
+The two branches use independent policy RNGs and share the fixed opponent root choice.
+The audited score difference compares those two chosen actions in the sampled worlds.
+
+Real pinned-runtime verification produced byte-identical records for two repeats of one
+original battle and 12 continuations. A second check against the cooled incumbent used
+10 originals and completed all 120 planned continuations in 43.63 seconds, with zero choice
+rejections. The audit rejected missing, duplicated, errored and truncated trajectories and
+incorrect missing-turn lists. [Engineering evidence](evidence/early-turn-actor-gates.json).
+
+The CPU-only pilot is running on two cores in existing data host job1566900. It uses
+100 original games, up to 4,800 continuations, and a three-hour wall cap. Source85d28ee and
+the exact checkpoint/build hashes, registered counts and seed were checked before collection.
+The experiment lives at `/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-pilot-20261206`.
+`STATUS`, `pilot.jsonl`, `FAILED`, `AUDIT.json` and `VERDICT.txt` capture execution and the
+terminal audit. At 19:49 UTC, all 100 originals had finished, with 294 root records and 93
+continuation records in the live log. Those counts are progress only.
+The fixed experiment covers one within-family matchup. Results for the
+Foul Play matchup require a separate evaluation. [Launch evidence](evidence/early-turn-pilot-launch.json) ·
+[Binding protocol](../../../../scripts/netv2_early_turn/PILOT-PREREG.md).

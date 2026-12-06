@@ -24,12 +24,18 @@ turn/round/action counts. The actual runtime-build manifest was verified first. 
 existing-datahost step took1.85seconds including that check; it used no new GPU allocation.
 Source`d2a231a`, frozen-fastenv source`8755af2`; [captured evidence](../../docs/council/sessions/2026-12-06-codex/evidence/early-turn-clone-gate.json).
 
-Still required for an early-turn pilot: select100 original battle IDs before outcomes, capture the first joint
-normal-move request at public turns5/10/15 before either choice, retain early endings/ineligible roots, and propose
-alternatives from legal own-side observations only. Continue every branch to a terminal outcome with separately
-seeded frozen policies and simulator RNG; pair seeds across actions and cluster uncertainty by original battle.
-Do not use ExIt's after-game outcome filtering or treat its lossy `dump.js` conversion state as a restorable clone.
-Private-world action rankings remain an oracle diagnostic until a legal decision rule passes held-out games.
+`pilot.py` uses the clone helper to compare a sampled focal action with the strongest different
+action under its legal policy logits. The Node host holds the private simulator state and sends
+each actor only its encoded first-person observations. `audit.py` checks completeness and reports
+paired terminal scores by original battle and turn. [Registered protocol](PILOT-PREREG.md).
 
-This tests one scripted fixture. Broader error/Illusion/history cases, the frozen-policy actor bridge
-and the full100-battle collection/analysis remain unimplemented or unverified.
+```sh
+PYTHONPATH=src PORYGON_PS=/path/to/pinned/showdown python scripts/netv2_early_turn/pilot.py \
+  --focal /path/to/focal.pt --opponent /path/to/opponent.pt \
+  --seed 8264703 --games 100 --replicates 8 --batch 32 --out pilot.jsonl
+python scripts/netv2_early_turn/audit.py pilot.jsonl
+```
+
+The pinned runtime passed two identical repeats with one original battle and 12 continuations.
+A separate ten-game check against the cooled incumbent completed 120 continuations in 43.63 seconds.
+The registered cluster run started at 19:48 UTC. [Execution record](../../docs/council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).

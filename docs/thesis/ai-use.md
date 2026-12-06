@@ -126,3 +126,11 @@ continuation tests. Codex independently ran the final local gate and the same im
 against the cluster's pinned November runtime; both passed. No production collector/actor was
 edited, no policy campaign ran and no new strength result was recorded. The remaining
 information-boundary/actor/collection work is explicit in the [pilot design](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
+
+Codex implemented the frozen-policy bridge, fixed continuation runner and completeness
+audit. The two reviewers checked the information boundary, clarified the independent
+policy RNGs and challenged the audit's denominator and rejection handling. Codex added
+audit regression checks, bound the recorded run to the registered counts, seeds and model
+hashes, ran deterministic and mixed-policy engineering checks on the pinned simulator,
+and launched the CPU-only registered pilot. The engineering records remain separate from
+pilot outcomes. [Execution record](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
