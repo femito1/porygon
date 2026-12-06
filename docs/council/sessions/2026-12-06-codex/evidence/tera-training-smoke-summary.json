@@ -1,0 +1,126 @@
+{
+  "records": [
+    {
+      "dense": false,
+      "seed": 82635061,
+      "before": {
+        "steps": 3935015913,
+        "updates": 91550,
+        "games": 75325542,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 190,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742198,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "after": {
+        "steps": 3935056933,
+        "updates": 91551,
+        "games": 75326308,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 191,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742199,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "status": "UPDATE-RESUME-CHECK-PASS",
+      "arm": "control",
+      "stage": "initial",
+      "wall_s": 205.91331336973235
+    },
+    {
+      "dense": false,
+      "seed": 82635062,
+      "before": {
+        "steps": 3935056933,
+        "updates": 91551,
+        "games": 75326308,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 191,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742199,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "after": {
+        "steps": 3935097950,
+        "updates": 91552,
+        "games": 75327071,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 192,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742200,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "status": "UPDATE-RESUME-CHECK-PASS",
+      "arm": "control",
+      "stage": "resumed",
+      "wall_s": 195.0301359547302
+    },
+    {
+      "dense": true,
+      "seed": 82635061,
+      "before": {
+        "steps": 3935015913,
+        "updates": 91550,
+        "games": 75325542,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 190,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742198,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "after": {
+        "steps": 3935056936,
+        "updates": 91551,
+        "games": 75326320,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 191,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742199,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "status": "UPDATE-RESUME-CHECK-PASS",
+      "arm": "treatment",
+      "stage": "initial",
+      "wall_s": 191.91425841581076
+    },
+    {
+      "dense": true,
+      "seed": 82635062,
+      "before": {
+        "steps": 3935056936,
+        "updates": 91551,
+        "games": 75326320,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 191,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742199,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "after": {
+        "steps": 3935097948,
+        "updates": 91552,
+        "games": 75327097,
+        "best": 0.925,
+        "pool_load_attempts_frozen": 192,
+        "pool_load_failures_frozen": 0,
+        "pool_load_attempts_snapshot": 742200,
+        "pool_load_failures_snapshot": 0,
+        "pool_cpu_hits_snapshot": 1731958
+      },
+      "status": "UPDATE-RESUME-CHECK-PASS",
+      "arm": "treatment",
+      "stage": "resumed",
+      "wall_s": 196.0962155549787
+    }
+  ],
+  "wall_s": 791.6205864162184,
+  "strength_claim": false
+}

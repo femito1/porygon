@@ -1,6 +1,8 @@
 # Matched Tera-supervision trial: preparation, not a registered launch
 
-Status2026-12-06: label parity passed; the separately registered real-update/resume smoke is being checked. The 100M experiment has NOT started. Freeze the final protocol, manifests and tested allocation-safe runner before collecting trial data. Do not use smoke models as trial parents.
+Status2026-12-06: label parity and the separately registered real-update/resume smoke passed. The 100M experiment has NOT started. Freeze the final protocol, manifests and tested allocation-safe runner before collecting trial data. Do not use smoke models as trial parents.
+
+Update13:09UTC: engineering smoke PASSED all four update/save/resume subprocesses in791.62seconds,164072new decisions total. See council evidence`tera-training-smoke-summary.json` and thesis`dense-tera-s2`. This clears that engineering prerequisite only; the remaining launch requirements below still apply.
 
 Question: does request-authoritative supervision of opponent Tera types improve a continuing gen9 policy's strength for its compute cost? It changes training targets only. Observations, legal masks, model, loss weights, PPO optimizer and training opponent mixture must be the same between arms. Do not combine this with K8 outer-batch changes or new tactical curriculum.
 
