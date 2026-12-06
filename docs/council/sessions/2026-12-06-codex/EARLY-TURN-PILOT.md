@@ -1,0 +1,57 @@
+# Early-turn continuation pilot: engineering design, not a registered result
+
+The short/long-game split is outcome-conditioned. It cannot tell us whether early decisions
+caused losses. Select roots using public turn numbers before knowing winners, then compare
+preselected legal actions using full continuations independently of the value head.
+
+## Smallest useful experiment
+
+Start with100original battles using frozen raw policies, with focal policy/checkpoints,
+opponent panel, game/actor/continuation seeds, code/build hashes and budgets registered before
+collection. A first within-network panel is easier to validate than a Foul Play bridge;
+its findings must not be described as explaining the Foul Play-specific gap.
+
+Select the first joint normal-move request at each public turn5/10/15, before either player
+submits a choice. Record early endings, missing eligible roots, one-action states and all
+failures in the original100-battle denominator. Never replace them with later games based
+on outcome or availability. Keep the root's two private client prefixes and complete simulator
+serialization; existing FastEnv conversion dumps alone lack full queue/PRNG state.
+
+At an eligible root compare two actions selected before rollouts: the frozen policy's sampled
+baseline and its highest-probability different legal action. If only one is legal, report it
+as ineligible. Do not select the winner of several noisy rollout estimates and then report
+that selected estimate as unbiased tactical regret. A later action-generation method needs
+its own held-out assessment.
+
+For each action use a fixed small number of independent future seeds (proposed8), with
+paired simulator seeds across candidates and separate per-trajectory actor RNGs. Hold the
+opponent's root action fixed from its own legal observation, without exposing the focal
+candidate. Continue both frozen policies to a terminal outcome; a one-ply critic score is
+not the outcome. Choose the safety cap before collection; preserve and report every
+administrative truncation/rejection/crash. An incomplete pilot fails its engineering gate
+rather than silently dropping inconvenient trajectories.
+
+Report preselected action contrasts, ties0.5, by turn. Cluster every side/turn/action/seed
+from one original battle together:800continuations do not create800independent root games.
+The full hidden world is used by the simulator, so these counterfactual comparisons are
+diagnostic information. They do not produce a deployable hidden-state oracle or establish
+a stronger legal-information search policy.
+
+## Required engineering gates before collection
+
+Showdown supplies `Battle.toJSON/fromJSON`, `restart(send)` and `resetRNG`; our `SimBattle`
+wrapper does not yet expose a reviewed production restore interface. A research-only spike
+can bind callbacks without changing training or serving code. It must demonstrate:
+
+- Original and restored full continuation agree before reseeding, including outcome,
+  both players' delivered streams, requests, observations, masks and accepted choices.
+- Two clones do not mutate each other or the saved root; repeated restores/reseeds reproduce
+  the same continuation; a forced legal root action is actually accepted.
+- Each tracker is rebuilt only from its own client's prefix. The actor receives legal
+  observations/masks, with no opponent request, auxiliary truth labels or private JSON.
+- A joint normal-move boundary has no already submitted hidden choice. Turn number alone
+  is insufficient: forced-switch/wait requests need explicit handling.
+
+Passing a simulator clone spike clears only its tested transport/parity cases. It does not
+validate trained-policy capture, actor RNG isolation, the complete information boundary or
+the100-battle statistical protocol. Freeze and test those pieces before running the pilot.
