@@ -19,7 +19,8 @@ def main():
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=False)
     result = dict(decision='FAILED', seed=a.seed, steps=a.steps, rows=0, hidden_slots=0,
-                  hidden_labels=0, changed_labels=0, truth_mismatches=0)
+                  hidden_labels=0, changed_labels=0, truth_mismatches=0,
+                  preexisting_mismatches=0, new_mismatches=0, mismatch_examples=[])
     envs = []
     started = time.monotonic()
     try:
@@ -51,6 +52,11 @@ def main():
             result['hidden_slots'] += int(hidden.sum())
             result['hidden_labels'] += int((hidden & (new >= 0)).sum())
             result['truth_mismatches'] += int(wrong.sum())
+            result['preexisting_mismatches'] += int((wrong & (old == new)).sum())
+            result['new_mismatches'] += int((wrong & (old != new)).sum())
+            for row, slot in np.argwhere(wrong):
+                if len(result['mismatch_examples']) < 20:
+                    result['mismatch_examples'].append(dict(turn=int(on.turn[row]), old=int(old[row, slot]), new=int(new[row, slot]), truth=int(truth[row, slot]), terastallized=float(mon[row, slot, tera]), observed_species=int(on.obs['species'][row,6+slot]), truth_species=int(on.cols['opp_team'][row,slot,0])))
             mask = off.mask[rows].astype(bool)
             actions = (rng.random(mask.shape) * mask).argmax(1)
             for env, batch in zip(envs, (off, on)):
