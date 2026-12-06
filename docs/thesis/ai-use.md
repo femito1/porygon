@@ -63,3 +63,27 @@ Caveats:
 - Re-run one headline result end to end from the repo (e.g. a raw-net vs Foul Play benchmark) and one analysis
   script, on their own.
 - Their own writing in the thesis text, with AI use declared as agreed with the supervisor.
+
+
+## 2026-12-06 assistance update
+
+At the student's explicit request, a Codex orchestrator convened two Codex council members for independent proposals,
+cross-examination and revision. They audited previous experiments and produced a research-only Bayesian type-game
+solver, an actual-update PPO diagnostic and critical findings about benchmark comparability and information leakage.
+The orchestrator independently checked evidence, implemented a fixed-n benchmark audit, integrated the changes, ran
+the prescribed repository tests and launched the bounded K7 A16 diagnostic. The council's
+[portfolio](../council/sessions/2026-12-06-codex/PORTFOLIO.md) and
+[execution record](../council/sessions/2026-12-06-codex/EXECUTION.md) distinguish completed checks from unproven strength claims.
+Native Codex council gross token usage was unavailable and is not included in the historical Claude totals above.
+
+The student also requested Antigravity Hydrogen for routine tasks and reaffirmed the intended master's thesis.
+Hydrogen was assigned a short read-only cross-reference and thesis-record audit; the orchestrator independently
+checked the missing-CSV IDs before documenting the ingestion backlog. Available helper output and usage metadata
+are recorded separately after completion, rather than added to unrelated historical usage totals.
+
+Hydrogen Low completed the audit successfully in 72.79 seconds (one turn). It identified the same nine missing CSV IDs
+as the orchestrator's independent extraction. Its raw response and tool-reported usage fields are preserved in
+[hydrogen-audit-20261206.json](data/hydrogen-audit-20261206.json). Reported input 75,523 / output 4,334 / total 79,857,
+with cache-read 123,629 and thinking 2,205 separately reported; these fields are retained without asserting a new gross-token accounting convention.
+The historical dated totals remain intact. No scientific result or remote-file existence claim was accepted on the
+helper's authority alone.

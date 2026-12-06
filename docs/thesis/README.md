@@ -3,6 +3,26 @@
 One place for everything the thesis will cite: compute, runs, results (positive and negative), datasets, timeline,
 methods, and how AI assistance was used. Started 2026-11-17; kept up to date by the orchestrator as results land.
 
+## Working research direction (2026-12-06)
+
+The student reaffirmed this bot as the intended master's thesis project. The working primary question is whether
+changing fresh-sample collection in self-play PPO improves general playing strength per GPU-hour. Supporting work
+examines how to measure early tactical mistakes independently of the trained critic, and how to preserve legal
+information when simulating opponents. These are hypotheses and intended contributions; the latest council has not
+demonstrated a new strength gain. Designs and current implementation status are in the
+[December council portfolio](../council/sessions/2026-12-06-codex/PORTFOLIO.md).
+
+Each substantial experiment should connect its question, isolated intervention, frozen artifacts, compute cost,
+uncertainty and actual game outcome. Report equal-decision and equal-compute comparisons separately. Keep final-length
+groups descriptive, retain negative results and protocol deviations, and reserve an independent confirmation after
+configuration selection. World-best strength remains the engineering ambition; the thesis evidence must also support
+clear, reproducible conclusions when an intervention does not improve the score.
+
+Routine extraction, cross-reference checks and draft bookkeeping should normally go to **Antigravity Gemini 4
+Hydrogen**, in short, bounded tasks. The orchestrator verifies the output before changing result tables or making
+research decisions. Experiment design, correctness review and interpretation remain explicit review steps. Record
+model roles and available usage metadata in `ai-use.md`; do not invent counts that tooling does not expose.
+
 ## Files
 | file | what |
 |---|---|
@@ -36,3 +56,15 @@ methods, and how AI assistance was used. Started 2026-11-17; kept up to date by 
 251 result rows in `data/results.csv`; Slurm compute last refreshed 11-17 (re-run `compute_report.py` weekly); GPU Dojo VM
 ≈ 11.4 of 100 GPU-hours used. Known gaps are listed at the end of each file. Pending rows: G9q-cd@1350 (R1350, F1350),
 ExIt-LA2 stage 1.
+
+
+## State update (2026-12-06)
+
+The CSV currently contains 282 unique result IDs. A read-only local ledger audit found nine council IDs awaiting CSV
+ingestion: `k2-s0`, `k1-s0-fail`, `k1-s0`, `k0-s0`, `k3-s0`, `k4-s0`, `k1-r6`, `k5-s0`, `k6-s0`.
+These are missing table entries, not missing experiments. K5/K6 source entries are in pre-existing uncommitted local
+work; re-check primary verdicts before recording their results. Machine-readable audit: [record-audit-20261206.json](data/record-audit-20261206.json).
+The dated November snapshots above remain historical. At 01:21 UTC, the new K7 actual-update diagnostic had passed smoke and was running;
+it establishes no new battle-strength result.
+
+The old `cal-05` pending placeholder is superseded by completed `fpc-01`–`fpc-04` entries from the same fpcal reading; it is not a new pending job. Historical CSV rows remain unchanged.

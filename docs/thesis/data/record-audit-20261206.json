@@ -1,0 +1,45 @@
+{
+  "date_utc": "2026-12-06",
+  "csv_result_rows": 282,
+  "csv_unique_ids": 282,
+  "missing_csv_rows": [
+    {
+      "id": "k2-s0",
+      "ledger_line": 11
+    },
+    {
+      "id": "k1-s0-fail",
+      "ledger_line": 12
+    },
+    {
+      "id": "k1-s0",
+      "ledger_line": 14
+    },
+    {
+      "id": "k0-s0",
+      "ledger_line": 15
+    },
+    {
+      "id": "k3-s0",
+      "ledger_line": 16
+    },
+    {
+      "id": "k4-s0",
+      "ledger_line": 17
+    },
+    {
+      "id": "k1-r6",
+      "ledger_line": 18
+    },
+    {
+      "id": "k5-s0",
+      "ledger_line": 19
+    },
+    {
+      "id": "k6-s0",
+      "ledger_line": 20
+    }
+  ],
+  "scope": "Local working-tree ledger, including pre-existing uncommitted K5/K6 entries; historical snapshot headings are not asserted false.",
+  "next_action": "Re-read primary verdicts and source artifacts before ingesting result rows. Absence from CSV does not imply no experiment or no result."
+}
