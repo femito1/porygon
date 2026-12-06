@@ -1,0 +1,25 @@
+{
+  "decision": "MECHANICS-PASS",
+  "wall_s": 914.168395625893,
+  "arms": {
+    "4096": {
+      "kl_parent_candidate": 0.006382635509362445,
+      "surrogate_gain": -4.415831545043003e-05,
+      "value_mse": 0.05949293174780905,
+      "mean_update_s": 41.57487326930277
+    },
+    "8192": {
+      "kl_parent_candidate": 0.0030442729621427134,
+      "surrogate_gain": 0.0004957714822590244,
+      "value_mse": 0.059365311870351434,
+      "mean_update_s": 41.40490185725503
+    },
+    "32768": {
+      "kl_parent_candidate": 0.0013223512054537424,
+      "surrogate_gain": 0.0007576933904886778,
+      "value_mse": 0.059486780781298876,
+      "mean_update_s": 41.383889041957445
+    }
+  },
+  "interpretation": "Actual Adam mechanics only; no strength or optimizer winner claim."
+}

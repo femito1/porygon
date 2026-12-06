@@ -1,0 +1,1068 @@
+{
+  "decision": "MECHANICS-PASS",
+  "config": {
+    "ckpt": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k7-actual-updates-20261206/parent.pt",
+    "sha256": "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+    "out": "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/k7-actual-updates-20261206/official",
+    "seed": 82612061,
+    "replicates": 4,
+    "rollout": 40960,
+    "rollout_blocks": 1,
+    "heldout": 40960,
+    "epochs": 3,
+    "arms": [
+      4096,
+      8192,
+      32768
+    ],
+    "workers": 3,
+    "device": "cuda",
+    "max_seconds": 6842.0,
+    "fresh_adam": false
+  },
+  "replicates": [
+    {
+      "replicate": 0,
+      "train_collection": [
+        {
+          "seed": 82612061,
+          "kept_rows": 40960,
+          "collected_rows": 41273,
+          "finished_games": 516,
+          "collect_s": 28.644181728363037,
+          "aux_tera_valid": 20207,
+          "aux_tera_valid_hidden": 38,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82612561,
+        "kept_rows": 40960,
+        "collected_rows": 41244,
+        "finished_games": 514,
+        "collect_s": 27.691732168197632,
+        "aux_tera_valid": 20214,
+        "aux_tera_valid_hidden": 18,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 30,
+          "update_wall_s": 45.83752920804545,
+          "epoch_monitor_s": 3.903362496756017,
+          "update_s_excluding_monitor": 41.934166711289436,
+          "training_metrics": {
+            "perf/damage_s": 0.6414458751678467,
+            "diag/first_ratio_mean": 1.0000009536743164,
+            "diag/first_ratio_std": 0.0007582019898109138,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.9866964723623823e-07,
+            "aux/item_loss": 0.26466213911771774,
+            "aux/item_acc_hidden": 0.8360437860957398,
+            "aux/ability_loss": 0.043009229190647605,
+            "aux/ability_acc": 0.9756943234484441,
+            "aux/ability_acc_hidden": 0.9621516655626435,
+            "aux/tera_loss": 0.000160466074339638,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.2355545438826084,
+            "aux/moves_acc_cand": 0.8126591824930415,
+            "aux/unseen_loss": 1.8073998749256135,
+            "aux/unseen_recall6": 0.02593166435619343,
+            "aux/opp_action_loss": 1.162202203273773,
+            "aux/opp_action_acc": 0.571706629055007,
+            "loss/pg": -0.010533653488770748,
+            "loss/ent": 0.6234070022900899,
+            "loss/za": 4.455566024780273,
+            "loss/vf": 0.4842828194300334,
+            "loss/kl": 0.009030159966026947,
+            "loss/clip": 0.14373372395833334,
+            "loss/ptop": 0.40089947879314425,
+            "loss/aux": 3.496627434094747,
+            "loss/total": 0.5884031335512797,
+            "diag/grad_norm": 0.6955236703157425,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8498571515083313,
+            "diag/value_mean": 0.009120354428887367
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.003410199540667236,
+              "surrogate_gain": 0.00018568956377839127,
+              "value_mse": 0.05842815339565277,
+              "entropy": 0.5946340560913086
+            },
+            {
+              "kl_parent_candidate": 0.004360852995887399,
+              "surrogate_gain": 0.0002716843846799061,
+              "value_mse": 0.05856449343264103,
+              "entropy": 0.6106952726840973
+            },
+            {
+              "kl_parent_candidate": 0.006484117591753602,
+              "surrogate_gain": 0.0015618789770596672,
+              "value_mse": 0.05922110751271248,
+              "entropy": 0.6120651662349701
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.006244499771855772,
+            "surrogate_gain": -0.000873726877163134,
+            "value_mse": 0.06366361100226639,
+            "entropy": 0.629602262377739
+          }
+        },
+        "8192": {
+          "batch": 8192,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            8192,
+            8192,
+            8192,
+            8192,
+            8192
+          ],
+          "adam_steps": 15,
+          "update_wall_s": 45.253093347884715,
+          "epoch_monitor_s": 3.8992007323540747,
+          "update_s_excluding_monitor": 41.35389261553064,
+          "training_metrics": {
+            "perf/damage_s": 0.6336371898651123,
+            "diag/first_ratio_mean": 1.0000009536743164,
+            "diag/first_ratio_std": 0.0007582019898109138,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.9866964723623823e-07,
+            "aux/item_loss": 0.26552393585443496,
+            "aux/item_acc_hidden": 0.8355041119944583,
+            "aux/ability_loss": 0.04317777771502733,
+            "aux/ability_acc": 0.9756827078324098,
+            "aux/ability_acc_hidden": 0.9621335172363729,
+            "aux/tera_loss": 0.00016267349983536405,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23568887859582902,
+            "aux/moves_acc_cand": 0.8125393462373014,
+            "aux/unseen_loss": 1.8075598299503326,
+            "aux/unseen_recall6": 0.025646252956046646,
+            "aux/opp_action_loss": 1.1623591423034667,
+            "aux/opp_action_acc": 0.5717630465444288,
+            "loss/pg": -0.009085618991715212,
+            "loss/ent": 0.6224835276603699,
+            "loss/za": 4.463385677337646,
+            "loss/vf": 0.48456993301709494,
+            "loss/kl": 0.0038133307837521593,
+            "loss/clip": 0.090283203125,
+            "loss/ptop": 0.4004426797231038,
+            "loss/aux": 3.506279389063517,
+            "loss/total": 0.5909926136334737,
+            "diag/grad_norm": 0.5306376735369365,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8498571515083313,
+            "diag/value_mean": 0.009120354428887367
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0012891206424683332,
+              "surrogate_gain": 0.00045696314391406486,
+              "value_mse": 0.05862557142972946,
+              "entropy": 0.6016049087047577
+            },
+            {
+              "kl_parent_candidate": 0.002126045641489327,
+              "surrogate_gain": -0.00034744244047039014,
+              "value_mse": 0.0586102120578289,
+              "entropy": 0.6037052869796753
+            },
+            {
+              "kl_parent_candidate": 0.0029893413884565234,
+              "surrogate_gain": 0.0009376007461091508,
+              "value_mse": 0.05877784080803394,
+              "entropy": 0.6076056957244873
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.00290118019329384,
+            "surrogate_gain": -1.594153569374288e-05,
+            "value_mse": 0.06349383629858493,
+            "entropy": 0.6241570591926575
+          }
+        },
+        "32768": {
+          "batch": 32768,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            32768,
+            8192
+          ],
+          "adam_steps": 6,
+          "update_wall_s": 45.269692089408636,
+          "epoch_monitor_s": 3.900943571701646,
+          "update_s_excluding_monitor": 41.36874851770699,
+          "training_metrics": {
+            "perf/damage_s": 0.6334023475646973,
+            "diag/first_ratio_mean": 1.0000009536743164,
+            "diag/first_ratio_std": 0.0007582019898109138,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.9866964723623823e-07,
+            "aux/item_loss": 0.2660451397299767,
+            "aux/item_acc_hidden": 0.8349322185438465,
+            "aux/ability_loss": 0.04326584488153458,
+            "aux/ability_acc": 0.9758046718007689,
+            "aux/ability_acc_hidden": 0.9623240746622143,
+            "aux/tera_loss": 0.00016185573495022254,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23576944470405578,
+            "aux/moves_acc_cand": 0.8123987383638995,
+            "aux/unseen_loss": 1.8076646745204925,
+            "aux/unseen_recall6": 0.02548316072739134,
+            "aux/opp_action_loss": 1.1624104678630829,
+            "aux/opp_action_acc": 0.571706629055007,
+            "loss/pg": -0.004665911081247032,
+            "loss/ent": 0.6245009005069733,
+            "loss/za": 4.458815813064575,
+            "loss/vf": 0.4851159105698268,
+            "loss/kl": 0.0009302143400399624,
+            "loss/clip": 0.034423828125,
+            "loss/ptop": 0.39918393393357593,
+            "loss/aux": 3.5135679244995117,
+            "loss/total": 0.5963803132375082,
+            "diag/grad_norm": 0.5084231893221537,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8498571515083313,
+            "diag/value_mean": 0.009120354428887367
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0005237889126874506,
+              "surrogate_gain": 0.0006052003408849435,
+              "value_mse": 0.05894740670919418,
+              "entropy": 0.606848955154419
+            },
+            {
+              "kl_parent_candidate": 0.0009110647370107472,
+              "surrogate_gain": 0.0011336394792671443,
+              "value_mse": 0.05866497568786144,
+              "entropy": 0.6023978888988495
+            },
+            {
+              "kl_parent_candidate": 0.001245553547050804,
+              "surrogate_gain": 0.001004952800972676,
+              "value_mse": 0.05856851860880852,
+              "entropy": 0.6003737449645996
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0012560252391267568,
+            "surrogate_gain": 0.000582210048728674,
+            "value_mse": 0.0635450454428792,
+            "entropy": 0.616320526599884
+          }
+        }
+      }
+    },
+    {
+      "replicate": 1,
+      "train_collection": [
+        {
+          "seed": 82613061,
+          "kept_rows": 40960,
+          "collected_rows": 41224,
+          "finished_games": 518,
+          "collect_s": 28.12298059463501,
+          "aux_tera_valid": 20455,
+          "aux_tera_valid_hidden": 0,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82613561,
+        "kept_rows": 40960,
+        "collected_rows": 41294,
+        "finished_games": 501,
+        "collect_s": 28.321595907211304,
+        "aux_tera_valid": 20303,
+        "aux_tera_valid_hidden": 8,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "8192": {
+          "batch": 8192,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            8192,
+            8192,
+            8192,
+            8192,
+            8192
+          ],
+          "adam_steps": 15,
+          "update_wall_s": 45.42681473819539,
+          "epoch_monitor_s": 4.08599348179996,
+          "update_s_excluding_monitor": 41.34082125639543,
+          "training_metrics": {
+            "perf/damage_s": 0.6145262718200684,
+            "diag/first_ratio_mean": 1.0000187158584595,
+            "diag/first_ratio_std": 0.0006961187464185059,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.517750203878677e-07,
+            "aux/item_loss": 0.2661155700683594,
+            "aux/item_acc_hidden": 0.8313300363541086,
+            "aux/ability_loss": 0.04018969964236021,
+            "aux/ability_acc": 0.9782405390491127,
+            "aux/ability_acc_hidden": 0.9656258344920303,
+            "aux/tera_loss": 0.00013627641565108206,
+            "aux/moves_loss": 0.23337406665086746,
+            "aux/moves_acc_cand": 0.8137539293358593,
+            "aux/unseen_loss": 1.806086003780365,
+            "aux/unseen_recall6": 0.027090550913660756,
+            "aux/opp_action_loss": 1.1556899905204774,
+            "aux/opp_action_acc": 0.5654606280396952,
+            "loss/pg": -0.009029337903484702,
+            "loss/ent": 0.6248353083928426,
+            "loss/za": 4.492754173278809,
+            "loss/vf": 0.4794043481349945,
+            "loss/kl": 0.0036761162223986807,
+            "loss/clip": 0.0892333984375,
+            "loss/ptop": 0.3972287913163503,
+            "loss/aux": 3.493365923563639,
+            "loss/total": 0.5872393488883972,
+            "diag/grad_norm": 0.5430135587851207,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8548583984375,
+            "diag/value_mean": 0.006139624863862991
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0015975036658346653,
+              "surrogate_gain": 0.001092755197958633,
+              "value_mse": 0.05971812084317207,
+              "entropy": 0.6085968017578125
+            },
+            {
+              "kl_parent_candidate": 0.0021157091250643134,
+              "surrogate_gain": 0.0016822762944168346,
+              "value_mse": 0.059825992211699486,
+              "entropy": 0.6107610762119293
+            },
+            {
+              "kl_parent_candidate": 0.003174608456902206,
+              "surrogate_gain": 0.0007680329796226963,
+              "value_mse": 0.05984443426132202,
+              "entropy": 0.6132718026638031
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0031392136123031375,
+            "surrogate_gain": 0.0010927461212510182,
+            "value_mse": 0.05664697084575892,
+            "entropy": 0.6246034026145937
+          }
+        },
+        "32768": {
+          "batch": 32768,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            32768,
+            8192
+          ],
+          "adam_steps": 6,
+          "update_wall_s": 45.43334885314107,
+          "epoch_monitor_s": 4.088562540244311,
+          "update_s_excluding_monitor": 41.34478631289676,
+          "training_metrics": {
+            "perf/damage_s": 0.6142995357513428,
+            "diag/first_ratio_mean": 1.0000187158584595,
+            "diag/first_ratio_std": 0.0006961187464185059,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.517750203878677e-07,
+            "aux/item_loss": 0.266510434448719,
+            "aux/item_acc_hidden": 0.8313218484917958,
+            "aux/ability_loss": 0.040355907194316386,
+            "aux/ability_acc": 0.9781940692980163,
+            "aux/ability_acc_hidden": 0.9655521689886647,
+            "aux/tera_loss": 0.00013942382738605375,
+            "aux/moves_loss": 0.2334274709224701,
+            "aux/moves_acc_cand": 0.8137280438500131,
+            "aux/unseen_loss": 1.8061784625053405,
+            "aux/unseen_recall6": 0.02700903471231574,
+            "aux/opp_action_loss": 1.1556829333305358,
+            "aux/opp_action_acc": 0.5654887408282028,
+            "loss/pg": -0.004809570256232594,
+            "loss/ent": 0.6255006690820059,
+            "loss/za": 4.4869617621103925,
+            "loss/vf": 0.48064324259757996,
+            "loss/kl": 0.0008934161670547761,
+            "loss/clip": 0.031565348307291664,
+            "loss/ptop": 0.3963990459839503,
+            "loss/aux": 3.5030429363250732,
+            "loss/total": 0.5930222272872925,
+            "diag/grad_norm": 0.5095053861538569,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8548583984375,
+            "diag/value_mean": 0.006139624863862991
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.00045047338062431663,
+              "surrogate_gain": 0.00033095655343773567,
+              "value_mse": 0.05955836921930313,
+              "entropy": 0.6126903593540192
+            },
+            {
+              "kl_parent_candidate": 0.0009433790692128241,
+              "surrogate_gain": 0.0011709708154492163,
+              "value_mse": 0.059710852801799774,
+              "entropy": 0.6084974110126495
+            },
+            {
+              "kl_parent_candidate": 0.001398392952978611,
+              "surrogate_gain": 0.001869345784100391,
+              "value_mse": 0.0599391832947731,
+              "entropy": 0.6074676513671875
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0013269135146401826,
+            "surrogate_gain": 0.0011578775173614608,
+            "value_mse": 0.05671399421989917,
+            "entropy": 0.6185569137334824
+          }
+        },
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 30,
+          "update_wall_s": 45.47391018271446,
+          "epoch_monitor_s": 4.090161290019751,
+          "update_s_excluding_monitor": 41.38374889269471,
+          "training_metrics": {
+            "perf/damage_s": 0.6142628192901611,
+            "diag/first_ratio_mean": 1.0000187158584595,
+            "diag/first_ratio_std": 0.0006961187464185059,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.517750203878677e-07,
+            "aux/item_loss": 0.2653468981385231,
+            "aux/item_acc_hidden": 0.8323043919693447,
+            "aux/ability_loss": 0.03994969315826893,
+            "aux/ability_acc": 0.9785251662745782,
+            "aux/ability_acc_hidden": 0.9660770357001446,
+            "aux/tera_loss": 0.0001328911175733083,
+            "aux/moves_loss": 0.23327300250530242,
+            "aux/moves_acc_cand": 0.8138008467789557,
+            "aux/unseen_loss": 1.805919533967972,
+            "aux/unseen_recall6": 0.027117722980775763,
+            "aux/opp_action_loss": 1.1556230902671814,
+            "aux/opp_action_acc": 0.5654606280396952,
+            "loss/pg": -0.010658292720715204,
+            "loss/ent": 0.6246239423751831,
+            "loss/za": 4.4917141119639075,
+            "loss/vf": 0.4791024595499039,
+            "loss/kl": 0.009214087907926683,
+            "loss/clip": 0.14252115885416666,
+            "loss/ptop": 0.39731242060661315,
+            "loss/aux": 3.4826921621958413,
+            "loss/total": 0.5843910654385884,
+            "diag/grad_norm": 0.6918337921301524,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8548583984375,
+            "diag/value_mean": 0.006139624863862991
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0032765783835202456,
+              "surrogate_gain": 0.0020669660310843932,
+              "value_mse": 0.06012379378080368,
+              "entropy": 0.6061415672302246
+            },
+            {
+              "kl_parent_candidate": 0.004890033742412925,
+              "surrogate_gain": -0.0005353778774714606,
+              "value_mse": 0.05993942730128765,
+              "entropy": 0.6151213943958282
+            },
+            {
+              "kl_parent_candidate": 0.0067073749378323555,
+              "surrogate_gain": 0.0016578796960108417,
+              "value_mse": 0.06028883717954159,
+              "entropy": 0.6175358891487122
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.006560863088816406,
+            "surrogate_gain": 0.0008024053070571051,
+            "value_mse": 0.05684580132365226,
+            "entropy": 0.6286023408174514
+          }
+        }
+      }
+    },
+    {
+      "replicate": 2,
+      "train_collection": [
+        {
+          "seed": 82614061,
+          "kept_rows": 40960,
+          "collected_rows": 41228,
+          "finished_games": 515,
+          "collect_s": 28.01979970932007,
+          "aux_tera_valid": 20345,
+          "aux_tera_valid_hidden": 61,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82614561,
+        "kept_rows": 40960,
+        "collected_rows": 41235,
+        "finished_games": 511,
+        "collect_s": 27.791654348373413,
+        "aux_tera_valid": 20039,
+        "aux_tera_valid_hidden": 18,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "32768": {
+          "batch": 32768,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            32768,
+            8192
+          ],
+          "adam_steps": 6,
+          "update_wall_s": 45.77352790767327,
+          "epoch_monitor_s": 4.10672471113503,
+          "update_s_excluding_monitor": 41.66680319653824,
+          "training_metrics": {
+            "perf/damage_s": 0.6146175861358643,
+            "diag/first_ratio_mean": 0.9999982714653015,
+            "diag/first_ratio_std": 0.0007119268993847072,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.6396227781333437e-07,
+            "aux/item_loss": 0.26156057268381117,
+            "aux/item_acc_hidden": 0.8407688540646425,
+            "aux/ability_loss": 0.04560842551290989,
+            "aux/ability_acc": 0.9743152280244095,
+            "aux/ability_acc_hidden": 0.9605396350476122,
+            "aux/tera_loss": 0.00031099491825443694,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23346158340573311,
+            "aux/moves_acc_cand": 0.8134407690501656,
+            "aux/unseen_loss": 1.8171101748943328,
+            "aux/unseen_recall6": 0.02881497892575381,
+            "aux/opp_action_loss": 1.1606996655464172,
+            "aux/opp_action_acc": 0.5702679148744764,
+            "loss/pg": -0.004667326875884707,
+            "loss/ent": 0.6208142936229706,
+            "loss/za": 4.489736636479695,
+            "loss/vf": 0.4860927661259969,
+            "loss/kl": 0.0008846144312902501,
+            "loss/clip": 0.03399658203125,
+            "loss/ptop": 0.4017489155133565,
+            "loss/aux": 3.521297256151835,
+            "loss/total": 0.5977698564529419,
+            "diag/grad_norm": 0.48579932749271393,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8514891862869263,
+            "diag/value_mean": 0.0072665042243897915
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.000496542314067483,
+              "surrogate_gain": -0.000366329579695162,
+              "value_mse": 0.058400532230734825,
+              "entropy": 0.6332713067531586
+            },
+            {
+              "kl_parent_candidate": 0.0009650731808505952,
+              "surrogate_gain": -0.0007226145766855793,
+              "value_mse": 0.05821845307946205,
+              "entropy": 0.6282172501087189
+            },
+            {
+              "kl_parent_candidate": 0.0014076223596930504,
+              "surrogate_gain": -0.0012877211293309714,
+              "value_mse": 0.0582090150564909,
+              "entropy": 0.6269525289535522
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0013207684736698867,
+            "surrogate_gain": 0.0005616756628215501,
+            "value_mse": 0.05694914814084768,
+            "entropy": 0.6248244225978851
+          }
+        },
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 30,
+          "update_wall_s": 45.86980113200843,
+          "epoch_monitor_s": 4.1043501775711775,
+          "update_s_excluding_monitor": 41.765450954437256,
+          "training_metrics": {
+            "perf/damage_s": 0.6164462566375732,
+            "diag/first_ratio_mean": 0.9999982714653015,
+            "diag/first_ratio_std": 0.0007119268993847072,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.6396227781333437e-07,
+            "aux/item_loss": 0.2604014754295349,
+            "aux/item_acc_hidden": 0.8416911524649037,
+            "aux/ability_loss": 0.04519003536552191,
+            "aux/ability_acc": 0.9745481436623655,
+            "aux/ability_acc_hidden": 0.9608979584524012,
+            "aux/tera_loss": 0.0003153649431624217,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23313729092478752,
+            "aux/moves_acc_cand": 0.8140407742676024,
+            "aux/unseen_loss": 1.8168060660362244,
+            "aux/unseen_recall6": 0.028896033718793904,
+            "aux/opp_action_loss": 1.1604887008666993,
+            "aux/opp_action_acc": 0.5702116892974615,
+            "loss/pg": -0.010298045980744065,
+            "loss/ent": 0.6186017473538716,
+            "loss/za": 4.490300464630127,
+            "loss/vf": 0.4846428324778875,
+            "loss/kl": 0.010024090285670202,
+            "loss/clip": 0.14701334635416666,
+            "loss/ptop": 0.4038482854763667,
+            "loss/aux": 3.4990305026372273,
+            "loss/total": 0.5892113149166107,
+            "diag/grad_norm": 0.6553732444842656,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8514891862869263,
+            "diag/value_mean": 0.0072665042243897915
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0034531329292804003,
+              "surrogate_gain": -0.0027734748983944185,
+              "value_mse": 0.058481305837631226,
+              "entropy": 0.6214974224567413
+            },
+            {
+              "kl_parent_candidate": 0.0051153781823813915,
+              "surrogate_gain": -0.002577179117648938,
+              "value_mse": 0.05811396986246109,
+              "entropy": 0.6351813971996307
+            },
+            {
+              "kl_parent_candidate": 0.006363774416968226,
+              "surrogate_gain": -0.003623790779652872,
+              "value_mse": 0.05822206288576126,
+              "entropy": 0.6397907137870789
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.006104391370899975,
+            "surrogate_gain": 5.30483680315125e-05,
+            "value_mse": 0.056876921281218525,
+            "entropy": 0.6370548516511916
+          }
+        },
+        "8192": {
+          "batch": 8192,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            8192,
+            8192,
+            8192,
+            8192,
+            8192
+          ],
+          "adam_steps": 15,
+          "update_wall_s": 45.83750885212794,
+          "epoch_monitor_s": 4.108262802008539,
+          "update_s_excluding_monitor": 41.7292460501194,
+          "training_metrics": {
+            "perf/damage_s": 0.6142575740814209,
+            "diag/first_ratio_mean": 0.9999982714653015,
+            "diag/first_ratio_std": 0.0007119268993847072,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 2.6396227781333437e-07,
+            "aux/item_loss": 0.26111175715923307,
+            "aux/item_acc_hidden": 0.8410626836434868,
+            "aux/ability_loss": 0.04546104185283184,
+            "aux/ability_acc": 0.9743967484976941,
+            "aux/ability_acc_hidden": 0.9606650482392883,
+            "aux/tera_loss": 0.0003125625051325187,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.23333727866411208,
+            "aux/moves_acc_cand": 0.8137309889651214,
+            "aux/unseen_loss": 1.816992747783661,
+            "aux/unseen_recall6": 0.028869015454447207,
+            "aux/opp_action_loss": 1.1606879353523254,
+            "aux/opp_action_acc": 0.569958674200894,
+            "loss/pg": -0.008849118075643977,
+            "loss/ent": 0.6188010255495707,
+            "loss/za": 4.492617257436117,
+            "loss/vf": 0.48497471610705056,
+            "loss/kl": 0.003871730804441616,
+            "loss/clip": 0.093017578125,
+            "loss/ptop": 0.4038483500480652,
+            "loss/aux": 3.50959898630778,
+            "loss/total": 0.5918879906336466,
+            "diag/grad_norm": 0.5247491439183553,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8514891862869263,
+            "diag/value_mean": 0.0072665042243897915
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.001572414766997099,
+              "surrogate_gain": -0.0015703825462875301,
+              "value_mse": 0.05823064222931862,
+              "entropy": 0.6275101602077484
+            },
+            {
+              "kl_parent_candidate": 0.0021573721896857023,
+              "surrogate_gain": -0.0015827271874921337,
+              "value_mse": 0.058132193982601166,
+              "entropy": 0.6302316188812256
+            },
+            {
+              "kl_parent_candidate": 0.003057494293898344,
+              "surrogate_gain": -0.0017628869826779843,
+              "value_mse": 0.0580561850219965,
+              "entropy": 0.6305984556674957
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0029939928906969723,
+            "surrogate_gain": 0.0007281106632003007,
+            "value_mse": 0.056739031709730624,
+            "entropy": 0.628483909368515
+          }
+        }
+      }
+    },
+    {
+      "replicate": 3,
+      "train_collection": [
+        {
+          "seed": 82615061,
+          "kept_rows": 40960,
+          "collected_rows": 41261,
+          "finished_games": 494,
+          "collect_s": 28.18441104888916,
+          "aux_tera_valid": 20376,
+          "aux_tera_valid_hidden": 14,
+          "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+        }
+      ],
+      "heldout_collection": {
+        "seed": 82615561,
+        "kept_rows": 40960,
+        "collected_rows": 41243,
+        "finished_games": 528,
+        "collect_s": 28.05033230781555,
+        "aux_tera_valid": 19461,
+        "aux_tera_valid_hidden": 0,
+        "selection": "whole-collection GAE then deterministic prefix; independent environment seeds"
+      },
+      "arms": {
+        "4096": {
+          "batch": 4096,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096,
+            4096
+          ],
+          "adam_steps": 30,
+          "update_wall_s": 45.0838829302229,
+          "epoch_monitor_s": 3.86775641143322,
+          "update_s_excluding_monitor": 41.21612651878968,
+          "training_metrics": {
+            "perf/damage_s": 0.6143741607666016,
+            "diag/first_ratio_mean": 1.0000004768371582,
+            "diag/first_ratio_std": 0.000763884570915252,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 3.0028564879103214e-07,
+            "aux/item_loss": 0.2626092568039894,
+            "aux/item_acc_hidden": 0.8366693223164933,
+            "aux/ability_loss": 0.04023901410400867,
+            "aux/ability_acc": 0.9787455719941655,
+            "aux/ability_acc_hidden": 0.9671088153774162,
+            "aux/tera_loss": 9.636303711886285e-05,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.22877705469727516,
+            "aux/moves_acc_cand": 0.8147332362480969,
+            "aux/unseen_loss": 1.7957815051078796,
+            "aux/unseen_recall6": 0.026467203682393557,
+            "aux/opp_action_loss": 1.1601262986660004,
+            "aux/opp_action_acc": 0.5727285454290915,
+            "loss/pg": -0.010621918241182964,
+            "loss/ent": 0.6211342314879099,
+            "loss/za": 4.518770996729533,
+            "loss/vf": 0.4906849126021067,
+            "loss/kl": 0.00897097096087028,
+            "loss/clip": 0.14510904947916667,
+            "loss/ptop": 0.3998546729485194,
+            "loss/aux": 3.470630431175232,
+            "loss/total": 0.5891285538673401,
+            "diag/grad_norm": 0.6952476650476456,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8497844934463501,
+            "diag/value_mean": 0.009792855009436607
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0029646758921444416,
+              "surrogate_gain": -1.7485006026545283e-05,
+              "value_mse": 0.05508553981781006,
+              "entropy": 0.6258105039596558
+            },
+            {
+              "kl_parent_candidate": 0.004410049645230174,
+              "surrogate_gain": 0.000812848330251407,
+              "value_mse": 0.054658688604831696,
+              "entropy": 0.6382841467857361
+            },
+            {
+              "kl_parent_candidate": 0.006386522203683853,
+              "surrogate_gain": -0.002127173360838841,
+              "value_mse": 0.05462652072310448,
+              "entropy": 0.6454833447933197
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.006620787805877626,
+            "surrogate_gain": -0.00015836005972720367,
+            "value_mse": 0.06058539338409902,
+            "entropy": 0.6317469745874403
+          }
+        },
+        "8192": {
+          "batch": 8192,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            8192,
+            8192,
+            8192,
+            8192,
+            8192
+          ],
+          "adam_steps": 15,
+          "update_wall_s": 45.0636248649098,
+          "epoch_monitor_s": 3.8679773579351604,
+          "update_s_excluding_monitor": 41.19564750697464,
+          "training_metrics": {
+            "perf/damage_s": 0.6145305633544922,
+            "diag/first_ratio_mean": 1.0000004768371582,
+            "diag/first_ratio_std": 0.000763884570915252,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 3.0028564879103214e-07,
+            "aux/item_loss": 0.2632803119719028,
+            "aux/item_acc_hidden": 0.8361272412178755,
+            "aux/ability_loss": 0.04041910320520401,
+            "aux/ability_acc": 0.9787803014516914,
+            "aux/ability_acc_hidden": 0.9671628091141428,
+            "aux/tera_loss": 9.568536879669409e-05,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.22888599708676338,
+            "aux/moves_acc_cand": 0.8146322896670418,
+            "aux/unseen_loss": 1.7959588408470153,
+            "aux/unseen_recall6": 0.026330209874513674,
+            "aux/opp_action_loss": 1.1601601541042328,
+            "aux/opp_action_acc": 0.5729805403891922,
+            "loss/pg": -0.009066209476441146,
+            "loss/ent": 0.6204809149106344,
+            "loss/za": 4.524165693918864,
+            "loss/vf": 0.49093182682991027,
+            "loss/kl": 0.0037933284529610015,
+            "loss/clip": 0.0903564453125,
+            "loss/ptop": 0.39936829805374147,
+            "loss/aux": 3.4808842023213704,
+            "loss/total": 0.5918558200200399,
+            "diag/grad_norm": 0.5471647580464681,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8497844934463501,
+            "diag/value_mean": 0.009792855009436607
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0012067216448485851,
+              "surrogate_gain": -0.0011065133968377017,
+              "value_mse": 0.05479705519974232,
+              "entropy": 0.6328652799129486
+            },
+            {
+              "kl_parent_candidate": 0.0022462272318080068,
+              "surrogate_gain": 0.0008264394438417495,
+              "value_mse": 0.05467110127210617,
+              "entropy": 0.6293326318264008
+            },
+            {
+              "kl_parent_candidate": 0.0032006512628868222,
+              "surrogate_gain": 0.0003657974192134266,
+              "value_mse": 0.05470903962850571,
+              "entropy": 0.6359487175941467
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.0031427051522769033,
+            "surrogate_gain": 0.00017817068027852124,
+            "value_mse": 0.06058140862733125,
+            "entropy": 0.6229963183403016
+          }
+        },
+        "32768": {
+          "batch": 32768,
+          "micro_batch": 2048,
+          "train_rows": 40960,
+          "sample_presentations": 122880,
+          "minibatch_sizes_per_epoch": [
+            32768,
+            8192
+          ],
+          "adam_steps": 6,
+          "update_wall_s": 45.019689263775945,
+          "epoch_monitor_s": 3.864471123088151,
+          "update_s_excluding_monitor": 41.15521814068779,
+          "training_metrics": {
+            "perf/damage_s": 0.6143503189086914,
+            "diag/first_ratio_mean": 1.0000004768371582,
+            "diag/first_ratio_std": 0.000763884570915252,
+            "diag/first_clip": 0.0,
+            "diag/first_kl": 3.0028564879103214e-07,
+            "aux/item_loss": 0.2636144168674946,
+            "aux/item_acc_hidden": 0.8357165737189227,
+            "aux/ability_loss": 0.0404946519061923,
+            "aux/ability_acc": 0.9788266073950591,
+            "aux/ability_acc_hidden": 0.9672348007631115,
+            "aux/tera_loss": 9.58706033998169e-05,
+            "aux/tera_acc_hidden": 1.0,
+            "aux/moves_loss": 0.22894705459475517,
+            "aux/moves_acc_cand": 0.8145727146355994,
+            "aux/unseen_loss": 1.7960251092910766,
+            "aux/unseen_recall6": 0.026289111732149706,
+            "aux/opp_action_loss": 1.1600322127342224,
+            "aux/opp_action_acc": 0.5733445331093379,
+            "loss/pg": -0.005018301851426561,
+            "loss/ent": 0.6225058436393738,
+            "loss/za": 4.5128679275512695,
+            "loss/vf": 0.49065353473027545,
+            "loss/kl": 0.0009197894470105439,
+            "loss/clip": 0.0324859619140625,
+            "loss/ptop": 0.39885851244131726,
+            "loss/aux": 3.4884026845296225,
+            "loss/total": 0.5964622795581818,
+            "diag/grad_norm": 0.4888574729363124,
+            "perf/heads_only": 0.0,
+            "diag/explained_variance": 0.8497844934463501,
+            "diag/value_mean": 0.009792855009436607
+          },
+          "epoch_heldout": [
+            {
+              "kl_parent_candidate": 0.0004045411915285513,
+              "surrogate_gain": -0.0005130311184753868,
+              "value_mse": 0.054883209988474846,
+              "entropy": 0.6367206573486328
+            },
+            {
+              "kl_parent_candidate": 0.0008222426986321807,
+              "surrogate_gain": -6.527656315368483e-05,
+              "value_mse": 0.05474207550287247,
+              "entropy": 0.6315382122993469
+            },
+            {
+              "kl_parent_candidate": 0.0014105431037023664,
+              "surrogate_gain": 0.000336384866513346,
+              "value_mse": 0.05479305610060692,
+              "entropy": 0.6285216808319092
+            }
+          ],
+          "heldout": {
+            "kl_parent_candidate": 0.001385697594378144,
+            "surrogate_gain": 0.0007290103330430261,
+            "value_mse": 0.060738935321569446,
+            "entropy": 0.6152725994586945
+          }
+        }
+      }
+    }
+  ],
+  "gpu": "NVIDIA A16",
+  "recipe_overrides": {
+    "lr_after_loading_adam": 7e-05,
+    "epochs": 3,
+    "collection": "selfplay-only, differs from mixed production league",
+    "damage_compilation": "eager"
+  },
+  "source_sha256": {
+    "porygon.v2.train": "da433aafbeaa8a7b416da1f9f64d1a19cd161f629d26e4d779f04ba0417e9206",
+    "porygon.v2.model": "707177212d8a6a3b9767764c4da66cb42293630f30e63fd68b1c4c9413e6808b",
+    "porygon.v2.workers": "53924b67411f2ed9eb6f54a8e3b0a3de9e419dcd0ee7231a662d6a1f1f0c06bc",
+    "porygon.v2.spec": "3e5aefc2d6f9ca0c922b9173f90cc3e812b3d2d7cee7e64f147b794b8a20900f",
+    "porygon.fastenv_v2": "287798976453b24a273a9b13ee13e038bad84c02617d22b5ffe05ca918cb3d58"
+  },
+  "showdown_path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11",
+  "adam_initialization": "checkpoint state identically restored per arm",
+  "interpretation": "Finite actual updates completed; no strength or sample-efficiency claim. No training fork is automatically authorised.",
+  "wall_s": 914.168395625893
+}
