@@ -30,3 +30,8 @@ components with G9q, so this panel would establish transfer across a second
 lineage. External validation still needs strong independent opponents.
 The legal-information search work has a separate engineering path through
 semantic action alignment and hidden-state invariance tests.
+
+At 17:00:49 UTC the run entered PRIMARY. The smoke finished four games in
+142 seconds with 142 candidate and 145 incumbent searches. A separate
+audit of the finished records matched the cluster smoke audit exactly.
+The four smoke scores are excluded from the registered comparison.

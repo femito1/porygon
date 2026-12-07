@@ -11,5 +11,25 @@
     "primary/plan.env": "NAME=cd3915-search\nGEN=9\nTAG=8264822\nOPP='lookahead:/vol/bitbucket/fr1226/porygon-ws-fastenv/nets/g9q-cd-2035.04M.pt,margin=0.0025,temperature=0.5,worlds=8,workers=2,device=cpu,leaf_device=cuda,seed=8264822'\nARMS=('lookahead:/vol/bitbucket/fr1226/porygon-ws-netv2/runs/g9q-cd3915/final/03920063801.pt,margin=0.0025,temperature=0.5,worlds=8,workers=2,device=cpu,leaf_device=cuda,seed=8264822')\nBLOCK_PAIRS=50\nBLOCKS=6\nCONC=2\nFUTILITY=\nMIN_CPUS=8\nBLOCK_TIMEOUT_MIN=100\n"
   },
   "manifest_sha256": "34975180c250996fe01cfa7a811e1ce694c43e35489f2c678cbbc6e4ab5f2f29",
-  "manifest_count": 1830
+  "manifest_count": 1830,
+  "smoke_confirmation": {
+    "captured_utc": "2026-12-07T17:01:02.882435+00:00",
+    "status": "PRIMARY",
+    "audit": {
+      "status": "SMOKE-PASS",
+      "pairs": 2,
+      "games": 4,
+      "searches": [
+        142,
+        145
+      ],
+      "gameplay_seconds": 142
+    },
+    "independent_audit_matches": true,
+    "raw_sha256": {
+      "battles.jsonl": "c289bcf1cad2198f482b2d99ded15b728c17035207c56a1de189b0a44e4bdc3e",
+      "results.jsonl": "cc6b64569c202d6c3d93691da7922d1d685b8cf37591fdb454afad53a2c2e294",
+      "summary.json": "ccb2c149385768f818bd1620b400b0a60db71eba0b197319ab5ec4d612e2049c"
+    }
+  }
 }
