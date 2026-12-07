@@ -25,7 +25,8 @@ ulimit -u "$(ulimit -Hu)"
 sha256sum --check "$D/INPUTS.sha256" > "$D/input-check.log"
 printf 'RUNNING\n' > "$D/STATUS"
 NS_SNAPSHOT=1 NS_ROOT=/vol/bitbucket/fr1226/porygon-ws-fastenv \
-  bash "$OUT/code/scripts/fastenv/netsearch_slot.sh" "$OUT/plan.env" "$OUT" > "$D/slot.log" 2>&1
+  timeout --kill-after=30s 17h bash "$OUT/code/scripts/fastenv/netsearch_slot.sh" \
+  "$OUT/plan.env" "$OUT" > "$D/slot.log" 2>&1
 "$PY" "$OUT/code/scripts/fastenv/audit_early_fp.py" "$OUT" --pairs-per-block 100 --blocks 10 --through-turn 15 \
   > "$D/AUDIT.json"
 "$PY" - "$D" <<'PY'
