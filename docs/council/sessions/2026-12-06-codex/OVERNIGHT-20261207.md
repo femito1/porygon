@@ -36,3 +36,8 @@ restart of the verified owned trainer in existing job1567826.
 
 Synchronous evaluation may pause training longer at evaluation points.
 Memory pressure during a complete evaluation still needs to be checked.
+
+At 01:19:02 UTC G9q completed update 94,577 at 4,065,046,435 decisions
+[M]. The recovery helper confirmed the selected checkpoint and rearmed
+the normal restart flag. This avoided replaying another 126.7 million
+decisions relative to the replay at the time of the restart.
