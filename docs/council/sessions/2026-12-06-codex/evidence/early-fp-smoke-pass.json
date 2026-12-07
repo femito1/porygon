@@ -1,0 +1,39 @@
+{
+  "captured_utc": "2026-12-07T16:18:02.395299+00:00",
+  "smoke_path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/council/early-search-fp-smoke-gpu-20261207",
+  "primary_path": "/vol/bitbucket/fr1226/porygon-ws-fastenv/council/early-search-fp-primary-gpu-gate-20261207",
+  "status": "QUEUED-AFTER-TERA",
+  "smoke": {
+    "status": "SMOKE-PASS",
+    "pairs_per_arm": 2,
+    "games_per_arm": 4,
+    "pregame_refusals": 0,
+    "early_searches": 72,
+    "early_overrides": 12
+  },
+  "job": {
+    "JobId": "1576614",
+    "JobName": "ws-fastenv-early-fp",
+    "JobState": "PENDING",
+    "Reason": "Dependency",
+    "Dependency": "afterany:1575733(unfulfilled)",
+    "TimeLimit": "18:00:00",
+    "CPUs/Task": "6",
+    "ReqTRES": "cpu=2,mem=48G,node=1,billing=1,gres/gpu=1"
+  },
+  "manifest_sha256": "0af8e362b269706cec5d78e7cdea47019427c5e4349c88123ca99e5a3f20dd05",
+  "manifest_files": 1923,
+  "ledger": [
+    "2026-12-07T14:39Z | fastenv | CLAIM | 1576614 | Early-only LA2 vs raw, fixed-budget Foul Play 200k; 1000 paired teams per arm; smoke passed; afterany:1575733 reserves sequential slot; /vol/bitbucket/fr1226/porygon-ws-fastenv/council/early-search-fp-primary-gpu-gate-20261207"
+  ],
+  "independent_audit_matches": true,
+  "raw_file_sha256": {
+    "arm-1/block-1/battles.jsonl": "a72b049d2478e07cd2313accd7f4a10a8b5b57a46b6c74de02eca38a8e4f8c78",
+    "arm-1/block-1/results.jsonl": "a2e525dc912b391e0909aa7a4a298fcdce5d0201bc88cc4de4ed8c4dcff6bfc4",
+    "arm-1/block-1/ITERS_OK": "692f3ffc8675819b4c0fa37a478963e293f5493a0bd1fb579f3626be07dd5551",
+    "arm-2/block-1/battles.jsonl": "da23836ac7dce48fd7a50e8ef601d78c4fe452ea8d6cfeec8c1d134efe22e750",
+    "arm-2/block-1/results.jsonl": "0ef39a523a462ed854e1a4c13f0b9247e2a1af970384c482bfc3d4383355bfe3",
+    "arm-2/block-1/ITERS_OK": "34cc59ff03190c00b70214768eb8a22924f5b5c371942fb835c8600705ac8463",
+    "arm-2/block-1/gate.jsonl": "f84496c8b2e5bdeb0dedca27705e1f50b33926393e4bd5051f16db607a4fb456"
+  }
+}

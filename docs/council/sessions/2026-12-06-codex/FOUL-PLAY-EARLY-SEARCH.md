@@ -76,3 +76,17 @@ running the smoke and submission gate. The separate retry directories retain
 the first failure intact. If the new gate succeeds, the primary job will
 still use the dependency on Tera evaluation job1575733.
 [Failure and retry evidence](evidence/early-fp-gpu-retry.json).
+
+## GPU smoke passed and primary queued
+
+The A16 retry completed at 14:38:52 UTC. All four games in each arm finished
+with no pregame refusals. The independent audit verified complete client/server
+records, the exact swapped and cross-arm teams, and iteration checks. All 72
+logged early searches respected the cutoff and 12 overrode the sampled policy.
+These games are excluded from the primary estimate.
+
+Primary job1576614 was submitted at 14:39:04. Slurm confirms it depends on
+the held Tera evaluation1575733. The immutable input manifest SHA256 is
+`0af8e362b269706cec5d78e7cdea47019427c5e4349c88123ca99e5a3f20dd05`.
+As of 16:17 UTC the Tera treatment had added 73.32 million decisions without
+a guard marker. [Audited smoke and scheduler evidence](evidence/early-fp-smoke-pass.json).
