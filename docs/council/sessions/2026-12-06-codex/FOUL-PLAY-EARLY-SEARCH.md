@@ -58,3 +58,21 @@ Check `STATUS`, `FAILED`, `JOB_ID`, and eventually `AUDIT.json` and
 and nine Lookahead2 tests passed locally.
 [Registered protocol](FOUL-PLAY-EARLY-SEARCH-PREREG.md) ·
 [Launch evidence](evidence/early-fp-launch.json).
+
+## Smoke timeout and GPU retry, 14:33 UTC
+
+The first smoke completed four raw games and two early-search games. The
+early arm was still playing when its 12-minute block limit expired. The
+completed Foul Play iteration logs passed. All 47 logged search calls were
+at or before turn 15. The gate rejected the incomplete result and the
+primary job was never submitted. The score from this partial smoke is
+excluded from strength inference.
+
+The retry uses the data host's idle A16 for leaves, four CPU cores, 25 minutes
+per block and a 60-minute total runner cap. It runs with fresh smoke tag
+8264813. The official plan, checkpoint, statistical rule, cutoff and Foul
+Play budget are the same as before. Slurm steps1566900.32 and1566900.33 are
+running the smoke and submission gate. The separate retry directories retain
+the first failure intact. If the new gate succeeds, the primary job will
+still use the dependency on Tera evaluation job1575733.
+[Failure and retry evidence](evidence/early-fp-gpu-retry.json).
