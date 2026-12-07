@@ -16,27 +16,29 @@ def records(path):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def read_block(path, pairs):
+def read_block(path, pairs, *, against_foul_play=True):
     battles = records(path / "battles.jsonl")
     results = records(path / "results.jsonl")
     clients = {}
     refused = 0
     for r in results:
-        if r["status"] == "no_accept" and not r["battle"]:
+        if against_foul_play and r["status"] == "no_accept" and not r["battle"]:
             refused += 1
             continue
         if r["status"] not in {"win", "loss", "tie"} or not r["battle"] or r["battle"] in clients:
             raise ValueError(f"{path}: invalid or duplicate client record")
         clients[r["battle"]] = r
 
-    report = audit(battles, {r["player"] for r in clients.values()}, pairs)
+    player_key = "player" if against_foul_play else "a"
+    opponent_key = "opponent" if against_foul_play else "b"
+    report = audit(battles, {r[player_key] for r in clients.values()}, pairs)
     if report["status"] != "COMPLETE" or set(clients) != {r["roomid"] for r in battles}:
         raise ValueError(f"{path}: incomplete or unmatched terminal records")
 
     grouped = {}
     for row in battles:
         client = clients[row["roomid"]]
-        player, opponent = norm(client["player"]), norm(client["opponent"])
+        player, opponent = norm(client[player_key]), norm(client[opponent_key])
         sides = [norm(row["p1"]), norm(row["p2"])]
         if player == opponent or set(sides) != {player, opponent}:
             raise ValueError(f"{path}: client disagrees with server participants")
@@ -60,9 +62,10 @@ def read_block(path, pairs):
             raise ValueError(f"{path}: team swap failed for pair {idx}")
         ordered[idx] = teams, (first + second) / 2
 
-    iters = (path / "ITERS_OK").read_text()
-    if not re.search(r"all iteration counts OK .*decisions [1-9]\d*", iters):
-        raise ValueError(f"{path}: no completed fixed-budget searches")
+    if against_foul_play:
+        iters = (path / "ITERS_OK").read_text()
+        if not re.search(r"all iteration counts OK .*decisions [1-9]\d*", iters):
+            raise ValueError(f"{path}: no completed fixed-budget searches")
     return ordered, refused
 
 

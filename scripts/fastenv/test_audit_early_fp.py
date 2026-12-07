@@ -49,3 +49,24 @@ def test_reject_invalid_results(tmp_path, defect):
     fixture(tmp_path, defect)
     with pytest.raises(ValueError):
         compare(tmp_path, 2, 1, 15)
+
+
+def test_read_search_h2h_block(tmp_path):
+    from audit_search_upgrade import compare as search_upgrade
+
+    fixture(tmp_path, None)
+    d = tmp_path / "arm-1/block-1"
+    rows = [json.loads(line) for line in (d / "results.jsonl").read_text().splitlines()]
+    for row in rows:
+        row["a"] = row.pop("player")
+        row["b"] = row.pop("opponent")
+    write(d / "results.jsonl", rows)
+    (d / "ITERS_OK").unlink()
+    stats = {"searched": 5, "fallbacks": 0, "decisions": 10}
+    summary = {"seconds": 10, "search_stats_a": stats.copy(), "search_stats_b": stats.copy()}
+    (d / "summary.json").write_text(json.dumps(summary))
+    assert search_upgrade(tmp_path, 2, 1, False)["decision"] == "KEEP"
+    summary["search_stats_b"]["fallbacks"] = 1
+    (d / "summary.json").write_text(json.dumps(summary))
+    with pytest.raises(ValueError, match="side b"):
+        search_upgrade(tmp_path, 2, 1, True)
