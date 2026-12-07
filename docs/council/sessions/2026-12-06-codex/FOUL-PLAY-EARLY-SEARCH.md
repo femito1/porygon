@@ -35,3 +35,26 @@ benchmark's 3.01 hours per 500 pairs, 1,000 pairs cost about six slot hours per 
 as a rough planning reference. The early and raw arms could be faster. This is
 prepared for the fixed-budget harness, pending a full integration smoke and a free
 benchmark slot. The held Tera evaluation already has a slot claim.
+
+## Cluster execution, 2026-12-07
+
+The two-pair-per-arm fixed-budget smoke is running on four CPU cores in data
+host job1566900.26. It uses two instances of the actual Foul Play opponent
+and the real incumbent checkpoint. Smoke paths and the 30-minute cap are in
+the launch evidence. The manifest confirms the intended builds and checkpoint. Both player
+loader checks passed. Server gameplay and completeness are still pending at
+this observation.
+
+A second cluster step waits for the smoke, independently audits its games,
+hashes the inputs and submits the full 1,000-pair-per-arm run if those checks
+pass. Submission uses `afterany:1575733`, so the full benchmark runs after
+the held Tera evaluation reaches a terminal state. A failed smoke writes
+`FAILED` and blocks submission. Neither step needs a laptop process.
+
+The official plan is frozen under
+`/vol/bitbucket/fr1226/porygon-ws-fastenv/council/early-search-fp-primary-20261207`.
+Check `STATUS`, `FAILED`, `JOB_ID`, and eventually `AUDIT.json` and
+`VERDICT.txt`. Smoke results are operational verification. Five audit tests
+and nine Lookahead2 tests passed locally.
+[Registered protocol](FOUL-PLAY-EARLY-SEARCH-PREREG.md) ·
+[Launch evidence](evidence/early-fp-launch.json).
