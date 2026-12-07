@@ -101,7 +101,7 @@ tree() {  # tree post|pre : the cluster state after the 12:40 swap (projected to
   rm -rf "$M/nv2" "$M/tmp" "$M"/*.log; mkdir -p "$M/tmp"
   N=$M/nv2; mkdir -p "$N/scripts" "$N/pokemon-showdown" "$N/runs/pretrain" "$N/runs/g9s" "$N/runs/g9a30"
   cp "$SB" "$N/scripts/slurm_train_v2.sbatch"; cp "$ENVF" "$N/netv2.env"
-  printf '#!/bin/bash\nexit 0\n' > "$N/scripts/start_servers.sh"; chmod +x "$N/scripts/start_servers.sh"; echo '{}' > "$N/pokemon-showdown/package.json"
+  printf '#!/bin/bash\necho "mock start_servers $*"\n' > "$N/scripts/start_servers.sh"; chmod +x "$N/scripts/start_servers.sh"; echo '{}' > "$N/pokemon-showdown/package.json"
   echo P1 > "$N/runs/pretrain/P1-g9h-dmg-s2.pt"; echo init-g9s > "$N/runs/g9s/init-g9s.pt"
   R=$N/runs/r1; J=$R/20261108-220401-718701; G=$N/runs/g9; K=$G/20261109-021316-741849
   mkdir -p "$R/pool" "$G/pool" "$J/checkpoints" "$K" "$R/handover-g9p/pool" "$G/handover-g9p-a30/pool" "$R/handover-g9s-a16/pool"
@@ -701,6 +701,11 @@ if [ -z "${MOCK_SKIP_G9T:-}" ] && [ -z "${MOCK_SKIP_G9Q2:-}" ] && [ -z "${MOCK_S
       job "$r" "$j" "$cpu" "$part" "$nm" restart > /dev/null; cj=$(grep "ws-netv2-$j/" "$M/calls.log"); aj=$(grep "^$j " "$M/argv.log")
       expect "S20 $lin ($j): 2 calls, the mirrored $lin save, then its restart in place, through the 24c633f wrapper" "^2 \| call resume=$mj/$lin/final_model.pt \[$lin-mirror-final\] run_dir=$T/ws-netv2-$j/run/$lin .*${PP24%$} \| call resume=$T/ws-netv2-$j/run/$lin/final_model.pt \[trained-from:$lin-mirror-final\] run_dir=$T/ws-netv2-$j/run/$lin " "$(grep -c . <<< "$cj") | $(sed -n 1p <<< "$cj") | $(sed -n 2p <<< "$cj")"
       expect "S20 $lin ($j): --total-steps $cap in both trainer argvs" "^2 2$" "$(grep -c -- " --total-steps $cap --max-hours 70.5 " <<< "$aj") $(grep -c . <<< "$aj")"
+      if [ "$lin" = G9q ]; then
+        port=$((20000 + (j % 2000) * 16))
+        expect "S20 G9q starts one evaluator server" "^mock start_servers 1 $port$" "$(cat "$M/job-$j.out")"
+        expect "S20 G9q keeps 28 collectors and uses that port in both trainer argvs" "^2$" "$(grep -c -- " --ports $port-$port .* --collector fastenv --fastenv-workers 28 --fastenv-battles 48 --no-overlap " <<< "$aj")"
+      fi
       expect "S20 $lin ($j): exactly one sbatch, its successor afterany:$j on $part" "^sbatch --job-name=$nm --partition=$part --gres=gpu:1 --cpus-per-task=$cpu --mem=[0-9]+M --time=72:00:00 --dependency=afterany:$j scripts/slurm_train_v2.sbatch $r 1$" "$(cat "$M/sbatch.log") $(grep -c . "$M/sbatch.log")"
     done
     rm -f "$M"/gpu_mib-15527* "$M/nv2/runs/g9p4/G9P4_STARTED"

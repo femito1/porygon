@@ -1,4 +1,4 @@
-"""Patch the deployed G9q case to resume by decision counter and evaluate synchronously."""
+"""Patch the deployed G9q case to resume by counter and reduce evaluation overhead."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -12,13 +12,15 @@ NEW = '''            if [ -n "$G9QA_FIRST" ]; then
             fi
 '''
 CALL = '            nv2_cfg_g9 28 g9q '
+NEW_CALL = ('            COLLECTOR=fastenv  # Start one websocket server for evaluation.\n'
+            '            NV2_EVAL_ASYNC="" nv2_cfg_g9 28 g9q ')
 
 
 def patch(source):
     if source.count(ANCHOR) != 1 or source.count(CALL) != 1 or "\nnv2_dtt_newest() {" not in source:
         raise ValueError("expected one G9q branch and the existing checkpoint selector")
     # Async evaluation coincided with the memory-limit kill while collection continued.
-    return source.replace(ANCHOR, NEW).replace(CALL, '            NV2_EVAL_ASYNC="" nv2_cfg_g9 28 g9q ')
+    return source.replace(ANCHOR, NEW).replace(CALL, NEW_CALL)
 
 
 def main():
