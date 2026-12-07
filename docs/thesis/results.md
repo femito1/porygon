@@ -569,3 +569,13 @@ Exploratory 95% intervals clustered by original battle were [−1.62, +7.93],
 [−5.67, +5.16] and [−5.95, +1.78]. Eligible originals were 99, 99 and 96.
 All three intervals include zero. The opponent was our frozen cooled incumbent.
 [Protocol and evidence](../council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
+
+## Turn-5 replication, 2026-12-07
+
+**early-turn-rep-t5** completed 600 fresh originals and 28,416 continuations
+across the three recorded turns [M]. The registered turn-5 alternate-minus-
+baseline score difference was **−0.32 percentage points**, 95% interval
+**[−2.31, +1.67]** over 600 originals [D]. The result does not establish the
+direction of the effect in this matchup. The exploratory and replication
+draws remain separate. Descriptive turn-10 and turn-15 intervals also
+include zero. [Audit and provenance](../council/sessions/2026-12-06-codex/OVERNIGHT-20261207.md).

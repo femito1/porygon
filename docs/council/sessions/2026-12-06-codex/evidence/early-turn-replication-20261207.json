@@ -1,0 +1,106 @@
+{
+  "cluster_path": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/early-turn-replication-20261207",
+  "raw_jsonl_records": 30798,
+  "raw_jsonl_sha256": "58e5c307c7635b372caa73379a9e8fe9b69cbc3104e65988f735900cd289267a",
+  "manifest": {
+    "source": "9fa1661e227961776a091ad8ee2454801a939ff1",
+    "files": {
+      "clone.js": "975051c17ecfaee7707ee04c1d630350e7cddcac006c984e44be884c7f09a04a",
+      "pilot.py": "494b692b263a3da59fd0300698060e1ffa77df7d942f5b612c05b4514f2f0f5f",
+      "pilot_host.js": "d6306a4f49f623e8da87df0fb0f99d650d04b7730579563e7560a5cd3d232c83",
+      "audit.py": "e7a8c362e1913c7d046722909471e4b5c4e84b398e4c301cfd11e4d51a26a9da",
+      "PILOT-V2-PREREG.md": "32f64feab31c0f575f3076d77fe409cb2ec3aa2bc03507896b8d11a7b53dee37",
+      "TURN5-REPLICATION.md": "92897dc2a26e6b315c2d6b7ff0462047dc5f75b3d07d0c65aa652d47f2927bcb"
+    },
+    "frozen_code_manifest": "ada1515ce959a7360881ac11b7d7d4ad1ac44885a7f3a930249a78721a05c48b",
+    "simulator_manifest": "0466717e87ac16896897fc79e3b1cf50a2299ed569d9b916d42d310e4051b552",
+    "config": {
+      "games": 600,
+      "replicates": 8,
+      "seed": 8264706,
+      "batch": 32,
+      "temperature": 0.5,
+      "device": "cpu",
+      "turns": [
+        5,
+        10,
+        15
+      ],
+      "sha256": [
+        "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+        "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6"
+      ]
+    }
+  },
+  "configuration": {
+    "kind": "config",
+    "models": [
+      "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/parent/ckpt_03935015913.pt",
+      "/vol/bitbucket/fr1226/porygon-ws-netv2/runs/g9q-cd2030/final/02035041391.pt"
+    ],
+    "sha256": [
+      "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+      "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6"
+    ],
+    "seed": 8264706,
+    "temperature": 0.5,
+    "device": "cpu",
+    "batch": 32,
+    "games": 600,
+    "replicates": 8,
+    "turns": [
+      5,
+      10,
+      15
+    ]
+  },
+  "verdict": "DECISION: COMPLETE turn-5 replication; 600 original games, 28416 continuations, 7094.9 seconds. See AUDIT.json.",
+  "audit": {
+    "status": "COMPLETE",
+    "original_games": 600,
+    "continuations": 28416,
+    "by_turn": {
+      "5": {
+        "counts": {
+          "contrasts": 600
+        },
+        "original_games": 600,
+        "alternate_minus_baseline": -0.0032291666666666666,
+        "normal_ci95": [
+          -0.023136457093296064,
+          0.016678123759962735
+        ]
+      },
+      "10": {
+        "counts": {
+          "ended_before_turn": 1,
+          "contrasts": 598,
+          "one_legal_action": 1
+        },
+        "original_games": 600,
+        "alternate_minus_baseline": -0.013795986622073578,
+        "normal_ci95": [
+          -0.032026564477531404,
+          0.004434591233384249
+        ]
+      },
+      "15": {
+        "counts": {
+          "ended_before_turn": 19,
+          "contrasts": 578,
+          "one_legal_action": 3
+        },
+        "original_games": 600,
+        "alternate_minus_baseline": -0.01578719723183391,
+        "normal_ci95": [
+          -0.034423861870617384,
+          0.002849467406949562
+        ]
+      }
+    },
+    "rejections": 623,
+    "root_trap_trajectories": 96,
+    "roots_with_traps": 9
+  },
+  "independent_audit_matches": true
+}

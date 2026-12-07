@@ -41,3 +41,23 @@ At 01:19:02 UTC G9q completed update 94,577 at 4,065,046,435 decisions
 [M]. The recovery helper confirmed the selected checkpoint and rearmed
 the normal restart flag. This avoided replaying another 126.7 million
 decisions relative to the replay at the time of the restart.
+
+## Results checked at 12:47 UTC
+
+The independent replication completed 600 originals and 28,416 full
+continuations in 7,094.9 seconds [M]. A local rerun of the strict audit
+matched the cluster audit, and the frozen source and protocol hashes
+matched. The registered primary estimate at turn 5 was −0.32 percentage
+points, 95% interval [−2.31, +1.67], from 600 eligible originals [D].
+The positive exploratory estimate did not repeat. This is an
+inconclusive directional result under the registered rule. The turn 10
+and 15 descriptive estimates were −1.38 and −1.58 points, respectively.
+There were 96 confirmed root-trap trajectories across nine original
+positions, all retained as registered.
+[Audit, manifest and raw-log checksum](evidence/early-turn-replication-20261207.json).
+
+G9q completed its first synchronous evaluation at 01:48:30. The 320-second
+evaluation scored 86.5% against the training anchor at 4,067,538,312
+decisions. By 12:47 it reached 4,121,814,329 with no guard marker. Treatment
+DTE reached 3,998,604,410, an increase of 63,588,497 over its frozen parent.
+Its 8,000-pair treatment-versus-control job remains held for both finals.
