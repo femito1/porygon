@@ -1,0 +1,147 @@
+{
+  "utc": "2026-12-08T13:32:12.194209+00:00",
+  "last_updates": [
+    "2026-12-08 13:23:53 upd 98492 steps 4,233,353,626 (+43696) sps 1678 collect_sps 3012 games/s 32.14 lr 7.00e-05 pg -0.0104 vf 0.4631 ent 0.664 za 4.418 kl 0.0114 clip 0.171 ev 0.868 gn 0.858 ratio - cos_pg - cos_vf - r0 1.000\u00b10.003 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 36.0 kla - beta - warm 0 wr_frozen 0.53 ptop 0.366 plf 0 mix 0.50/0.33/0.14/0.04 dst - dval - upd_s 10.4 | ability_acc=0.977 ability_acc_hidden=0.965 ability_loss=0.039 item_acc_hidden=0.842 item_loss=0.250 moves_acc_cand=0.813 moves_loss=0.226 opp_action_acc=0.553 opp_action_loss=1.194 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.791 unseen_recall6=0.025",
+    "2026-12-08 13:24:20 upd 98493 steps 4,233,396,403 (+42777) sps 1569 collect_sps 2551 games/s 30.73 lr 7.00e-05 pg -0.0099 vf 0.4705 ent 0.650 za 4.442 kl 0.0105 clip 0.168 ev 0.860 gn 0.902 ratio - cos_pg - cos_vf - r0 1.000\u00b10.014 clip0 0.001 beh_off - lag 0.00/0 stale 0.006 len 34.6 kla - beta - warm 0 wr_frozen 0.54 ptop 0.377 plf 0 mix 0.50/0.34/0.13/0.03 dst - dval - upd_s 10.3 | ability_acc=0.978 ability_acc_hidden=0.967 ability_loss=0.039 item_acc_hidden=0.837 item_loss=0.259 moves_acc_cand=0.815 moves_loss=0.227 opp_action_acc=0.561 opp_action_loss=1.169 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.805 unseen_recall6=0.025",
+    "2026-12-08 13:24:46 upd 98494 steps 4,233,439,453 (+43050) sps 1683 collect_sps 2827 games/s 31.62 lr 7.00e-05 pg -0.0108 vf 0.4667 ent 0.656 za 4.464 kl 0.0115 clip 0.174 ev 0.870 gn 0.856 ratio - cos_pg - cos_vf - r0 1.000\u00b10.003 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 34.9 kla - beta - warm 0 wr_frozen 0.53 ptop 0.368 plf 0 mix 0.49/0.33/0.13/0.04 dst - dval - upd_s 10.5 | ability_acc=0.979 ability_acc_hidden=0.967 ability_loss=0.039 item_acc_hidden=0.843 item_loss=0.253 moves_acc_cand=0.815 moves_loss=0.227 opp_action_acc=0.565 opp_action_loss=1.168 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.744 unseen_recall6=0.026",
+    "2026-12-08 13:25:11 upd 98495 steps 4,233,482,448 (+42995) sps 1692 collect_sps 2892 games/s 32.34 lr 7.00e-05 pg -0.0104 vf 0.4772 ent 0.644 za 4.482 kl 0.0110 clip 0.169 ev 0.854 gn 0.878 ratio - cos_pg - cos_vf - r0 1.000\u00b10.010 clip0 0.003 beh_off - lag 0.00/0 stale 0.005 len 35.6 kla - beta - warm 0 wr_frozen 0.62 ptop 0.381 plf 0 mix 0.49/0.32/0.15/0.04 dst - dval - upd_s 10.4 | ability_acc=0.978 ability_acc_hidden=0.966 ability_loss=0.040 item_acc_hidden=0.847 item_loss=0.244 moves_acc_cand=0.812 moves_loss=0.230 opp_action_acc=0.564 opp_action_loss=1.167 tera_acc_hidden=0.909 tera_loss=0.000 unseen_loss=1.748 unseen_recall6=0.025",
+    "2026-12-08 13:25:36 upd 98496 steps 4,233,525,596 (+43148) sps 1716 collect_sps 2943 games/s 31.49 lr 7.00e-05 pg -0.0102 vf 0.4663 ent 0.665 za 4.439 kl 0.0118 clip 0.173 ev 0.864 gn 0.874 ratio - cos_pg - cos_vf - r0 1.000\u00b10.003 clip0 0.000 beh_off - lag 0.00/0 stale 0.006 len 34.9 kla - beta - warm 0 wr_frozen 0.52 ptop 0.369 plf 0 mix 0.48/0.34/0.12/0.05 dst - dval - upd_s 10.2 | ability_acc=0.978 ability_acc_hidden=0.966 ability_loss=0.039 item_acc_hidden=0.844 item_loss=0.248 moves_acc_cand=0.812 moves_loss=0.231 opp_action_acc=0.554 opp_action_loss=1.190 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.737 unseen_recall6=0.027",
+    "2026-12-08 13:26:01 upd 98497 steps 4,233,568,586 (+42990) sps 1738 collect_sps 2973 games/s 33.85 lr 7.00e-05 pg -0.0108 vf 0.4688 ent 0.659 za 4.475 kl 0.0117 clip 0.168 ev 0.866 gn 0.804 ratio - cos_pg - cos_vf - r0 1.000\u00b10.008 clip0 0.001 beh_off - lag 0.00/0 stale 0.005 len 35.1 kla - beta - warm 0 wr_frozen 0.53 ptop 0.370 plf 0 mix 0.50/0.33/0.13/0.04 dst - dval - upd_s 10.0 | ability_acc=0.980 ability_acc_hidden=0.969 ability_loss=0.038 item_acc_hidden=0.844 item_loss=0.243 moves_acc_cand=0.812 moves_loss=0.231 opp_action_acc=0.567 opp_action_loss=1.170 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.766 unseen_recall6=0.024",
+    "2026-12-08 13:26:27 upd 98498 steps 4,233,611,588 (+43002) sps 1671 collect_sps 2748 games/s 32.11 lr 7.00e-05 pg -0.0109 vf 0.4653 ent 0.659 za 4.445 kl 0.0115 clip 0.171 ev 0.865 gn 0.813 ratio - cos_pg - cos_vf - r0 1.000\u00b10.004 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 35.0 kla - beta - warm 0 wr_frozen 0.54 ptop 0.368 plf 0 mix 0.49/0.32/0.15/0.04 dst - dval - upd_s 10.1 | ability_acc=0.981 ability_acc_hidden=0.970 ability_loss=0.036 item_acc_hidden=0.839 item_loss=0.256 moves_acc_cand=0.812 moves_loss=0.229 opp_action_acc=0.559 opp_action_loss=1.182 tera_acc_hidden=0.968 tera_loss=0.000 unseen_loss=1.725 unseen_recall6=0.028",
+    "2026-12-08 13:26:52 upd 98499 steps 4,233,654,604 (+43016) sps 1709 collect_sps 2967 games/s 31.59 lr 7.00e-05 pg -0.0103 vf 0.4756 ent 0.646 za 4.511 kl 0.0116 clip 0.171 ev 0.862 gn 0.892 ratio - cos_pg - cos_vf - r0 1.000\u00b10.012 clip0 0.002 beh_off - lag 0.00/0 stale 0.005 len 35.6 kla - beta - warm 0 wr_frozen 0.53 ptop 0.381 plf 0 mix 0.49/0.35/0.11/0.05 dst - dval - upd_s 10.6 | ability_acc=0.979 ability_acc_hidden=0.968 ability_loss=0.036 item_acc_hidden=0.837 item_loss=0.263 moves_acc_cand=0.814 moves_loss=0.230 opp_action_acc=0.565 opp_action_loss=1.180 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.728 unseen_recall6=0.025",
+    "2026-12-08 13:27:16 upd 98500 steps 4,233,697,557 (+42953) sps 1732 collect_sps 3043 games/s 33.91 lr 7.00e-05 pg -0.0104 vf 0.4799 ent 0.641 za 4.540 kl 0.0112 clip 0.172 ev 0.854 gn 0.850 ratio - cos_pg - cos_vf - r0 1.000\u00b10.013 clip0 0.001 beh_off - lag 0.00/0 stale 0.005 len 35.7 kla - beta - warm 0 wr_frozen 0.54 ptop 0.381 plf 0 mix 0.49/0.36/0.12/0.03 dst - dval - upd_s 10.0 | ability_acc=0.978 ability_acc_hidden=0.966 ability_loss=0.040 item_acc_hidden=0.844 item_loss=0.254 moves_acc_cand=0.814 moves_loss=0.231 opp_action_acc=0.564 opp_action_loss=1.161 tera_loss=0.001 unseen_loss=1.762 unseen_recall6=0.028",
+    "2026-12-08 13:27:42 upd 98501 steps 4,233,740,468 (+42911) sps 1783 collect_sps 3070 games/s 33.69 lr 7.00e-05 pg -0.0103 vf 0.4700 ent 0.649 za 4.498 kl 0.0156 clip 0.177 ev 0.859 gn 0.857 ratio 0.020 cos_pg -0.015 cos_vf 0.157 r0 1.000\u00b10.010 clip0 0.002 beh_off - lag 0.00/0 stale 0.006 len 34.3 kla 0.8986 beta 0.000 warm 0 wr_frozen 0.59 ptop 0.377 plf 0 mix 0.49/0.34/0.12/0.04 dst - dval - upd_s 11.4 | ability_acc=0.977 ability_acc_hidden=0.965 ability_loss=0.040 item_acc_hidden=0.844 item_loss=0.257 moves_acc_cand=0.811 moves_loss=0.230 opp_action_acc=0.565 opp_action_loss=1.163 tera_loss=0.000 unseen_loss=1.739 unseen_recall6=0.029",
+    "2026-12-08 13:28:09 upd 98502 steps 4,233,783,484 (+43016) sps 1528 collect_sps 2578 games/s 28.52 lr 7.00e-05 pg -0.0101 vf 0.4742 ent 0.642 za 4.532 kl 0.0117 clip 0.171 ev 0.858 gn 0.864 ratio - cos_pg - cos_vf - r0 1.000\u00b10.012 clip0 0.001 beh_off - lag 0.00/0 stale 0.005 len 35.8 kla - beta - warm 0 wr_frozen 0.55 ptop 0.383 plf 0 mix 0.48/0.37/0.11/0.04 dst - dval - upd_s 10.4 | ability_acc=0.979 ability_acc_hidden=0.968 ability_loss=0.039 item_acc_hidden=0.845 item_loss=0.254 moves_acc_cand=0.813 moves_loss=0.229 opp_action_acc=0.565 opp_action_loss=1.167 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.783 unseen_recall6=0.026",
+    "2026-12-08 13:28:34 upd 98503 steps 4,233,826,593 (+43109) sps 1715 collect_sps 2934 games/s 31.54 lr 7.00e-05 pg -0.0109 vf 0.4690 ent 0.655 za 4.544 kl 0.0111 clip 0.168 ev 0.866 gn 0.842 ratio - cos_pg - cos_vf - r0 1.000\u00b10.002 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 35.4 kla - beta - warm 0 wr_frozen 0.58 ptop 0.374 plf 0 mix 0.47/0.36/0.13/0.04 dst - dval - upd_s 10.5 | ability_acc=0.977 ability_acc_hidden=0.965 ability_loss=0.041 item_acc_hidden=0.846 item_loss=0.251 moves_acc_cand=0.814 moves_loss=0.228 opp_action_acc=0.561 opp_action_loss=1.176 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.799 unseen_recall6=0.025",
+    "2026-12-08 13:29:00 upd 98504 steps 4,233,869,498 (+42905) sps 1639 collect_sps 2750 games/s 30.63 lr 7.00e-05 pg -0.0108 vf 0.4720 ent 0.651 za 4.512 kl 0.0116 clip 0.167 ev 0.864 gn 0.808 ratio - cos_pg - cos_vf - r0 1.000\u00b10.007 clip0 0.001 beh_off - lag 0.00/0 stale 0.005 len 35.8 kla - beta - warm 0 wr_frozen 0.60 ptop 0.377 plf 0 mix 0.51/0.33/0.11/0.04 dst - dval - upd_s 10.2 | ability_acc=0.980 ability_acc_hidden=0.969 ability_loss=0.037 item_acc_hidden=0.842 item_loss=0.253 moves_acc_cand=0.816 moves_loss=0.224 opp_action_acc=0.555 opp_action_loss=1.171 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.726 unseen_recall6=0.028",
+    "2026-12-08 13:29:25 upd 98505 steps 4,233,912,374 (+42876) sps 1696 collect_sps 2864 games/s 32.95 lr 7.00e-05 pg -0.0109 vf 0.4727 ent 0.647 za 4.486 kl 0.0123 clip 0.169 ev 0.857 gn 0.831 ratio - cos_pg - cos_vf - r0 1.000\u00b10.006 clip0 0.001 beh_off - lag 0.00/0 stale 0.006 len 36.3 kla - beta - warm 0 wr_frozen 0.57 ptop 0.381 plf 0 mix 0.50/0.35/0.12/0.04 dst - dval - upd_s 10.2 | ability_acc=0.980 ability_acc_hidden=0.969 ability_loss=0.038 item_acc_hidden=0.842 item_loss=0.256 moves_acc_cand=0.816 moves_loss=0.225 opp_action_acc=0.562 opp_action_loss=1.174 tera_acc_hidden=0.857 tera_loss=0.001 unseen_loss=1.724 unseen_recall6=0.025",
+    "2026-12-08 13:29:50 upd 98506 steps 4,233,955,147 (+42773) sps 1760 collect_sps 3047 games/s 33.70 lr 7.00e-05 pg -0.0104 vf 0.4739 ent 0.645 za 4.549 kl 0.0123 clip 0.172 ev 0.859 gn 0.904 ratio - cos_pg - cos_vf - r0 1.000\u00b10.001 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 35.5 kla - beta - warm 0 wr_frozen 0.56 ptop 0.379 plf 0 mix 0.49/0.31/0.14/0.05 dst - dval - upd_s 10.2 | ability_acc=0.979 ability_acc_hidden=0.967 ability_loss=0.039 item_acc_hidden=0.839 item_loss=0.261 moves_acc_cand=0.811 moves_loss=0.233 opp_action_acc=0.563 opp_action_loss=1.173 tera_acc_hidden=0.556 tera_loss=0.005 unseen_loss=1.790 unseen_recall6=0.026",
+    "2026-12-08 13:30:18 upd 98507 steps 4,233,998,030 (+42883) sps 1523 collect_sps 2403 games/s 30.29 lr 7.00e-05 pg -0.0106 vf 0.4748 ent 0.648 za 4.535 kl 0.0113 clip 0.167 ev 0.862 gn 0.820 ratio - cos_pg - cos_vf - r0 1.000\u00b10.002 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 34.2 kla - beta - warm 0 wr_frozen 0.56 ptop 0.380 plf 0 mix 0.50/0.32/0.13/0.05 dst - dval - upd_s 10.4 | ability_acc=0.979 ability_acc_hidden=0.968 ability_loss=0.038 item_acc_hidden=0.843 item_loss=0.259 moves_acc_cand=0.813 moves_loss=0.232 opp_action_acc=0.558 opp_action_loss=1.172 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.793 unseen_recall6=0.026",
+    "2026-12-08 13:30:42 upd 98508 steps 4,234,040,998 (+42968) sps 1746 collect_sps 3037 games/s 31.78 lr 7.00e-05 pg -0.0109 vf 0.4845 ent 0.640 za 4.590 kl 0.0127 clip 0.176 ev 0.858 gn 0.804 ratio - cos_pg - cos_vf - r0 1.000\u00b10.006 clip0 0.001 beh_off - lag 0.00/0 stale 0.005 len 34.9 kla - beta - warm 0 wr_frozen 0.50 ptop 0.386 plf 0 mix 0.47/0.36/0.12/0.05 dst - dval - upd_s 10.1 | ability_acc=0.979 ability_acc_hidden=0.967 ability_loss=0.038 item_acc_hidden=0.842 item_loss=0.254 moves_acc_cand=0.812 moves_loss=0.231 opp_action_acc=0.562 opp_action_loss=1.162 tera_acc_hidden=0.931 tera_loss=0.001 unseen_loss=1.729 unseen_recall6=0.026",
+    "2026-12-08 13:31:07 upd 98509 steps 4,234,083,887 (+42889) sps 1735 collect_sps 2954 games/s 32.21 lr 7.00e-05 pg -0.0110 vf 0.4793 ent 0.649 za 4.538 kl 0.0118 clip 0.170 ev 0.851 gn 0.832 ratio - cos_pg - cos_vf - r0 1.000\u00b10.004 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 36.1 kla - beta - warm 0 wr_frozen 0.61 ptop 0.380 plf 0 mix 0.51/0.31/0.14/0.04 dst - dval - upd_s 10.2 | ability_acc=0.979 ability_acc_hidden=0.967 ability_loss=0.040 item_acc_hidden=0.839 item_loss=0.255 moves_acc_cand=0.811 moves_loss=0.231 opp_action_acc=0.559 opp_action_loss=1.176 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.752 unseen_recall6=0.026",
+    "2026-12-08 13:31:32 upd 98510 steps 4,234,126,870 (+42983) sps 1764 collect_sps 3054 games/s 34.89 lr 7.00e-05 pg -0.0106 vf 0.4711 ent 0.647 za 4.523 kl 0.0113 clip 0.168 ev 0.863 gn 0.861 ratio - cos_pg - cos_vf - r0 1.000\u00b10.015 clip0 0.002 beh_off - lag 0.00/0 stale 0.006 len 34.8 kla - beta - warm 0 wr_frozen 0.52 ptop 0.376 plf 0 mix 0.48/0.35/0.13/0.04 dst - dval - upd_s 10.3 | ability_acc=0.978 ability_acc_hidden=0.967 ability_loss=0.040 item_acc_hidden=0.837 item_loss=0.260 moves_acc_cand=0.814 moves_loss=0.228 opp_action_acc=0.562 opp_action_loss=1.172 tera_acc_hidden=0.889 tera_loss=0.000 unseen_loss=1.771 unseen_recall6=0.024",
+    "2026-12-08 13:31:59 upd 98511 steps 4,234,169,918 (+43048) sps 1675 collect_sps 2804 games/s 31.63 lr 7.00e-05 pg -0.0107 vf 0.4886 ent 0.631 za 4.582 kl 0.0120 clip 0.169 ev 0.853 gn 0.865 ratio 0.018 cos_pg 0.081 cos_vf 0.217 r0 1.000\u00b10.005 clip0 0.000 beh_off - lag 0.00/0 stale 0.005 len 35.3 kla 0.9184 beta 0.000 warm 0 wr_frozen 0.51 ptop 0.388 plf 0 mix 0.50/0.34/0.12/0.05 dst - dval - upd_s 12.0 | ability_acc=0.977 ability_acc_hidden=0.964 ability_loss=0.041 item_acc_hidden=0.836 item_loss=0.264 moves_acc_cand=0.814 moves_loss=0.227 opp_action_acc=0.564 opp_action_loss=1.170 tera_acc_hidden=1.000 tera_loss=0.000 unseen_loss=1.776 unseen_recall6=0.028"
+  ],
+  "memory": {
+    "memory.current": "102974992384\n",
+    "memory.max": "103079215104\n",
+    "memory.peak": "103079227392\n",
+    "memory.events": "low 0\nhigh 0\nmax 4819\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\n"
+  },
+  "memory_stat": {
+    "anon": 53633425408,
+    "file": 45897146368,
+    "kernel": 1282437120,
+    "pagetables": 1057247232,
+    "shmem": 36298752000,
+    "inactive_file": 8826064896,
+    "active_file": 772345856,
+    "slab": 212265312
+  },
+  "task_groups": {
+    "other": {
+      "n": 14,
+      "pss_kib": 561369,
+      "rss_kib": 793920
+    },
+    "showdown": {
+      "n": 10,
+      "pss_kib": 834308,
+      "rss_kib": 1286816
+    },
+    "trainer": {
+      "n": 1,
+      "pss_kib": 18548854,
+      "rss_kib": 18726660
+    },
+    "fastenv_workers": {
+      "n": 28,
+      "pss_kib": 33119409,
+      "rss_kib": 34401532
+    }
+  },
+  "largest": [
+    {
+      "pid": 1340858,
+      "kind": "trainer",
+      "pss_kib": 18548854,
+      "rss_kib": 18726660
+    },
+    {
+      "pid": 1340872,
+      "kind": "fastenv_workers",
+      "pss_kib": 1225089,
+      "rss_kib": 1270996
+    },
+    {
+      "pid": 1340896,
+      "kind": "fastenv_workers",
+      "pss_kib": 1216052,
+      "rss_kib": 1261928
+    },
+    {
+      "pid": 1341025,
+      "kind": "fastenv_workers",
+      "pss_kib": 1213406,
+      "rss_kib": 1259084
+    },
+    {
+      "pid": 1340920,
+      "kind": "fastenv_workers",
+      "pss_kib": 1213271,
+      "rss_kib": 1259144
+    },
+    {
+      "pid": 1341013,
+      "kind": "fastenv_workers",
+      "pss_kib": 1209375,
+      "rss_kib": 1255244
+    },
+    {
+      "pid": 1340926,
+      "kind": "fastenv_workers",
+      "pss_kib": 1208253,
+      "rss_kib": 1254032
+    },
+    {
+      "pid": 1340906,
+      "kind": "fastenv_workers",
+      "pss_kib": 1208056,
+      "rss_kib": 1253936
+    },
+    {
+      "pid": 1340937,
+      "kind": "fastenv_workers",
+      "pss_kib": 1205294,
+      "rss_kib": 1250936
+    },
+    {
+      "pid": 1340958,
+      "kind": "fastenv_workers",
+      "pss_kib": 1203691,
+      "rss_kib": 1249556
+    }
+  ],
+  "tmpfs": {
+    "pool": {
+      "bytes": 142301334,
+      "files": 6
+    },
+    "run/G9q/pool": {
+      "bytes": 34553409001,
+      "files": 1431
+    },
+    "run/G9q/checkpoints": {
+      "bytes": 1329062658,
+      "files": 14
+    },
+    "inductor": {
+      "bytes": 182556406,
+      "files": 5230
+    },
+    "run/G9q/tb": {
+      "bytes": 7749451,
+      "files": 1
+    }
+  }
+}

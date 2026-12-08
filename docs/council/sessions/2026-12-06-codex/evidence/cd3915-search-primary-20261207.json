@@ -1,0 +1,63 @@
+{
+  "status": "COMPLETE",
+  "verdict": "DECISION: UNRESOLVED; candidate score 51.00% [47.21%, 54.79%], 300 duplicate pairs",
+  "completed_utc": "2026-12-07T23:37:29Z",
+  "audit": {
+    "status": "COMPLETE",
+    "pairs": 300,
+    "games": 600,
+    "searches": [
+      21838,
+      21926
+    ],
+    "gameplay_seconds": 23694,
+    "candidate_score": 0.51,
+    "ci95": [
+      0.47213938136135086,
+      0.5478606186386491
+    ],
+    "decision": "UNRESOLVED"
+  },
+  "independent_audit_matches": true,
+  "independent_audit_command": "python3 scripts/fastenv/audit_search_upgrade.py PRIMARY --pairs 50 --blocks 6",
+  "audit_script_sha256": "bbbe2d31b0ef93f4aadaf89e6db5bd9a2cb76fe37947a73b5face098c8256bbf",
+  "raw_sha256": {
+    "STATUS": "a4bccf5c13ef5ff8311e59b34d492bc7072a55298723601a6a9c127053aee8fc",
+    "VERDICT.txt": "0d12f4a5abed83116a07fbb104d13fea53207cb36c5f07e11a407b6773d08e78",
+    "driver.py": "3c84088164c6044a0359e9161e3491c744b8e98998b96ed875cbbad1e48d4fdd",
+    "INPUTS.sha256": "34975180c250996fe01cfa7a811e1ce694c43e35489f2c678cbbc6e4ab5f2f29",
+    "primary/run.log": "3b764a920b30ea4700d65568c1a3b53bb95b5c6a7a06dc244b6b9b8fd856d042",
+    "primary/plan.env": "a9e2cad155bbeac2eafd097cfd7905b46aa81653b29585b1378814b2e8de11e0",
+    "primary-audit.json": "677803d6ed8b604d2ac91b21576f6e2d5d78d0535230e3e2c57836653d3926b2",
+    "primary/arm-1/block-1/battles.jsonl": "bffef318cd5adb22430bfde4d48bffa150408f4da87f1770e359029c25820caf",
+    "primary/arm-1/block-1/gate-opp.jsonl": "aac2fab1b1fbe33e0b77b23fd33e4d26ecb81befd67a887f15389a4031726717",
+    "primary/arm-1/block-1/gate.jsonl": "d18cf73638fec6b25c61a8e534dfe59ee168df24b647148c601815c17de0b4c2",
+    "primary/arm-1/block-1/results.jsonl": "c322ba6cc46d8040ed64025fb180013cd9cfac8ebd082d5be82f363d0d6eeb1d",
+    "primary/arm-1/block-1/summary.json": "3af1fa108cfc2a6b7d817b97aa7de2787fccff9994d917103d8c694c1b35068d",
+    "primary/arm-1/block-2/battles.jsonl": "d81dcda391f12608ed80f81960814d4225181562b82161f4d0442a92e611a6be",
+    "primary/arm-1/block-2/gate-opp.jsonl": "5ccd205d0c77ff7f49efef413d6acdf671b678bc560c43bd6f27e5e55ff5347a",
+    "primary/arm-1/block-2/gate.jsonl": "18c98b80de956b7857c8aa279c834f9554b290f0401ebef72d4c116d8eacb3bf",
+    "primary/arm-1/block-2/results.jsonl": "389bd2f7633937a8cbfe7d5fa2f532a9aa7b84165221c2eab1039beba1402ba8",
+    "primary/arm-1/block-2/summary.json": "933356f932414596c9fa87029abdc7d94e893ddbdc0c35070c601453a5cc8052",
+    "primary/arm-1/block-3/battles.jsonl": "f37c533c76d4b9e643f677c0d66444b75d233ec6d33be3fb695d6042ed05efd5",
+    "primary/arm-1/block-3/gate-opp.jsonl": "6a3e9309a09748212b38d579d861201d8a74aaebd9de14a41ce81279bd5b6abd",
+    "primary/arm-1/block-3/gate.jsonl": "485963339250ab9372813e01001f3d4c9c5153d1e81f0d460700226c40131900",
+    "primary/arm-1/block-3/results.jsonl": "49552be8a67a688c35dc31d3f15ad9e60a04f5ce1d8c752ebaa7a359e1cf8bc0",
+    "primary/arm-1/block-3/summary.json": "36af5affb6f6e9d8d3978d2ac42813e9819f7bd4fa3df8cde0dabafdddedf97e",
+    "primary/arm-1/block-4/battles.jsonl": "9edb156f7861048d91fe1b019a641a2da5e234ca65d8017a8381a6a97bd02195",
+    "primary/arm-1/block-4/gate-opp.jsonl": "1ae9994f510790aa273cd78bfa572e2783b632cf9f33d840e8c7b29664c4a31d",
+    "primary/arm-1/block-4/gate.jsonl": "dfee86312174c4983224e4c713ca3f6544065a1f9351d403f50d56391efb11e0",
+    "primary/arm-1/block-4/results.jsonl": "bbfe2c0d2a8c2bd11a3a7e8a7bc17ce94a07b4057e6be5397220ac88d28141e7",
+    "primary/arm-1/block-4/summary.json": "6fde6c6594f0b737cc997d1d54fe60c7033fa55e1f46149e08eb2ac979320da6",
+    "primary/arm-1/block-5/battles.jsonl": "4cec78fc3d092edb6b2508893ed5ec8f74a0aca2b805b4a4afa0e430de599054",
+    "primary/arm-1/block-5/gate-opp.jsonl": "4ef9c54dbff4a9d87d529678fd10638536f6eeb575b0a5f01a46d49c3d4f243c",
+    "primary/arm-1/block-5/gate.jsonl": "10547ed0a1ffbda6df88fc560ea3a45692f67df814d3ffca0a195abd1a841e31",
+    "primary/arm-1/block-5/results.jsonl": "18793b9dfb04c655e98b0fd0c61ea43f7c200465878ff35676229ecf47616a63",
+    "primary/arm-1/block-5/summary.json": "1f4ae8c35344cd9a0618998f4ba91d4415996e68b7c1137804472f46a944d802",
+    "primary/arm-1/block-6/battles.jsonl": "5223fdfcbbb8753e5592ad1bbcec17a91e677fad1990fb5a514519e84cbe94aa",
+    "primary/arm-1/block-6/gate-opp.jsonl": "dc3dc188a229d4451ed508511c134e466028f03f234a9ad5b2cc3f792a1d8b98",
+    "primary/arm-1/block-6/gate.jsonl": "af68c4e8d9603b86d842df83c3e31f645b3ba5d1a6a9e81007aca6a5952e0908",
+    "primary/arm-1/block-6/results.jsonl": "2749bceb3a16ddcb0fa7799e2c8d8d6d9bf0fdb18cdf2ac48a7bde5bb2029d6d",
+    "primary/arm-1/block-6/summary.json": "902bdbbcd4eb76d55a40aeaeb5ff985cb96b5014fd5675db17ba7c7d784cbac1"
+  }
+}

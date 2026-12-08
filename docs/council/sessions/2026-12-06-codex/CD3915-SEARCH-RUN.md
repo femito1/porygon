@@ -35,3 +35,16 @@ At 17:00:49 UTC the run entered PRIMARY. The smoke finished four games in
 142 seconds with 142 candidate and 145 incumbent searches. A separate
 audit of the finished records matched the cluster smoke audit exactly.
 The four smoke scores are excluded from the registered comparison.
+
+## Primary result
+
+The trial finished at 23:37 UTC on 2026-12-07. The candidate scored
+**51.00% over 300 paired teams and 600 games**, with a paired 95% interval
+of **47.21% to 54.79%**. The registered decision was **UNRESOLVED**.
+Keep the incumbent as the deployment reference. The comparison leaves
+room for small gains or losses under this search recipe.
+
+A local rerun of the frozen auditor matched the cluster audit byte for
+byte across all six blocks. The input manifest and launcher matched their
+launch records. Total gameplay took 23,694 seconds. The audit includes
+21,838 candidate and 21,926 incumbent searches. [Primary audit and raw record hashes](evidence/cd3915-search-primary-20261207.json)
