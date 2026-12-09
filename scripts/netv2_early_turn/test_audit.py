@@ -1,6 +1,6 @@
 import pytest
 
-from audit import audit
+from audit import audit, heldout_deltas
 
 
 def records():
@@ -44,6 +44,35 @@ def test_lookahead_agreement_contributes_zero_to_primary():
     assert score["eligible_roots"] == 2 and score["fallback_roots"] == 1
     assert score["alternate_minus_baseline"] == 0.5
     assert score["override_only_delta"] == 1.0
+
+
+def test_headroom_values_use_the_opposite_panel():
+    assert heldout_deltas([[0.5, 0.5, 0.5, 0.5], [1, 1, 0, 0], [0, 0, 1, 1]]) == (-0.5, -0.5)
+    assert heldout_deltas([[0.5, 0.5, 0.5, 0.5], [1, 1, 1, 1], [0, 0, 0, 0]]) == (0.5, 0.5)
+
+
+def test_headroom_rejects_an_unpaired_opponent_root_order():
+    rows = list(records())
+    rows[0].update(proposal="headroom", turns=[5], replicates=2)
+    rows[1].update(alternate=None, candidates=[0, 3, 6], opponent_actions=[2, 4])
+    rows[2]["missing_turns"] = []
+    rows[3]["missing_turns"] = [5]
+    rows[4:6] = [
+        {**rows[4], "id": f"0:5:{rep}:{arm}", "root_seed": [rep, 0, 0, 0],
+         "root_choices": [{"side": 0, "action": candidate}, {"side": 1, "action": opponent}],
+         "winner": "p1" if candidate == 3 else "p2"}
+        for rep, opponent in enumerate((2, 4)) for arm, candidate in enumerate((0, 3, 6))
+    ]
+    rows[-1]["branches"] = 6
+    assert audit(rows)["by_turn"][5]["alternate_minus_baseline"] == 1.0
+    rows[5]["root_choices"][1]["action"] = 4
+    with pytest.raises(ValueError, match="unpaired headroom branch"):
+        audit(rows)
+    rows[5]["root_choices"][1]["action"] = 2
+    for row in rows[7:10]:
+        row["root_seed"] = [0, 0, 0, 0]
+    with pytest.raises(ValueError, match="repeated headroom seed"):
+        audit(rows)
 
 
 @pytest.mark.parametrize("change", [

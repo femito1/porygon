@@ -32,10 +32,11 @@ def chunks(records, size):
 
 
 class Host:
-    def __init__(self, proc, own_tera, lookahead=False):
+    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False):
         self.proc = proc
         self.fields = {name: (DTYPES[dtype], shape)
-                       for name, dtype, shape in self.call("hello", ownTera=own_tera, searchProposals=lookahead)
+                       for name, dtype, shape in self.call("hello", ownTera=own_tera,
+                                                          searchProposals=lookahead, turn5Only=turn5_only)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 
@@ -49,19 +50,24 @@ class Host:
 
 
 @torch.inference_mode()
-def choose(net, fields, entries, pick_rng, device):
+def masked_scores(net, fields, entries, device):
     arrays = {
         name: np.asarray([obs[name] for _, _, obs in entries], dtype=dtype).reshape(len(entries), *shape)
         for name, (dtype, shape) in fields.items()
     }
     inputs = batch_to_tensors(arrays, device)
     logits = net(inputs, aux=False)["logits"].cpu().numpy()
-    choices = []
     for (game_id, side, _), row, mask in zip(entries, logits, arrays["action_mask"], strict=True):
         legal = np.flatnonzero(mask)
         scores = row[legal].astype(np.float64) / 0.5
         if not len(legal) or not np.isfinite(scores).all():
             raise RuntimeError(f"invalid legal logits in {game_id}, side {side}")
+        yield game_id, side, legal, scores
+
+
+def choose(net, fields, entries, pick_rng, device):
+    choices = []
+    for game_id, side, legal, scores in masked_scores(net, fields, entries, device):
         weights = np.exp(scores - scores.max())
         i = pick_rng[game_id, side].choice(len(legal), p=weights / weights.sum())
         alternate = None
@@ -70,6 +76,28 @@ def choose(net, fields, entries, pick_rng, device):
             alternate = int(legal[scores.argmax()])
         choices.append((game_id, {"side": side, "action": int(legal[i])}, alternate))
     return choices
+
+
+def shortlist(raw, legal, scores):
+    candidates = [raw]
+    for start, end in ((6, 10), (0, 6), (22, 26)):  # move, switch, Tera move
+        family = np.flatnonzero((legal >= start) & (legal < end) & (legal != raw))
+        if len(family):
+            candidates.append(int(legal[family[scores[family].argmax()]]))
+    return candidates
+
+
+def headroom_root(host, nets, args, state, raw):
+    game_id, turn = state["id"], state["turn"]
+    entries = [(game_id, d["side"], d["obs"]) for d in state["decisions"]]
+    (_, _, legal, scores), (_, _, opp_legal, opp_scores) = [
+        next(masked_scores(net, host.fields, [entry], args.device))
+        for net, entry in zip(nets, entries, strict=True)
+    ]
+    weights = np.exp(opp_scores - opp_scores.max())
+    opponent_actions = [int(rng(args.seed, 5, game_id, turn, rep).choice(opp_legal, p=weights / weights.sum()))
+                        for rep in range(args.replicates)]
+    return shortlist(raw, legal, scores), opponent_actions
 
 
 def play(host, nets, device, initial, pick_rng, on_root, finish):
@@ -107,7 +135,8 @@ def play(host, nets, device, initial, pick_rng, on_root, finish):
 def run(args, host, nets, emit, proposal=None):
     branches = []
     failures = 0
-    turns = (5,) if proposal is not None else TURNS
+    paired = proposal is not None or args.headroom
+    turns = (5,) if paired else TURNS
 
     def finish(kind, state):
         nonlocal failures
@@ -131,15 +160,21 @@ def run(args, host, nets, emit, proposal=None):
                 choices = [{"side": 0, "action": raw}, choices[1]]
                 alternate = None if raw == search else search
                 record.update(fallback=fallback, proposal_seed=seed)
-            emit({**record, "choices": choices, "alternate": alternate})
-            if alternate is None:
+            candidates = [choices[0]["action"]] if alternate is None else [choices[0]["action"], alternate]
+            opponent_actions = [choices[1]["action"]] * args.replicates
+            if args.headroom:
+                candidates, opponent_actions = headroom_root(host, nets, args, state, choices[0]["action"])
+                record.update(candidates=candidates, opponent_actions=opponent_actions)
+            emit({**record, "choices": choices, "alternate": None if args.headroom else alternate})
+            if len(candidates) == 1:
                 return
             for replicate in range(args.replicates):
                 seed = words(args.seed, 2, game_id, turn, replicate)
-                for arm, candidate in enumerate((choices[0]["action"], alternate)):
+                for arm, candidate in enumerate(candidates):
                     branch_id = f"{root}:{replicate}:{arm}"
                     branches.append({"id": branch_id, "root": root, "seed": seed,
-                                     "choices": [{"side": 0, "action": candidate}, choices[1]]})
+                                     "choices": [{"side": 0, "action": candidate},
+                                                 {"side": 1, "action": opponent_actions[replicate]}]})
 
         def finish_original(state):
             missing = sorted(set(turns) - found[state["id"]])
@@ -152,14 +187,22 @@ def run(args, host, nets, emit, proposal=None):
 
     for batch in chunks(branches, args.batch):
         pick_rng = {}
+        inputs = {branch["id"]: branch for branch in batch}
         for branch in batch:
             key = tuple(map(int, branch["id"].split(":")))
-            if proposal is not None:
-                key = key[:-1]  # the two arms start from the same policy RNG streams
+            if paired:
+                key = key[:-1]  # each candidate starts from the same policy RNG streams
             for side in (0, 1):
                 pick_rng[branch["id"], side] = rng(args.seed, 3, *key, side)
+
+        def finish_continuation(state):
+            if args.headroom:
+                order = inputs[state["id"]]
+                state.update(root_seed=order["seed"], root_choices=order["choices"])
+            finish("continuation", state)
+
         play(host, nets, args.device, host.call("fork", batch=batch), pick_rng,
-             unexpected_root, lambda state: finish("continuation", state))
+             unexpected_root, finish_continuation)
     emit({"kind": "end", "games": args.games, "branches": len(branches), "failures": failures})
     return failures
 
@@ -173,12 +216,16 @@ def main():
     parser.add_argument("--replicates", type=int, required=True)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
+    modes.add_argument("--headroom", action="store_true", help="compare action families using split-seed continuations")
     parser.add_argument("--leaf-device", default="cpu", help="device for Lookahead2 leaf scoring")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.seed < 0 or min(args.games, args.replicates, args.batch) < 1:
         parser.error("seed must be nonnegative and counts positive")
+    if args.headroom and args.replicates % 2:
+        parser.error("headroom requires an even number of replicates")
     paths = (args.focal.resolve(), args.opponent.resolve())
     net_by_path = {path: load(path, args.device) for path in dict.fromkeys(paths)}
     nets = tuple(net_by_path[path] for path in paths)
@@ -195,18 +242,19 @@ def main():
             print(json.dumps(record, allow_nan=False), file=output, flush=True)
 
         proposal = None
-        mode = {}
+        mode = {"proposal": "headroom"} if args.headroom else {}
         if args.lookahead:
             from scripts.netv2_early_turn.search_proposal import proposal_runner
             proposal = resources.enter_context(proposal_runner(paths[0], args.leaf_device))
             mode = {"proposal": "lookahead2", "leaf_device": args.leaf_device}
         emit({"kind": "config", "models": list(map(str, paths)), "sha256": hashes,
               "seed": args.seed, "temperature": 0.5, "device": args.device, "batch": args.batch,
-              "games": args.games, "replicates": args.replicates, "turns": (5,) if args.lookahead else TURNS, **mode})
+              "games": args.games, "replicates": args.replicates,
+              "turns": (5,) if args.lookahead or args.headroom else TURNS, **mode})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             try:
-                host = Host(proc, flags.pop(), args.lookahead)
+                host = Host(proc, flags.pop(), args.lookahead, args.headroom)
                 failures = run(args, host, nets, emit, proposal)
             except Exception as exc:
                 emit({"kind": "error", "error": str(exc)})

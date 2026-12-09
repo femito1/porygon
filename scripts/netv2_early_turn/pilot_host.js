@@ -12,6 +12,7 @@ const MAX_ROUNDS = 2000;
 const games = new Map();
 const roots = new Map();
 let lookahead = false;
+let captureTurns = TURNS;
 
 function view(tracker) {
   const obs = E.allocate(E.fields(9), 1);
@@ -37,7 +38,7 @@ function observe(id, game) {
   const sides = sim.pendingSides();
   assert(sides.length > 0, 'waiting without a pending choice');
   let root = null;
-  if (game.original && (lookahead ? sim.turn === 5 : TURNS.has(sim.turn)) && sides.length === 2 &&
+  if (game.original && captureTurns.has(sim.turn) && sides.length === 2 &&
       sides.every(side => {
         const req = sim.request(side);
         return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
@@ -95,9 +96,10 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch, searchProposals}) {
+function dispatch({op, ownTera, batch, searchProposals, turn5Only}) {
   if (op === 'hello') {
     lookahead = searchProposals === true;
+    captureTurns = lookahead || turn5Only === true ? new Set([5]) : TURNS;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
   }

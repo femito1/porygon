@@ -7,19 +7,39 @@ from collections import Counter
 from pathlib import Path
 
 
+def interval(samples):
+    n = len(samples)
+    mean = statistics.mean(samples) if n else None
+    radius = 1.96 * statistics.stdev(samples) / math.sqrt(n) if n > 1 else None
+    return mean, [mean - radius, mean + radius] if radius is not None else None
+
+
+def heldout_deltas(outcomes):
+    """Select with each half, score the chosen candidate against raw on the other."""
+    split = len(outcomes[0]) // 2
+    first = [statistics.mean(row[:split]) for row in outcomes]
+    second = [statistics.mean(row[split:]) for row in outcomes]
+    pick_first = max(range(len(first)), key=first.__getitem__)
+    pick_second = max(range(len(second)), key=second.__getitem__)
+    return second[pick_first] - second[0], first[pick_second] - first[0]
+
+
 def audit(rows):
     if len(rows) < 2 or rows[0]["kind"] != "config" or rows[-1]["kind"] != "end":
         raise ValueError("missing config or terminal record")
     config, end = rows[0], rows[-1]
     proposal = config.get("proposal", "logit")
-    if proposal not in ("logit", "lookahead2"):
+    if proposal not in ("logit", "lookahead2", "headroom"):
         raise ValueError("unknown action proposal")
     lookahead = proposal == "lookahead2"
-    turns = (5,) if lookahead else (5, 10, 15)
+    headroom = proposal == "headroom"
+    turns = (5,) if lookahead or headroom else (5, 10, 15)
     if tuple(config.get("turns", turns)) != turns:
         raise ValueError("turn schedule differs from the proposal design")
     if config["games"] < 1 or config["replicates"] < 1:
         raise ValueError("nonpositive game or replicate count")
+    if headroom and config["replicates"] % 2:
+        raise ValueError("headroom requires two equal seed panels")
     games = set(range(config["games"]))
     replicates = range(config["replicates"])
     originals, roots, continuations = {}, {}, {}
@@ -34,6 +54,14 @@ def audit(rows):
                 raise ValueError(f"invalid root action contrast {key}")
             if lookahead and (type(row.get("fallback")) is not bool or (row["fallback"] and row["alternate"] is not None)):
                 raise ValueError(f"invalid search fallback {key}")
+            if headroom:
+                candidates = row.get("candidates", [])
+                opponent = row.get("opponent_actions", [])
+                legal_ids = {*range(10), *range(22, 26)}
+                if (not 1 <= len(candidates) <= 4 or candidates[0] != row["choices"][0]["action"]
+                        or len(set(candidates)) != len(candidates) or not set(candidates) <= legal_ids
+                        or len(opponent) != len(replicates) or not set(opponent) <= legal_ids):
+                    raise ValueError(f"invalid headroom candidates or opponent orders {key}")
             roots[key] = row
             continue
         if "error" in row or not row.get("terminal") or row.get("truncated") or row.get("winner") not in ("p1", "p2", ""):
@@ -43,9 +71,12 @@ def audit(rows):
             raise ValueError(f"duplicate {kind} {row['id']}")
         records[row["id"]] = row
 
-    expected = {f"{game}:{turn}:{replicate}:{arm}"
-                for (game, turn), r in roots.items() if r["alternate"] is not None
-                for replicate in replicates for arm in (0, 1)}
+    def arms(root):
+        count = len(root["candidates"]) if headroom else 2 if root["alternate"] is not None else 1
+        return range(count) if count > 1 else range(0)
+
+    expected = {f"{game}:{turn}:{replicate}:{arm}" for (game, turn), r in roots.items()
+                for replicate in replicates for arm in arms(r)}
     if (games != originals.keys() or expected != continuations.keys()
             or end["failures"] or end["games"] != len(games) or end["branches"] != len(expected)):
         raise ValueError("trajectory IDs or counts differ from the fixed design")
@@ -55,6 +86,7 @@ def audit(rows):
 
     counts = {turn: Counter() for turn in turns}
     by_turn = {turn: [] for turn in turns}
+    panel_scores = []
     for game_id, game in originals.items():
         missing = [turn for turn in turns if (game_id, turn) not in roots]
         if missing != game["missing_turns"]:
@@ -65,6 +97,31 @@ def audit(rows):
                 raise ValueError(f"root after terminal turn for game {game_id}")
             if root is None:
                 counts[turn]["ended_before_turn" if game["turn"] < turn else "no_joint_request"] += 1
+            elif headroom:
+                candidates = root["candidates"]
+                counts[turn]["contrasts" if len(candidates) > 1 else "one_legal_action"] += 1
+                deltas = (0.0, 0.0)
+                if len(candidates) > 1:
+                    outcomes = [[] for _ in candidates]
+                    seen_seeds = set()
+                    for rep in replicates:
+                        seed = None
+                        for arm, candidate in enumerate(candidates):
+                            rec = continuations[f"{game_id}:{turn}:{rep}:{arm}"]
+                            if arm == 0:
+                                seed = rec.get("root_seed")
+                                if (not isinstance(seed, list) or len(seed) != 4
+                                        or any(type(w) is not int or not 0 <= w < 65536 for w in seed)
+                                        or tuple(seed) in seen_seeds):
+                                    raise ValueError(f"invalid or repeated headroom seed {rec['id']}")
+                                seen_seeds.add(tuple(seed))
+                            if (rec.get("root_seed") != seed or rec.get("root_choices") != [{"side": 0, "action": candidate},
+                                                                  {"side": 1, "action": root["opponent_actions"][rep]}]):
+                                raise ValueError(f"unpaired headroom branch {rec['id']}")
+                            outcomes[arm].append(score(rec))
+                    deltas = heldout_deltas(outcomes)
+                panel_scores.append(deltas)
+                by_turn[turn].append(statistics.mean(deltas))
             elif root["alternate"] is None:
                 counts[turn]["same_action" if lookahead else "one_legal_action"] += 1
             else:
@@ -81,15 +138,15 @@ def audit(rows):
         override_mean = statistics.mean(deltas) if lookahead and deltas else None
         if lookahead:
             deltas = deltas + [0.0] * counts[turn]["same_action"]
-        n = len(deltas)
-        mean = statistics.mean(deltas) if n else None
-        radius = 1.96 * statistics.stdev(deltas) / math.sqrt(n) if n > 1 else None
+        mean, ci = interval(deltas)
         results[turn] = {"counts": dict(counts[turn]), "original_games": len(games),
-                         "alternate_minus_baseline": mean,
-                         "normal_ci95": [mean - radius, mean + radius] if radius is not None else None}
+                         "alternate_minus_baseline": mean, "normal_ci95": ci}
         if lookahead:
-            results[turn].update(eligible_roots=n, fallback_roots=sum(r["fallback"] for r in roots.values()),
+            results[turn].update(eligible_roots=len(deltas), fallback_roots=sum(r["fallback"] for r in roots.values()),
                                  override_only_delta=override_mean)
+        if headroom:
+            results[turn].update(eligible_roots=len(deltas), split_deltas=[interval(list(x)) for x in zip(*panel_scores)],
+                                 root_mean_sd=statistics.stdev(deltas) if len(deltas) > 1 else None)
     root_traps = [key for key, record in continuations.items() if record.get("root_traps")]
     return {"status": "COMPLETE", "original_games": len(games), "continuations": len(expected),
             "by_turn": results, "rejections": sum(r["rejections"] for r in (*originals.values(), *continuations.values())),
