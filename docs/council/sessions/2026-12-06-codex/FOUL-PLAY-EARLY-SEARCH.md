@@ -105,7 +105,7 @@ The audit verified 34,412 search decisions within the turn cutoff, including
 Running the frozen auditor again reproduced the original output byte for byte.
 [Audit and raw record hashes](evidence/early-fp-primary-20261209.json)
 
-## Override timing and the next experiment
+## Override timing and the turn-5 diagnostic
 
 A room-by-room recount found at least one override in **1,934 of 2,000**
 treatment games. **1,381 games** had an override by turn 5. Among games
@@ -141,3 +141,22 @@ root input and proposal identical for the same visible transcript and own
 request. The full simulator clone supplies outcome labels. Register the
 screening threshold, root count and time budget after this check and before
 collecting strength outcomes.
+
+### Completed turn-5 diagnostic, 2026-12-09
+
+The actual Lookahead2 proposal gained **+0.19 percentage points** over
+the sampled raw action at the same turn-5 positions. The 95% interval was
+**−0.92 to +1.29 points**, giving the registered decision **INCONCLUSIVE**.
+All 600 originals yielded eligible roots. The gate and raw draw agreed
+on 472 roots, each contributing zero to the estimate. The 128 overrides
+produced 2,048 continuation games. Their descriptive mean was +0.88 points.
+There were zero search fallbacks and zero root trapping rejections.
+These results concern the frozen G9q continuation matchup.
+[Registered protocol](../../../../scripts/netv2_early_turn/TURN5-LOOKAHEAD-PREREG.md)
+
+The live message handler and replay produced the same raw and gated
+action on the pinned fixture. A change to the unrevealed bench item
+preserved the search input. The primary ran for 29 minutes on the
+existing A16 allocation. The standard audit reproduced byte for byte.
+A separate recount matched the interval and verified all 600 root seeds.
+[Audit and provenance](evidence/turn5-la2-20261209.json) · [Raw records](evidence/turn5-la2-primary.jsonl.gz)

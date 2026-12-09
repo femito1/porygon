@@ -1,0 +1,95 @@
+{
+  "workspace": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/turn5-la2-20261209",
+  "source_commit": "e0bf2d9d950d683d865db5532f46edfc7203ad8b",
+  "slurm_step": "1574525.9",
+  "accelerator": "A16",
+  "started_utc": "2026-12-09T17:45:49Z",
+  "completed_utc": "2026-12-09T18:15:04Z",
+  "elapsed_seconds": 1755,
+  "decided": "INCONCLUSIVE",
+  "audit": {
+    "status": "COMPLETE",
+    "original_games": 600,
+    "continuations": 2048,
+    "by_turn": {
+      "5": {
+        "counts": {
+          "same_action": 472,
+          "contrasts": 128
+        },
+        "original_games": 600,
+        "alternate_minus_baseline": 0.001875,
+        "normal_ci95": [
+          -0.009188410798676792,
+          0.012938410798676792
+        ],
+        "eligible_roots": 600,
+        "fallback_roots": 0,
+        "override_only_delta": 0.0087890625
+      }
+    },
+    "rejections": 156,
+    "root_trap_trajectories": 0,
+    "roots_with_traps": 0
+  },
+  "audit_matches_original": true,
+  "independent_verification": {
+    "status": "MATCH",
+    "roots": 600,
+    "branches": 2048,
+    "seeds_verified": 600
+  },
+  "independent_verification_source": "\"\"\"Recount outcomes and verify the per-root search seeds under the registered design.\"\"\"\nimport json\nimport math\nimport statistics\nimport sys\nfrom pathlib import Path\n\nimport numpy as np\n\nroot = Path(sys.argv[1])\nwith (root / \"primary.jsonl\").open() as f:\n    config = json.loads(next(f))\n    roots, originals, branches = {}, {}, {}\n    for line in f:\n        r = json.loads(line)\n        kind = r[\"kind\"]\n        if kind == \"root\":\n            key = r[\"game\"]\n            assert key not in roots and r[\"turn\"] == 5\n            want = np.random.default_rng(np.random.SeedSequence(config[\"seed\"], spawn_key=(4, key, 5)))\n            assert r[\"proposal_seed\"] == int(want.integers(2**32))\n            roots[key] = r\n        if kind == \"original\":\n            assert r[\"id\"] not in originals and r[\"terminal\"]\n            originals[r[\"id\"]] = r\n        if kind == \"continuation\":\n            identity = tuple(map(int, r[\"id\"].split(\":\")))\n            assert identity not in branches and r[\"terminal\"]\n            branches[identity] = {\"p1\": 2, \"p2\": 0, \"\": 1}[r[\"winner\"]]\nassert set(originals) == set(range(config[\"games\"])) and set(roots) <= set(originals)\nexpected = set()\ndeltas, overrides = [], []\nreps = config[\"replicates\"]\nfor key, row in roots.items():\n    if row[\"alternate\"] is None:\n        deltas.append(0)\n        continue\n    expected.update((key, 5, rep, arm) for rep in range(reps) for arm in (0, 1))\n    delta = sum(branches[key, 5, rep, 1] - branches[key, 5, rep, 0] for rep in range(reps))\n    deltas.append(delta / (2 * reps))\n    overrides.append(deltas[-1])\nassert expected == set(branches)\nexpected_mean = statistics.mean(deltas)\nexpected_hw = 1.96 * statistics.stdev(deltas) / math.sqrt(len(deltas))\nresult = json.loads((root / \"AUDIT.json\").read_text())\na = result[\"by_turn\"][\"5\"]\nassert len(deltas) == a[\"eligible_roots\"] and len(branches) == result[\"continuations\"]\nassert sum(r[\"fallback\"] for r in roots.values()) == a[\"fallback_roots\"]\nassert a[\"normal_ci95\"] == [expected_mean - expected_hw, expected_mean + expected_hw]\nassert a[\"alternate_minus_baseline\"] == expected_mean\nassert a[\"override_only_delta\"] == (statistics.mean(overrides) if overrides else None)\nprint(json.dumps({\"status\":\"MATCH\", \"roots\":len(roots), \"branches\":len(branches), \"seeds_verified\":len(roots)}))\n",
+  "parity": {
+    "status": "LIVE-REPLAY-PASS",
+    "turn": 5,
+    "raw": 2,
+    "proposal": 7
+  },
+  "smoke": {
+    "status": "COMPLETE",
+    "original_games": 16,
+    "continuations": 20,
+    "by_turn": {
+      "5": {
+        "counts": {
+          "same_action": 11,
+          "contrasts": 5
+        },
+        "original_games": 16,
+        "alternate_minus_baseline": 0.0,
+        "normal_ci95": [
+          -0.08946135105917713,
+          0.08946135105917713
+        ],
+        "eligible_roots": 16,
+        "fallback_roots": 0,
+        "override_only_delta": 0.0
+      }
+    },
+    "rejections": 0,
+    "root_trap_trajectories": 0,
+    "roots_with_traps": 0
+  },
+  "primary_archive_sha256": "0a2bfdedc43df0c2967ec1069714a907021d6cd3ce4131ea99c01af41a489c5a",
+  "remote_sha256": {
+    "AUDIT.json": "4a26c45b377c5dd3140676fa25200935132eb53b8497aee3ae9c8fb7f86bc93c",
+    "COMMIT": "5eb93469491daa7bb8d5af0940860298a6ed25e5d82fbb3e727a8ec48b3a8649",
+    "FINDINGS_AT": "a2a08c735fff4f99a6e60ba90113e9eb3a88151b2fa40a31aed6d703a639beaf",
+    "GATE_SOURCE.sha256": "2a30712cb0b690ad615d00fc24f47e7ee1fe77e332088b5c1b7fc9b60a5db6df",
+    "PREREG.md": "2db7cf643144bfbee70542749832f0259291598c027ef7855913562fe12eeda7",
+    "REGISTRATION.sha256": "dbc4326be2ce00f7170600b379fc4388e7e5c549c2764546c1b7169273be236a",
+    "STARTED": "23a4e87dafc8025b3092b28967be8983d934681c9cf6c9b883f0011db860b166",
+    "STATUS": "a4bccf5c13ef5ff8311e59b34d492bc7072a55298723601a6a9c127053aee8fc",
+    "VERDICT.json": "eced20f917368c65f199277a8cd1b1c94a65ec99e045ef53c66b93e8ac656906",
+    "driver.sh": "082ee41bae4db8449840411d69d1e0fd30c19764e27f985f3eb40f20498a66e6",
+    "launcher.log": "933120bad96ec6b2d5f85db6880d2f7efc1520f1e661175bf950ee3446db956f",
+    "parity.log": "eeb66299150168163a26a741b909aed147b6ae61d1459dba98e815b6d0327efe",
+    "primary.jsonl": "ed7cb48bf76f1b838f5fc3747eff1bc88f7659853d47cd168015b448be10cbcf",
+    "smoke.jsonl": "17927620d7cff25be7e0a7f975b07e4523474a799ea50f9e8207a16145d23e87",
+    "smoke16-audit.json": "8373a76e1599604e53e0beea4d9aafbf5ecd84d6e056ed49b67c1385d541a4dd",
+    "smoke16.jsonl": "a91772889af159dfbfe965d34f8f22e6e8a7087c2a10949458764abf616e73da"
+  },
+  "gate_source_manifest": "0cca9648261cc9d612b8970cf7f50d0b94cac5de27a41d76fdf519464dd9758c  scripts/netv2_early_turn/audit.py\n666fb4d57a8bfb66b6921b126918f1ff9401678ad31a6cfdc96228490acbc3e2  scripts/netv2_early_turn/check_search_replay.py\n975051c17ecfaee7707ee04c1d630350e7cddcac006c984e44be884c7f09a04a  scripts/netv2_early_turn/clone.js\nfee90410ccefeef5c32652883071044fa9f2c8215bdf3c023034e0e939d8783e  scripts/netv2_early_turn/pilot.py\na0145ca10ee8995aefd18055b2f5f1e9673fa2966d360f830c0a89d902f6f2e0  scripts/netv2_early_turn/pilot_host.js\ne4c50e318bdc8ac681649492587cd20c4ce229866f436b379f39f15c7887eb4f  scripts/netv2_early_turn/search_proposal.py\n02cc5d7d2825a52ed4171bd3b68975b07ea0cfef533eb967c70734c2456a046b  scripts/netv2_early_turn/test_clone.js\n",
+  "driver": "#!/bin/bash\nset -euo pipefail\nD=/vol/bitbucket/fr1226/porygon-ws-netv2/council/turn5-la2-20261209\nG=/vol/bitbucket/fr1226/gloria\nP=/vol/bitbucket/fr1226/porygon-ws-fastenv\nT=/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206\nPY=$G/.venv/bin/python\ntrap 'rc=$?; if ((rc)); then printf \"FAILED exit %s\\n\" \"$rc\" > \"$D/STATUS\"; fi' EXIT\ndate -u +%FT%TZ > \"$D/STARTED\"\nprintf 'PREFLIGHT\\n' > \"$D/STATUS\"\ncd \"$D\"\nsha256sum --check REGISTRATION.sha256\ngrep -q LIVE-REPLAY-PASS parity.log\n\"$PY\" - smoke16-audit.json <<'PY'\nimport json,sys\na=json.load(open(sys.argv[1]))\ns=a[\"by_turn\"][\"5\"]\nassert a[\"status\"]==\"COMPLETE\" and a[\"original_games\"]==16 and a[\"continuations\"]>0\nassert s[\"counts\"][\"contrasts\"]>0 and s[\"fallback_roots\"]==0\nPY\ncd \"$D/gate-code\"\n{\n  sha256sum --check \"$D/GATE_SOURCE.sha256\"\n  sha256sum --check \"$P/council/early-search-fp-primary-gpu-gate-20261207/INPUTS.sha256\"\n  ( cd \"$T\" && sha256sum --check CODE.sha256 && sha256sum --check PS_BUILD.sha256 )\n} > \"$D/preflight.log\"\nprintf 'PRIMARY\\n' > \"$D/STATUS\"\nexport PYTHONPATH=\"$G/.engine-gen9:$PWD/src:$PWD\" PORYGON_GEN=9 PORYGON_PS=\"$P/ps-2026-11\" \\\n  PORYGON_NODE=\"$G/.node/bin/node\" OMP_NUM_THREADS=1 MKL_NUM_THREADS=1\n\"$PY\" -m scripts.netv2_early_turn.pilot \\\n  --lookahead --leaf-device cuda --focal \"$P/nets/g9q-cd-2035.04M.pt\" --opponent \"$T/parent/ckpt_03935015913.pt\" \\\n  --seed 8264833 --games 600 --replicates 8 --batch 32 --out \"$D/primary.jsonl\"\n\"$PY\" -m scripts.netv2_early_turn.audit \"$D/primary.jsonl\" > \"$D/AUDIT.json\"\n\"$PY\" - \"$D\" <<'PY'\nimport json, sys\nfrom pathlib import Path\np=Path(sys.argv[1])\nwith (p/\"primary.jsonl\").open() as f:\n    config=json.loads(f.readline())\nassert (config[\"seed\"],config[\"games\"],config[\"replicates\"],config[\"turns\"],config[\"proposal\"])==(8264833,600,8,[5],\"lookahead2\")\nassert config[\"sha256\"] == [\"de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6\",\n                             \"ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3\"]\naudit=json.loads((p/\"AUDIT.json\").read_text())\na=audit[\"by_turn\"][\"5\"]\nassert audit[\"status\"]==\"COMPLETE\" and audit[\"original_games\"]==600\nassert a[\"eligible_roots\"]>1 and a[\"fallback_roots\"]/a[\"eligible_roots\"]<=.02\nlo,hi=a[\"normal_ci95\"]\nestimate=a[\"alternate_minus_baseline\"]\ndecision=\"VALIDATE\" if lo>0 and estimate>=.01 else \"HARM\" if hi<0 else \"INCONCLUSIVE\"\nwith (p/\"VERDICT.json\").open(\"x\") as f:\n    json.dump({\"decision\":decision,\"audit\":audit},f,indent=2)\n    f.write(\"\\n\")\nPY\ndate -u +%FT%TZ > \"$D/FINDINGS_AT\"\nprintf 'COMPLETE\\n' > \"$D/STATUS\"\n"
+}
