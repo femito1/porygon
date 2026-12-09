@@ -104,3 +104,40 @@ The audit verified 34,412 search decisions within the turn cutoff, including
 7,361 overrides, along with matching teams and Foul Play iteration checks.
 Running the frozen auditor again reproduced the original output byte for byte.
 [Audit and raw record hashes](evidence/early-fp-primary-20261209.json)
+
+## Override timing and the next experiment
+
+A room-by-room recount found at least one override in **1,934 of 2,000**
+treatment games. **1,381 games** had an override by turn 5. Among games
+with an override, the median first override was on turn 3.
+
+| Public turns | Searches | Overrides | Median gap on the search value scale |
+|---|---:|---:|---:|
+| 1–5 | 11,384 | 2,328 | 1.70 points |
+| 6–10 | 11,638 | 2,522 | 1.74 points |
+| 11–15 | 11,390 | 2,511 | 1.84 points |
+
+The gate regularly intervened early. These counts describe decisions under
+the treatment policy. The reported gaps are search estimates. The paired
+full-game experiment estimates the effect of the complete gate.
+[Timing recount and code](evidence/early-fp-override-timing-20261209.json)
+
+The next diagnostic should compare the **actual Lookahead2 proposal and
+its sampled raw action at the same turn-5 root**, using the validated
+clone-and-continue harness. The prior turn-5 replication compared the
+highest-logit alternative with the sampled action. Use fresh original
+battles, freeze the action sampler and both continuation policies, and
+pair simulator and actor randomness by root. Report terminal score
+differences over all eligible originals, with a zero difference when both
+policies propose the same action. Report the override subset as a secondary
+estimate. Preserve the corrected-request behavior for hidden trapping.
+[Existing turn-5 protocol](../../../../scripts/netv2_early_turn/TURN5-REPLICATION.md)
+
+The engineering check is to replay each player's public transcript and
+own request into the production search input. The replay must preserve the
+raw draw, semantic action identities and search choice for a fixed seed.
+Changing an unrevealed opposing Pokémon in the simulator must leave the
+root input and proposal identical for the same visible transcript and own
+request. The full simulator clone supplies outcome labels. Register the
+screening threshold, root count and time budget after this check and before
+collecting strength outcomes.

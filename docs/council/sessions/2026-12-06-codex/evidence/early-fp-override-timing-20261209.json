@@ -1,0 +1,31 @@
+{
+  "early_games": 2000,
+  "games_with_override": 1934,
+  "games_with_first_override_by_turn_5": 1381,
+  "median_first_override_turn_among_changed_games": 3.0,
+  "phases": {
+    "1-5": {
+      "searched": 11384,
+      "overridden": 2328,
+      "games_with_search": 2000,
+      "games_with_override": 1381,
+      "median_override_gap": 0.017015000000000002
+    },
+    "6-10": {
+      "searched": 11638,
+      "overridden": 2522,
+      "games_with_search": 2000,
+      "games_with_override": 1414,
+      "median_override_gap": 0.01743
+    },
+    "11-15": {
+      "searched": 11390,
+      "overridden": 2511,
+      "games_with_search": 1992,
+      "games_with_override": 1388,
+      "median_override_gap": 0.0184
+    }
+  },
+  "audit_sha256": "5ebef4b121a1adf8c9f28b56c22b23c4dc1170d6918cd9709f46dd0bba769070",
+  "analysis_source": "import hashlib\nimport json\nfrom collections import Counter\nfrom pathlib import Path\nfrom statistics import median\n\nroot = Path(\"/vol/bitbucket/fr1226/porygon-ws-fastenv/council/early-search-fp-primary-gpu-gate-20261207\")\nprimary = root / \"primary\"\nphases = [\"1-5\", \"6-10\", \"11-15\"]\nrows = {phase: Counter() for phase in phases}\nall_rooms = set()\nfirst_override = {}\ngaps = {phase: [] for phase in phases}\nphase_rooms = {phase: set() for phase in phases}\nphase_changed_rooms = {phase: set() for phase in phases}\n\ndef read(p):\n    with p.open() as f:\n        return [json.loads(l) for l in f]\n\nfor block in range(1, 11):\n    path = primary / \"arm-2\" / f\"block-{block}\"\n    rooms = {r[\"roomid\"] for r in read(path / \"battles.jsonl\")}\n    assert len(rooms) == 200 and not all_rooms.intersection(rooms)\n    all_rooms.update(rooms)\n    for r in read(path / \"gate.jsonl\"):\n        turn = r[\"turn\"]\n        room = r[\"battle\"]\n        assert room in rooms and 1 <= turn <= 15\n        phase = phases[(turn - 1) // 5]\n        rows[phase][\"searched\"] += 1\n        phase_rooms[phase].add(room)\n        if r[\"override\"]:\n            rows[phase][\"overridden\"] += 1\n            phase_changed_rooms[phase].add(room)\n            first_override[room] = min(turn, first_override.get(room, turn))\n            gaps[phase].append(r[\"gap\"])\n\naudit = json.loads((root / \"AUDIT.json\").read_text())\nassert len(all_rooms) == audit[\"games_per_arm\"] == 2000\nassert sum(row[\"searched\"] for row in rows.values()) == audit[\"early_searches\"]\nassert sum(row[\"overridden\"] for row in rows.values()) == audit[\"early_overrides\"]\nresult = {\n    \"early_games\": len(all_rooms),\n    \"games_with_override\": len(first_override),\n    \"games_with_first_override_by_turn_5\": sum(t <= 5 for t in first_override.values()),\n    \"median_first_override_turn_among_changed_games\": median(first_override.values()),\n    \"phases\": {\n        phase: dict(rows[phase], games_with_search=len(phase_rooms[phase]),\n                    games_with_override=len(phase_changed_rooms[phase]), median_override_gap=median(gaps[phase]))\n        for phase in phases\n    },\n    \"audit_sha256\": hashlib.sha256((root / \"AUDIT.json\").read_bytes()).hexdigest(),\n}\nprint(json.dumps(result, indent=2))\n"
+}
