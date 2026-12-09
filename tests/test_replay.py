@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from poke_env.environment import SinglesEnv
 
 from porygon import replay
 from porygon.encoder import OBS_DIM, embed_battle
@@ -54,6 +55,28 @@ def test_parse_choice():
     assert replay.parse_choice("move conversion2") == ("move", "conversion2", "")
     assert replay.parse_choice("move 1 2") == ("move", "1", "")
     assert replay.parse_choice("default") == ("default", "", "")
+
+
+def test_turn_five_mapping_uses_choice_identity():
+    from scripts.netv2_early_turn.search_proposal import action_map
+
+    with gzip.open(FIX / "live_streams.json.gz", "rt") as f:
+        game = json.load(f)["gen9randombattle"]
+    player = "rlb50607"  # this turn-five request offers switches, moves and Tera moves
+    replayer = replay.StreamReplayer(player, 9, game["tag"])
+    for chunk in replay.normalize_stream(game["players"][player]["stream"]):
+        decision = replayer.feed(chunk)
+        if decision and decision.turn == 5 and decision.kind == "turn":
+            break
+    else:
+        pytest.fail("fixture has no turn-five move request")
+    expected = {int(action): 25 - int(action) for action in np.flatnonzero(decision.mask)}
+    assert min(expected) < 6 and max(expected) >= 22
+    choices = [(external, SinglesEnv.action_to_order(np.int64(action), replayer.battle).message.removeprefix("/choose "))
+               for action, external in expected.items()]
+    assert action_map(choices, replayer.battle, decision) == expected
+    with pytest.raises(ValueError, match="mask mismatch"):
+        action_map(choices[:-1], replayer.battle, decision)
 
 
 def showdown_dir(version: str) -> Path | None:

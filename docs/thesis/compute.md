@@ -213,3 +213,32 @@ Budget: 100 free GPU-hours, counted while the VM runs (user, 11-17).
 | 2026-11-18 | BIGNET (bigger-network BC, PREREG ws/netv2 4597222b): boot 10:38Z, data push (7.64 GB, cluster → VM, 469 s), FAILED microbench 10:49 (missing package) ⇒ auto-shutdown; restarted 10:57Z, arm A D384L4 trained 11:02–21:00Z (140,880 steps, 9.97 h), E1A + E2A evals, DONE 21:12Z ⇒ auto-shutdown; restarted 22:53Z only to copy the result (shutdown 22:55Z) | ≈ 10.5 h (10:38–10:49, 10:57–21:12, 22:53–22:55) [M] | `docs/thesis/data/bignet/` |
 
 VM total to 11-18: ≈ 11.4 of 100 GPU-hours [D].
+
+## December matched-run cost
+
+Dense Tera consumed **59.91 A40 GPU-hours** between trainer startup and
+final save across its five segments. It delivered approximately 210M
+decisions across two arms, averaging 974 decisions per second including
+in-process evaluation and save time. The segment sum excludes the gaps
+between trainers and between allocations. These December timings sit
+outside the November accounting snapshot above.
+
+| Segment | A40 job | Trainer start UTC | Final save UTC | GPU-hours |
+|---|---:|---|---|---:|
+| Treatment training | 1567793 | Dec 6 17:31:54 | Dec 8 00:27:02 | 30.92 |
+| Treatment cooldown | 1567793 | Dec 8 00:28:26 | Dec 8 02:35:52 | 2.12 |
+| Control training before handover | 1567793 | Dec 8 02:38:15 | Dec 8 08:11:38 | 5.56 |
+| Control training after handover | 1574753 | Dec 8 08:59:36 | Dec 9 03:42:01 | 18.71 |
+| Control cooldown | 1574753 | Dec 9 03:45:12 | Dec 9 06:21:38 | 2.61 |
+
+The original 36–41 GPU-hour planning estimate used decision rates of
+1,434–1,613 per second. The observed rate corresponds to about 30 A40
+hours per 105M-decision arm. Node, cache and training-phase differences
+limit attribution of the timing difference to the auxiliary target change.
+The strength comparison parked this treatment at the tested horizon.
+[Training and evaluation record](../council/sessions/2026-12-06-codex/TRAINING-LAUNCH.md)
+
+The early-search Foul Play benchmark took **8.79 hours** from its start
+marker to the audited verdict on one allocated GPU. It played 4,000
+games and scored 34,412 search decisions. That elapsed time includes
+both arms and the audit. [Benchmark record](../council/sessions/2026-12-06-codex/FOUL-PLAY-EARLY-SEARCH.md)
