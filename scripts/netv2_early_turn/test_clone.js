@@ -72,6 +72,17 @@ function main() {
       assert.equal(original.sim.battle.sides[side].choice.actions.length, 0);
     }
     const root = original.snapshot();
+    if (process.argv.includes('--search-fixture')) {
+      const {searchView} = require('./pilot_host');
+      const payload = JSON.stringify(searchView(original));
+      const hidden = original.sim.battle.sides[1].pokemon.find(p =>
+        !p.isActive && !original.streams[0].some(line => line.includes(`: ${p.name}`)));
+      assert(hidden, 'fixture must have an unrevealed opponent');
+      hidden.item = hidden.item === 'leftovers' ? 'lifeorb' : 'leftovers';
+      assert.equal(JSON.stringify(searchView(original)), payload, 'hidden bench item leaked into search');
+      console.log(payload);
+      return;
+    }
     const before = JSON.stringify(root);
     const clone = TrackedBattle.restore(root);
     equal(original, clone);

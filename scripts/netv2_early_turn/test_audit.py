@@ -33,6 +33,19 @@ def test_confirmed_root_trap_retains_terminal_outcome():
     assert verdict["by_turn"][5]["alternate_minus_baseline"] == 1.0
 
 
+def test_lookahead_agreement_contributes_zero_to_primary():
+    rows = list(records())
+    rows[0].update(proposal="lookahead2", turns=[5])
+    rows[1].update(fallback=False)
+    rows[2]["missing_turns"] = []
+    rows[3].update(turn=6, missing_turns=[])
+    rows.insert(2, {**rows[1], "game": 1, "alternate": None, "fallback": True})
+    score = audit(rows)["by_turn"][5]
+    assert score["eligible_roots"] == 2 and score["fallback_roots"] == 1
+    assert score["alternate_minus_baseline"] == 0.5
+    assert score["override_only_delta"] == 1.0
+
+
 @pytest.mark.parametrize("change", [
     lambda rows: rows.pop(4),
     lambda rows: rows.insert(4, rows[4]),

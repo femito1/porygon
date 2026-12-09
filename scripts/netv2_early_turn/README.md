@@ -42,3 +42,22 @@ The first registered run used seed 8264703 and failed on a hidden-trap switch. R
 run from commit `3fdcf4f` and its [original protocol](PILOT-PREREG.md). The revised run keeps the
 terminal score after a confirmed corrected-request retry and uses fresh seed 8264704.
 [Execution record](../../docs/council/sessions/2026-12-06-codex/EARLY-TURN-PILOT.md).
+
+## Actual Lookahead2 proposals
+
+Run the turn-5 mode from the repository root with the pinned gen9 engine,
+simulator and checkpoint paths. The production chooser receives only its
+first-person transcript and the root's legal command mapping.
+
+```sh
+PORYGON_GEN=9 PYTHONPATH=/path/to/gen9-engine:src:. python -m scripts.netv2_early_turn.pilot \
+  --lookahead --leaf-device cuda --focal /path/to/cd2030.pt --opponent /path/to/continuing-g9q.pt \
+  --seed 8264833 --games 600 --replicates 8 --batch 32 --out pilot-lookahead.jsonl
+python scripts/netv2_early_turn/audit.py pilot-lookahead.jsonl
+```
+
+`test_clone.js --search-fixture` emits a turn-5 focal transcript after
+verifying that changing an unrevealed opponent's item preserves the payload.
+Use `python -m scripts.netv2_early_turn.check_search_replay FIXTURE CHECKPOINT`
+to compare the replay with poke-env's live message handler. Both routes
+execute the actual search. [Registered trial](TURN5-LOOKAHEAD-PREREG.md).

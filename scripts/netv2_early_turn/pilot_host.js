@@ -11,11 +11,20 @@ const TURNS = new Set([5, 10, 15]);
 const MAX_ROUNDS = 2000;
 const games = new Map();
 const roots = new Map();
+let lookahead = false;
 
 function view(tracker) {
   const obs = E.allocate(E.fields(9), 1);
   E.encodeFields(tracker, obs, 0);
   return Object.fromEntries(Object.entries(obs).map(([name, data]) => [name, Array.from(data)]));
+}
+
+function searchView(run) {
+  const tracker = run.trackers[0];
+  const mask = new Uint8Array(E.nActions(9));
+  E.actionMask(tracker, mask);
+  return {stream: run.streams[0], choices: Array.from(mask.keys())
+    .filter(action => mask[action]).map(action => [action, E.actionToChoice(tracker, action)])};
 }
 
 function observe(id, game) {
@@ -28,7 +37,7 @@ function observe(id, game) {
   const sides = sim.pendingSides();
   assert(sides.length > 0, 'waiting without a pending choice');
   let root = null;
-  if (game.original && TURNS.has(sim.turn) && sides.length === 2 &&
+  if (game.original && (lookahead ? sim.turn === 5 : TURNS.has(sim.turn)) && sides.length === 2 &&
       sides.every(side => {
         const req = sim.request(side);
         return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
@@ -40,7 +49,9 @@ function observe(id, game) {
       root = key;
     }
   }
-  return {id, turn: sim.turn, root, decisions: sides.map(side => ({side, obs: view(run.trackers[side])}))};
+  const result = {id, turn: sim.turn, root, decisions: sides.map(side => ({side, obs: view(run.trackers[side])}))};
+  if (root && lookahead) result.search = searchView(run);
+  return result;
 }
 
 function submit(game, choices, forced) {
@@ -84,8 +95,9 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch}) {
+function dispatch({op, ownTera, batch, searchProposals}) {
   if (op === 'hello') {
+    lookahead = searchProposals === true;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
   }
@@ -126,4 +138,4 @@ async function main() {
 if (require.main === module) {
   main().catch(error => { console.error(error); process.exitCode = 1; });
 }
-module.exports = {submit};
+module.exports = {submit, searchView};

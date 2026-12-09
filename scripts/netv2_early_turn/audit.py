@@ -11,7 +11,13 @@ def audit(rows):
     if len(rows) < 2 or rows[0]["kind"] != "config" or rows[-1]["kind"] != "end":
         raise ValueError("missing config or terminal record")
     config, end = rows[0], rows[-1]
-    turns = (5, 10, 15)
+    proposal = config.get("proposal", "logit")
+    if proposal not in ("logit", "lookahead2"):
+        raise ValueError("unknown action proposal")
+    lookahead = proposal == "lookahead2"
+    turns = (5,) if lookahead else (5, 10, 15)
+    if tuple(config.get("turns", turns)) != turns:
+        raise ValueError("turn schedule differs from the proposal design")
     if config["games"] < 1 or config["replicates"] < 1:
         raise ValueError("nonpositive game or replicate count")
     games = set(range(config["games"]))
@@ -26,6 +32,8 @@ def audit(rows):
             if ([choice["side"] for choice in row["choices"]] != [0, 1]
                     or row["alternate"] == row["choices"][0]["action"]):
                 raise ValueError(f"invalid root action contrast {key}")
+            if lookahead and (type(row.get("fallback")) is not bool or (row["fallback"] and row["alternate"] is not None)):
+                raise ValueError(f"invalid search fallback {key}")
             roots[key] = row
             continue
         if "error" in row or not row.get("terminal") or row.get("truncated") or row.get("winner") not in ("p1", "p2", ""):
@@ -58,7 +66,7 @@ def audit(rows):
             if root is None:
                 counts[turn]["ended_before_turn" if game["turn"] < turn else "no_joint_request"] += 1
             elif root["alternate"] is None:
-                counts[turn]["one_legal_action"] += 1
+                counts[turn]["same_action" if lookahead else "one_legal_action"] += 1
             else:
                 prefix = f"{game_id}:{turn}"
                 delta = statistics.mean(
@@ -70,12 +78,18 @@ def audit(rows):
 
     results = {}
     for turn, deltas in by_turn.items():
+        override_mean = statistics.mean(deltas) if lookahead and deltas else None
+        if lookahead:
+            deltas = deltas + [0.0] * counts[turn]["same_action"]
         n = len(deltas)
         mean = statistics.mean(deltas) if n else None
         radius = 1.96 * statistics.stdev(deltas) / math.sqrt(n) if n > 1 else None
         results[turn] = {"counts": dict(counts[turn]), "original_games": len(games),
                          "alternate_minus_baseline": mean,
                          "normal_ci95": [mean - radius, mean + radius] if radius is not None else None}
+        if lookahead:
+            results[turn].update(eligible_roots=n, fallback_roots=sum(r["fallback"] for r in roots.values()),
+                                 override_only_delta=override_mean)
     root_traps = [key for key, record in continuations.items() if record.get("root_traps")]
     return {"status": "COMPLETE", "original_games": len(games), "continuations": len(expected),
             "by_turn": results, "rejections": sum(r["rejections"] for r in (*originals.values(), *continuations.values())),

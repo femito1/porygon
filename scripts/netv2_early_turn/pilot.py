@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import subprocess
+from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -31,10 +32,10 @@ def chunks(records, size):
 
 
 class Host:
-    def __init__(self, proc, own_tera):
+    def __init__(self, proc, own_tera, lookahead=False):
         self.proc = proc
         self.fields = {name: (DTYPES[dtype], shape)
-                       for name, dtype, shape in self.call("hello", ownTera=own_tera)
+                       for name, dtype, shape in self.call("hello", ownTera=own_tera, searchProposals=lookahead)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 
@@ -98,14 +99,15 @@ def play(host, nets, device, initial, pick_rng, on_root, finish):
                         alternatives[game_id] = alternate
         for game_id, state in active.items():
             if state["root"] is not None:
-                on_root(state["root"], state["turn"], actions[game_id], alternatives[game_id])
+                on_root(state, actions[game_id], alternatives[game_id])
         states = host.call("step", batch=[{"id": game_id, "choices": choices}
                                          for game_id, choices in actions.items()]) if active else []
 
 
-def run(args, host, nets, emit):
+def run(args, host, nets, emit, proposal=None):
     branches = []
     failures = 0
+    turns = (5,) if proposal is not None else TURNS
 
     def finish(kind, state):
         nonlocal failures
@@ -118,11 +120,18 @@ def run(args, host, nets, emit):
         pick_rng = {(i, side): rng(args.seed, 1, i, side) for i in games for side in (0, 1)}
         found = {i: set() for i in games}
 
-        def on_root(root, turn, choices, alternate):
+        def on_root(state, choices, alternate):
+            root, turn = state["root"], state["turn"]
             game_id = int(root.split(":")[0])
             found[game_id].add(turn)
-            emit({"kind": "root", "game": game_id, "turn": turn, "choices": choices,
-                  "alternate": alternate})
+            record = {"kind": "root", "game": game_id, "turn": turn}
+            if proposal is not None:
+                seed = int(rng(args.seed, 4, game_id, turn).integers(2**32))
+                raw, search, fallback = proposal(state["search"], f"pilot-{root}", seed)
+                choices = [{"side": 0, "action": raw}, choices[1]]
+                alternate = None if raw == search else search
+                record.update(fallback=fallback, proposal_seed=seed)
+            emit({**record, "choices": choices, "alternate": alternate})
             if alternate is None:
                 return
             for replicate in range(args.replicates):
@@ -133,7 +142,7 @@ def run(args, host, nets, emit):
                                      "choices": [{"side": 0, "action": candidate}, choices[1]]})
 
         def finish_original(state):
-            missing = sorted(set(TURNS) - found[state["id"]])
+            missing = sorted(set(turns) - found[state["id"]])
             finish("original", {**state, "missing_turns": missing})
 
         play(host, nets, args.device, host.call("new", batch=originals), pick_rng, on_root, finish_original)
@@ -145,6 +154,8 @@ def run(args, host, nets, emit):
         pick_rng = {}
         for branch in batch:
             key = tuple(map(int, branch["id"].split(":")))
+            if proposal is not None:
+                key = key[:-1]  # the two arms start from the same policy RNG streams
             for side in (0, 1):
                 pick_rng[branch["id"], side] = rng(args.seed, 3, *key, side)
         play(host, nets, args.device, host.call("fork", batch=batch), pick_rng,
@@ -162,6 +173,8 @@ def main():
     parser.add_argument("--replicates", type=int, required=True)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
+    parser.add_argument("--leaf-device", default="cpu", help="device for Lookahead2 leaf scoring")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.seed < 0 or min(args.games, args.replicates, args.batch) < 1:
@@ -177,18 +190,24 @@ def main():
         with path.open("rb") as f:
             hashes.append(hashlib.file_digest(f, "sha256").hexdigest())
 
-    with args.out.open("x") as output:
+    with args.out.open("x") as output, ExitStack() as resources:
         def emit(record):
             print(json.dumps(record, allow_nan=False), file=output, flush=True)
 
+        proposal = None
+        mode = {}
+        if args.lookahead:
+            from scripts.netv2_early_turn.search_proposal import proposal_runner
+            proposal = resources.enter_context(proposal_runner(paths[0], args.leaf_device))
+            mode = {"proposal": "lookahead2", "leaf_device": args.leaf_device}
         emit({"kind": "config", "models": list(map(str, paths)), "sha256": hashes,
               "seed": args.seed, "temperature": 0.5, "device": args.device, "batch": args.batch,
-              "games": args.games, "replicates": args.replicates, "turns": TURNS})
+              "games": args.games, "replicates": args.replicates, "turns": (5,) if args.lookahead else TURNS, **mode})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             try:
-                host = Host(proc, flags.pop())
-                failures = run(args, host, nets, emit)
+                host = Host(proc, flags.pop(), args.lookahead)
+                failures = run(args, host, nets, emit, proposal)
             except Exception as exc:
                 emit({"kind": "error", "error": str(exc)})
                 raise
