@@ -128,3 +128,17 @@ DTE reached 3,937,469,477 decisions at 19:45:56 with no guard marker observed. T
 recent 20 updates had a median of 690 decisions/s and ranged from 301 to 1,155. The file
 cache pass coincided with much faster collection, with substantial variation still present.
 These measurements cover one warmed node and do not establish an allocation-independent ETA.
+
+## Primary result, 2026-12-09
+
+The control finished cooldown at 06:21 UTC. Its final counter was
+4,040,078,474 and the treatment's was 4,040,066,659. Slurm job `1575733`
+completed all 8,000 duplicate pairs and 16,000 games by 06:36 UTC.
+
+The dense-Tera policy scored **50.70%** against the control at raw temperature
+0.5. The paired 95% interval was **49.99% to 51.41%**. The unrounded lower
+bound was 49.9877%, giving the registered decision **PARK** at this horizon.
+The interval measures matchup uncertainty conditional on the trained
+checkpoints from this one matched training seed. A reread of all 20 shards
+reproduced the frozen audit byte for byte.
+[Audit, final checkpoint hashes, and shard hashes](evidence/dense-tera-primary-20261209.json)

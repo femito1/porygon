@@ -90,3 +90,17 @@ the held Tera evaluation1575733. The immutable input manifest SHA256 is
 `0af8e362b269706cec5d78e7cdea47019427c5e4349c88123ca99e5a3f20dd05`.
 As of 16:17 UTC the Tera treatment had added 73.32 million decisions without
 a guard marker. [Audited smoke and scheduler evidence](evidence/early-fp-smoke-pass.json).
+
+## Primary result, 2026-12-09
+
+Job `1576614` ran from 06:37 to 15:24 UTC. All 1,000 matched team pairs per
+arm completed, for 4,000 games in total and zero pregame refusals. Against
+fixed-budget Foul Play at 200k, the raw policy scored **58.85%** and search
+through turn 15 scored **59.55%**. The paired difference was **+0.70 percentage
+points**, with a **95% interval of −2.20 to +3.60 points**. The registered
+decision was **INCONCLUSIVE**. The interval leaves room for a small gain or harm.
+
+The audit verified 34,412 search decisions within the turn cutoff, including
+7,361 overrides, along with matching teams and Foul Play iteration checks.
+Running the frozen auditor again reproduced the original output byte for byte.
+[Audit and raw record hashes](evidence/early-fp-primary-20261209.json)

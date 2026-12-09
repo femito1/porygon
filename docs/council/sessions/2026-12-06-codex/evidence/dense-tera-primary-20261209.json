@@ -1,0 +1,100 @@
+{
+  "path": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206",
+  "audit": {
+    "status": "COMPLETE",
+    "expected_pairs": 8000,
+    "complete_pairs": 8000,
+    "completed_games": 16000,
+    "missing_games": 0,
+    "absent_pair_ids": [],
+    "incomplete_pair_ids": [],
+    "errors": [],
+    "pair_mean": 0.507,
+    "pair_mean_ci95": [
+      0.49987722319290573,
+      0.5141227768070943
+    ],
+    "planned_score_missing_outcome_bounds": [
+      0.507,
+      0.507
+    ],
+    "expected_exp": "1e207d0df68b",
+    "expected_pair_range": [
+      0,
+      8000
+    ]
+  },
+  "verdict": {
+    "decision": "PARK",
+    "primary": {
+      "status": "COMPLETE",
+      "expected_pairs": 8000,
+      "complete_pairs": 8000,
+      "completed_games": 16000,
+      "missing_games": 0,
+      "absent_pair_ids": [],
+      "incomplete_pair_ids": [],
+      "errors": [],
+      "pair_mean": 0.507,
+      "pair_mean_ci95": [
+        0.49987722319290573,
+        0.5141227768070943
+      ],
+      "planned_score_missing_outcome_bounds": [
+        0.507,
+        0.507
+      ],
+      "expected_exp": "1e207d0df68b",
+      "expected_pair_range": [
+        0,
+        8000
+      ]
+    },
+    "interpretation": "Primary raw-network contrast only; no deployment or world-best claim"
+  },
+  "audit_reproduced": true,
+  "auditor_sha256": "dcb6766f99d8b8e92306e04f50421a68a2f219d880b7abe0ebfb22627531f909",
+  "captured_utc": "2026-12-09T17:03:39.764543+00:00",
+  "raw_sha256": {
+    "evaluation/shards/shard-0000.jsonl": "29e6d2c923caad16a5e48c42b2dbf3dcc6df325c1d3c72b96050ca78170a29b8",
+    "evaluation/shards/shard-0001.jsonl": "80d36004277c27fe29dca0eb04f8fefb8bba3972eaa22f68d938fb80876ffe92",
+    "evaluation/shards/shard-0002.jsonl": "69e37f458cbd241a5556cbce4a7bd197fc27355738a5d927eece0a3395b080a0",
+    "evaluation/shards/shard-0003.jsonl": "abc9b5365ac8212397d9b69cea4d7241102c1860fa9a833aa72a11d92389ecf1",
+    "evaluation/shards/shard-0004.jsonl": "bccbda9fab0511adb812b14c23509b719f99117272e6518109234f7be15bac56",
+    "evaluation/shards/shard-0005.jsonl": "93d03cedbd532c760d733fe8810d8f9f7b669cf9bd17cad5ccb28fc8c29bf758",
+    "evaluation/shards/shard-0006.jsonl": "f5810a5091f7cbfbd16ba3d94852e0c0de93111b3d93dd46eefccdbf154b4d7c",
+    "evaluation/shards/shard-0007.jsonl": "57533c9a49d8bc32c14eb6d5c668318d855a4a5dfd512a366e4c72ac19532eef",
+    "evaluation/shards/shard-0008.jsonl": "eb21319a14cae297b079782ced465352be59783353e1c4799630d37320b0193e",
+    "evaluation/shards/shard-0009.jsonl": "63f8b74067ec6528fbff2870017531de9372d8436f12f01bcb58d23521872eac",
+    "evaluation/shards/shard-0010.jsonl": "5e66a3e9e02a5145fdc0cca6fe44769d2cad1914f122e70f136c811921952340",
+    "evaluation/shards/shard-0011.jsonl": "db99c2ee826051cdafcc49f07de699079ca6f871876e2aa42b0d18e3c39f4898",
+    "evaluation/shards/shard-0012.jsonl": "31ba48dd3246b8516952fcf6c10d34b93dc5f3ae87c9b967e3ea1304c4ed20e2",
+    "evaluation/shards/shard-0013.jsonl": "aafbcdecd52b1c41f893cd9a1efe22a7e00732f77b077dc619fc11941404409d",
+    "evaluation/shards/shard-0014.jsonl": "6139e22e0690a33af911ecd42568931990ff773327b08709b9e7a4c265e99d9f",
+    "evaluation/shards/shard-0015.jsonl": "f3bc14d93018ea9678884da8517ea7d4227625da911eb5acb43b280cc5491402",
+    "evaluation/shards/shard-0016.jsonl": "6bea0f8d97d45e1e23c0b1bc35b5db298fab3e2580c60c7c2cf75299f78b8749",
+    "evaluation/shards/shard-0017.jsonl": "84d3f2705eba3bfc6198858cc69a614cf1e95239cef776a27842c4f151d02b21",
+    "evaluation/shards/shard-0018.jsonl": "5dc917f6670fa7840a94b51641650e1de6f441063170f28f21ec44ed16418fe8",
+    "evaluation/shards/shard-0019.jsonl": "52c5d5383e745a206d50be8442cb93cee592594cba52f047c6c0c9bb1081a23e",
+    "C/FINAL": "8d995e62196060bedc8e0b85c1669d343f42851e8c19757975f2a3812a37751f",
+    "E/FINAL": "acf294370f91a74dfb59f0e715637eb44e108f36134c836ca413da7a44583c51",
+    "ARMS_DONE": "181610ba75c1481da783c56ea0944397141b97223a4c07cecb04592de61cb2e0",
+    "EVAL_RELEASED": "104dff5f1fa06818e14d7f932af4b8c18b045402129331e3507b798446794582",
+    "PREREG.txt": "4a291a66a9202062757cc08dafcef35a5a3be4d5a69c7374a59ddad831d0429f",
+    "SOURCE_COMMIT": "9abb2e99b6e8f8b4f6bc40beb2824ecafdb1fb5fea9b358ff6d88adcd5257e4d",
+    "evaluation/PROVENANCE": "a76ba629e7f7561737015e5507c722ce744cab2decddf12be99f721b5b62e03b",
+    "evaluation/AUDIT.json": "f832d4ccd18708a082e62d32ef69e6a351997d4b833dc6ba50ba69f4b344ddd4",
+    "evaluation/VERDICT.json": "ea986bd640bd7cd5004645c6a95b2287c060467365e888eabb3002e05a852237",
+    "CODE.sha256": "ada1515ce959a7360881ac11b7d7d4ad1ac44885a7f3a930249a78721a05c48b",
+    "PS_BUILD.sha256": "0466717e87ac16896897fc79e3b1cf50a2299ed569d9b916d42d310e4051b552"
+  },
+  "metadata": {
+    "C/FINAL": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/C/final/04040078474.pt 4040078474 aa36c8716ddb4d691264b40b7d64e215e1978ded0f57f9da6121e86644e1476c\n",
+    "E/FINAL": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/E/final/04040066659.pt 4040066659 4fd2c23f91164d1ee6a4700bcf386ea588b5e4807ea6b1271ff6d037b62fb4e8\n",
+    "ARMS_DONE": "/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/E/final/04040066659.pt 4040066659 4fd2c23f91164d1ee6a4700bcf386ea588b5e4807ea6b1271ff6d037b62fb4e8\n/vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/C/final/04040078474.pt 4040078474 aa36c8716ddb4d691264b40b7d64e215e1978ded0f57f9da6121e86644e1476c\n",
+    "EVAL_RELEASED": "1575733\n",
+    "PREREG.txt": "# Request-authoritative Tera supervision: matched training and primary strength test\n\nRegistered2026-12-06 before either trial arm starts. This supersedes the draft training plan's proposed execution details, not the previous FAILED fill-only parity gate. Label parity and four real update/save/resume engineering checks have passed. No trial outcome has been observed. No smoke-trained model is a trial parent.\n\nPrelaunch review corrections: the earlier draft's82637061/82637060evaluation seeds exceed the host's24bit limit; use8263706/8263705below, before any trial games. Require successful process-exit certificates at phase caps, check mirrored failures on new nodes, and permit the trainer's normal frozen-best rotation. These change engineering safeguards, not the question, statistical threshold or data-dependent stopping rule. An independent second seed requires a new experiment ID and unique lineage names; never reuse DTE/DTC's existing state.\n\n## Question and fixed inputs\n\nDoes changing only the source/coverage of opponent Tera auxiliary targets improve a continuing gen9 policy? E enables`--dense-tera-targets`; C leaves it OFF. Private opponent information supplies training targets only. Model inputs, action masks, architecture, loss weights, optimizer, population schedule and simulator build are common. Do not add K8 batch changes, optimizer resets, reward shaping or new search.\n\nParent: uncooled G9q checkpoint03935015913, full model/Adam/EMA/counters, SHA256`ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3`. Nov Showdown build`a78551b070769eb22e5261bb220d21153bf5788c`. Code, parent, this protocol and the actual common-pool manifest are frozen and checksum-bound before launch through experiment`CONFIG.env`, the generated env's config hash and`CODE.sha256`. No placeholders may reach an active trainer.\n\nBind actual runtime simulator JS/JSON, random-set JSON, package/lock files and Node binary through`PS_BUILD.sha256`; check it before training/evaluation and every evaluation shard. Dependency installation beyond those files remains governed by the existing immutable shared-environment rule. Resumed evaluation must match its original code/build/model/protocol provenance, shard metadata, and the host's exact planned battle/team seed mapping, not only model paths and pair IDs.\n\nThe initial population is the fixed1303eligible files in the already captured parent-pool catalog: numeric snapshots/frozen best snapshots at counters≤3935015913, plus P3. The catalog is from the current archive, not proof of the exact live population at historical parent creation. Copy and read-back-checksum all29.30GiB once; reject missing/changed sources or partial completion. E/C receive separate persistent pools initialized from that same immutable archive. Only newly emitted snapshots/best policies differ thereafter. Cooldown starts from its own arm's population at the branch. A missing/damaged previously started pool is infrastructure FAILED; never silently rebuild from the base.\n\n## Training\n\nOrder E then C, each100M additional decisions followed by5M cosine cooldown to0.1LR. Parent recipe: FP32, on-policy fastenv/no-overlap, rollout40960, inner minibatch4096, microbatch2048,3epochs, AdamW LR7e-5 and restored moments. Preserve gamma/GAE, clipping, weight decay, entropy/aux/value coefficients, warm-up, frozen P3/baseline mixture and existing eval/collapse/pool guards. Use the existing A40-size recipe:8workers×48battles,16self-play/16pool weighting, snapshot cache512 with stacked opponents and CPU cache200 when GPU memory≥40000MiB; otherwise the template's72device cache. Actual collected steps can overshoot a threshold; publish exact counters, including each arm's actual cooldown branch.\n\nTraining process seed =82636061+(resume counter−parent counter). Cooldown seed =82636062+(resume counter−that arm's branch counter). These rules are common to both arms and independent of configuration-read count. The first train/cooldown seeds are82636061/82636062. A new process deliberately resets simulators and RNGs; a checkpoint does not preserve a bit-identical live trajectory. Record actual seeds and interruptions. A fresh job's two configuration reads count as one launch attempt. Four actual launch attempts within30minutes stop further experiment launches. Any guard trip is FAILED with evidence preserved, no fallback/retry; return to G9-P4.\n\nPark G9-P4 by pointer without cancelling its allocation; leave main G9q/gen4 training untouched. Persistent NFS pools and highest parsed checkpoint counter support node changes. Keep the existing afterany successor/deadline watchdog. Completion or failure returns to G9-P4 in the same allocation. Verify final files/flags/counters/hashes, not just a sidecar's existence. No production policy is promoted by training completion.\n\n## Fixed-n primary test\n\nAfter both cooled finals, release the pre-submitted held evaluation job. Raw E versus C at T0.5, gen9/November simulator, fixed8000duplicate team pairs=16000games, seed8263706,20shards×400pairs,5workers. Separate2pair engineering smoke seed8263705; its scores are excluded. Freeze`spd_h2h.py`, sibling`spd_host.js`, actor source/JS and the strict audit. Resume only already valid complete shards from the identical fingerprint and exact planned ID range; preserve interrupted records. Never choose stopping time, omit pairs or change the denominator based on outcomes.\n\nRequire exactly unique pair IDs0..7999, two valid games per pair, consistent experiment fingerprint, no void/truncated/missing outcomes, and stored scores agreeing with winners. Any failed check is infrastructure FAILED with no strength verdict. Pair score is E's mean over both swapped-team games, ties0.5. Report mean and ordinary pair-cluster95% interval using sample SD/√8000 and1.96, consistent with the existing harness. Use unrounded bounds.\n\nDecision: lower95% bound>50.5% =>GO-VALIDATE; bound>50.0% and≤50.5% =>REPLICATE; otherwise PARK at this horizon. GO-VALIDATE authorizes independent validation, not deployment or a world-best claim. A second independent training seed is required for a repeatable training-improvement claim. Follow-up Foul Play/P4 panels and any search adoption need their own frozen run details before matches; no training against Foul Play's decision rule or Jaxcalibur games.\n\n## Cost, limits and reporting\n\nEstimate36.2–40.7A30/A40GPU-hours for210M decisions from historical1613–1434decisions/s, excluding evaluation/startup/mirroring. Measure actual phase times/hardware; the reduced-worker engineering smoke is not this forecast. A successor may use different hardware under standing cluster rules; disclose that and do not infer an equal-GPU-hour effect from the equal-decisions contrast. There is no direct Jaxcalibur inference from a75%Foul Play milestone.\n\nRetain all failures, hashes, counters, logs, source, runtime and final fixed-n audit in the thesis record. Keep aux coefficient0.1/global clipping0.5 unchanged: dense/sparse accuracy measures different valid-label populations, and logged global gradient norms do not establish an Adam update ratio. The parity truth feed excluded368unsupported/unknown labels; do not claim universal label correctness. A small/null effect can reflect unpredictable targets, optimization interference or insufficient horizon; this experiment alone cannot distinguish those causes. Do not tune a second intervention from its outcomes and relabel it as this trial.\n",
+    "SOURCE_COMMIT": "8755af2\n",
+    "evaluation/PROVENANCE": "ada1515ce959a7360881ac11b7d7d4ad1ac44885a7f3a930249a78721a05c48b  /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/CODE.sha256\n0466717e87ac16896897fc79e3b1cf50a2299ed569d9b916d42d310e4051b552  /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/PS_BUILD.sha256\n4a291a66a9202062757cc08dafcef35a5a3be4d5a69c7374a59ddad831d0429f  /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/PREREG.txt\nacf294370f91a74dfb59f0e715637eb44e108f36134c836ca413da7a44583c51  /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/E/FINAL\n8d995e62196060bedc8e0b85c1669d343f42851e8c19757975f2a3812a37751f  /vol/bitbucket/fr1226/porygon-ws-netv2/council/dense-tera-20261206/C/FINAL\n"
+  }
+}
