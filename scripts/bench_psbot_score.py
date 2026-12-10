@@ -39,17 +39,43 @@ def score(rows, clients, pairs):
             "clients": clients}
 
 
+def compare(rows, reference):
+    indexed = {(r["pair"], r["game"]): r for r in reference}
+    keys = {(r["pair"], r["game"]) for r in rows}
+    if indexed.keys() != keys or len(reference) != len(keys):
+        raise ValueError("reference does not have the same distinct pair and game IDs")
+    outcomes = {"porygonraw": 1, "psbotraw": 0, "": 0.5}
+    deltas = [[] for _ in range(len(keys) // 2)]
+    for row in rows:
+        pair = row["pair"]
+        before = indexed[pair, row["game"]]
+        if any(row[key] != before[key] for key in ("p1", "p2", "p1team", "p2team")):
+            raise ValueError(f"reference team or seat differs in pair {pair} game {row['game']}")
+        deltas[pair].append(outcomes[row["winner"]] - outcomes[before["winner"]])
+    differences = [statistics.mean(pair) for pair in deltas]
+    mean = statistics.mean(differences)
+    radius = 1.96 * statistics.stdev(differences) / math.sqrt(len(differences))
+    low, high = mean - radius, mean + radius
+    return {"delta": mean, "paired_normal_ci95": [low, high],
+            "decision": "ADVANCE" if mean >= 0.02 and low > 0 else "REGRESSION" if high < 0 else "INCONCLUSIVE"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("pairs", type=int)
+    parser.add_argument("--reference", type=Path)
     args = parser.parse_args()
     if args.pairs < 2:
         parser.error("at least two pairs are required")
     d = args.directory
     rows = [json.loads(line) for line in (d / "battles.jsonl").read_text().splitlines()]
     clients = [json.loads((d / f"{name}.log").read_text().splitlines()[-1]) for name in ("porygon", "psbot")]
-    print(json.dumps(score(rows, clients, args.pairs), indent=2, allow_nan=False))
+    result = score(rows, clients, args.pairs)
+    if args.reference:
+        reference = [json.loads(line) for line in args.reference.read_text().splitlines()]
+        result["comparison"] = compare(rows, reference)
+    print(json.dumps(result, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

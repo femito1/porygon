@@ -8,7 +8,9 @@ W=/vol/bitbucket/fr1226
 G=$W/gloria
 P=$W/porygon-ws-fastenv
 PY=$G/.venv/bin/python
-focal=$P/nets/g9q-cd-2035.04M.pt
+focal=${4:-$P/nets/g9q-cd-2035.04M.pt}
+focal_sha=${5:-de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6}
+reference=${6:-}
 opponent=$D/learner_update_024381.pt
 serverpid=
 peerpid=
@@ -26,10 +28,14 @@ date -u +%FT%TZ > STARTED
 printf 'PREFLIGHT\n' > STATUS
 sha256sum --check --strict REGISTRATION.sha256 > preflight.log
 printf '%s  %s\n' \
-    de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6 "$focal" \
+    "$focal_sha" "$focal" \
     eb2e5f9002a590d2f486623f7112d62d13d0d47dcc7a60fda1d8b3b2875ff9ea "$opponent" \
     1461d2c4acd145a617b96e0a026ee45d9eb9ca9e1d72eefa1f27f4a78444142f "$build" \
     | sha256sum --check --strict >> preflight.log
+if [[ -n "$reference" ]]; then
+    printf '%s  %s\n' a9b1603148814f949be71bff13b6e9ac4ac89f06a374d455f373b4695d5d426f "$reference" \
+        | sha256sum --check --strict >> preflight.log
+fi
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 server=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/porygon-psbot-server.XXXXXX")
 tar -xzf "$build" -C "$server"
@@ -74,11 +80,17 @@ match() {
     kill -- "-$serverpid"
     wait "$serverpid" 2>/dev/null || true
     serverpid=
-    "$PY" "$D/code/scripts/bench_psbot_score.py" "$out" "$pairs" > "$out/VERDICT.json.incoming"
+    local -a comparison=()
+    if [[ "$label" == primary && -n "$reference" ]]; then
+        comparison=(--reference "$reference")
+    fi
+    "$PY" "$D/code/scripts/bench_psbot_score.py" "$out" "$pairs" "${comparison[@]}" > "$out/VERDICT.json.incoming"
     mv "$out/VERDICT.json.incoming" "$out/VERDICT.json"
 }
 
-match smoke 2 8264861
+smoke_seed=8264861
+if [[ -n "$reference" ]]; then smoke_seed=8264863; fi
+match smoke 2 "$smoke_seed"
 port=$((port + 1))
 match primary 128 8264862
 date -u +%FT%TZ > FINISHED
