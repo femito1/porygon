@@ -1,0 +1,39 @@
+{
+  "pairs": 128,
+  "porygon_score": 0.54296875,
+  "paired_normal_ci95": [
+    0.4834035387857722,
+    0.6025339612142278
+  ],
+  "clients": [
+    {
+      "player": "porygonraw",
+      "games": 256,
+      "wins": 139,
+      "losses": 117,
+      "ties": 0,
+      "policy_decisions": 8897,
+      "invalid_choices": 0,
+      "unavailable_choices": 4
+    },
+    {
+      "player": "psbotraw",
+      "games": 256,
+      "wins": 117,
+      "losses": 139,
+      "ties": 0,
+      "policy_decisions": 8944,
+      "invalid_choices": 0,
+      "unavailable_choices": 0,
+      "random_fallbacks": 0
+    }
+  ],
+  "comparison": {
+    "delta": -0.03515625,
+    "paired_normal_ci95": [
+      -0.11735589670838774,
+      0.04704339670838774
+    ],
+    "decision": "INCONCLUSIVE"
+  }
+}
