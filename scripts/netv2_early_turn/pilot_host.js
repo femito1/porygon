@@ -72,8 +72,21 @@ function submit(game, choices, forced) {
   sides.forEach((side, index) => {
     const tracker = run.trackers[side];
     const before = run.streams[side].length;
+    const command = commands[index];
+    const action = choices[index].action;
+    const target = action < 6 ? Array.from(tracker.team.keys())[action] : null;
+    // A transformed active can shadow a bench Pokémon's name in Showdown's name lookup.
+    const slot = target === null ? -1 : tracker.lastRequest.side.pokemon
+      .findIndex(mon => mon.ident === target && !mon.active);
     tracker.markChosen();
-    if (!run.sim.choose(side, commands[index])) {
+    let accepted = run.sim.choose(side, command);
+    if (!accepted && slot >= 0 && run.streams[side].slice(before).includes(
+      "|error|[Invalid choice] Can't switch: You can't switch to an active Pokémon"
+    )) {
+      tracker.markChosen();
+      accepted = run.sim.choose(side, `switch ${slot + 1}`);
+    }
+    if (!accepted) {
       rejected.push(side);
       if (forced) {
         const error = run.streams[side].slice(before).find(message => message.startsWith('|error|'));

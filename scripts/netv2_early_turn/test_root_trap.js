@@ -23,4 +23,15 @@ assert.equal(run.sim.turn, 2);
 assert.equal(original.sim.turn, 1);
 assert.throws(() => submit({run: original}, [{side: 0, action: -2}, {side: 1, action: 6}], true),
   /outside own-side mask/);
+
+const mirror = new TrackedBattle('gen9randombattle', [9, 10, 11, 12], [
+  [set('Ditto', 'Imposter', 'Transform'), set('Reuniclus', 'Magic Guard', 'Psychic')],
+  [set('Reuniclus', 'Magic Guard', 'Recover'), set('Bulbasaur', 'Overgrow', 'Tackle')],
+]);
+const clone = TrackedBattle.restore(mirror.snapshot());
+assert.equal(E.actionToChoice(clone.trackers[0], 1), 'switch Reuniclus');
+assert.deepEqual(submit({run: clone, rounds: 0, retries: [0, 0]},
+  [{side: 0, action: 1}, {side: 1, action: 6}], false), []);
+assert(clone.streams[0].includes("|error|[Invalid choice] Can't switch: You can't switch to an active Pokémon"));
+assert.equal(clone.sim.request(0).side.pokemon.find(mon => mon.active).ident, 'p1: Reuniclus');
 console.log('ROOT-TRAP-PASS');
