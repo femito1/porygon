@@ -6,7 +6,9 @@ and samples at temperature 0.5. PSBot uses the published
 `learner_update_024381.pt` with upstream commit
 `f55d7a25155dc8c811c46d9cd8345582cd7dab7b`, poke-env 0.15.0, greedy actions,
 and both heuristic weight and veto disabled. Play only on a local socket
-with the duplicate-battle Showdown used for benchmarking.
+with duplicate-battle Showdown at revision `7b02eb3` and the repository's
+duplicate-battle patch. Pin the compiled server and config archive to SHA256
+`1461d2c4acd145a617b96e0a026ee45d9eb9cae1d72eefa1f27f4a78444142f`.
 
 Run 128 duplicate team pairs at fixed seed label
 `porygon-psbot-primary-8264862` and focal policy RNG seed `8264862`. Play both

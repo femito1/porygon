@@ -3,6 +3,7 @@ set -euo pipefail
 
 D=$(cd "$1" && pwd)
 port=$2
+build=$3
 W=/vol/bitbucket/fr1226
 G=$W/gloria
 P=$W/porygon-ws-fastenv
@@ -27,11 +28,11 @@ sha256sum --check REGISTRATION.sha256 > preflight.log
 printf '%s  %s\n' \
     de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6 "$focal" \
     eb2e5f9002a590d2f486623f7112d62d13d0d47dcc7a60fda1d8b3b2875ff9ea "$opponent" \
-    ca1fef1660c0087d0f5220d3dc1bdcd78f865a6eb2d9ecf45206c91e66264b45 "$G/.showdown-eval/dist/server/room-battle.js" \
+    1461d2c4acd145a617b96e0a026ee45d9eb9cae1d72eefa1f27f4a78444142f "$build" \
     | sha256sum --check >> preflight.log
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 server=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/porygon-psbot-server.XXXXXX")
-cp -r "$G/.showdown-eval/"{dist,config,pokemon-showdown,package.json} "$server/"
+tar -xzf "$build" -C "$server"
 ln -s "$G/.showdown-eval/node_modules" "$server/node_modules"
 cat > loopback.cjs <<'JS'
 require(require("node:path").resolve("config/config.js")).bindaddress = "127.0.0.1";
