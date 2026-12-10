@@ -23,6 +23,8 @@ To re-run the audit from the repository root:
 source_dir=docs/council/sessions/2026-12-09-codex/evidence/psbot-raw
 audit_dir=$(mktemp -d)
 gzip -dc "$source_dir/battles.jsonl.gz" > "$audit_dir/battles.jsonl"
-cp "$source_dir"/{porygon,psbot}.log "$audit_dir/"
+for client in porygon psbot; do
+    cp "$source_dir/$client-summary.json" "$audit_dir/$client.log"
+done
 python scripts/bench_psbot_score.py "$audit_dir" 128 | cmp - "$source_dir/VERDICT.json"
 ```
