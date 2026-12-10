@@ -1,0 +1,63 @@
+{
+  "status": "offline_legality_smoke_pass",
+  "claim_scope": "action mapping is legal on archived own-view requests; no strength estimate",
+  "upstream_repo": "https://github.com/GuraseesWasNotAvailable/pokemon-showdown-rl",
+  "upstream_commit": "f55d7a25155dc8c811c46d9cd8345582cd7dab7b",
+  "released_checkpoint": "learner_update_024381.pt",
+  "checkpoint_sha256": "eb2e5f9002a590d2f486623f7112d62d13d0d47dcc7a60fda1d8b3b2875ff9ea",
+  "fixture": "training/tests/fixtures/foulplay_bridge_replay.jsonl.gz",
+  "fixture_sha256": "654a1b3e8da4c3e60d6245b6903dcd02e394f071142d2dbf3349d3e4a840c5a2",
+  "runner": "scripts/bench_psbot_legal_replay.py",
+  "runner_sha256": "e638c9f4a3821c6fbe34b137b7f8fd6a6f9b5221dbd7d912810ebb5ce2db507b",
+  "runtime": {
+    "python": "3.12",
+    "torch": "2.14.1+cpu",
+    "poke_env": "0.15.0",
+    "weights_only_checkpoint_load": true
+  },
+  "safety": {
+    "start_listening": false,
+    "outbound_messages": "replaced by no-op"
+  },
+  "games": 9,
+  "legal_decisions": 359,
+  "random_fallbacks": 0,
+  "results": [
+    {
+      "battle": "foulplay_ce001e_s00_r0_battle-gen9randombattle-1195",
+      "legal_decisions": 20
+    },
+    {
+      "battle": "foulplay_ce001e_s01_r0_battle-gen9randombattle-1201",
+      "legal_decisions": 26
+    },
+    {
+      "battle": "foulplay_ce001e_s01_r0_battle-gen9randombattle-1208",
+      "legal_decisions": 14
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3682",
+      "legal_decisions": 73
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3780",
+      "legal_decisions": 53
+    },
+    {
+      "battle": "recB3498_battle-gen9randombattle-3642",
+      "legal_decisions": 89
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3762",
+      "legal_decisions": 31
+    },
+    {
+      "battle": "recB3498_battle-gen9randombattle-3742",
+      "legal_decisions": 32
+    },
+    {
+      "battle": "recA3ace_battle-gen9randombattle-884",
+      "legal_decisions": 21
+    }
+  ]
+}

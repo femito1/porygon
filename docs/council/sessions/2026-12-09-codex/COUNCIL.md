@@ -192,9 +192,13 @@ Sources: [Jaxcalibur project](https://jaxcalibur.github.io/),
 
 ## Limits and next acceptance gate
 
-No live policy change has been made. The ranker has not yet been trained, the
-released PSBot checkpoint has not yet passed our local legality/replay
-benchmark, and no direct Jaxcalibur match was run. The immediate next study
+No live policy change has been made. The ranker has not yet been trained.
+PSBot has passed only an offline legality smoke on its own recorded streams:
+all 359 decisions in nine first-person games mapped to a legal action with no
+random fallbacks. This checks inference loading and action mapping, not game
+strength or tournament integration. The raw checkpoint, upstream source,
+fixture, and receipt are pinned in `evidence/PSBOT-LEGAL-REPLAY.json`. No direct
+Jaxcalibur match was run. The immediate next study
 must preserve first-person information, pair candidate continuations, include
 an unseen-root holdout, and evaluate against a second frozen opponent. If that
 works, train the smallest useful ranker and run a preregistered full-game
