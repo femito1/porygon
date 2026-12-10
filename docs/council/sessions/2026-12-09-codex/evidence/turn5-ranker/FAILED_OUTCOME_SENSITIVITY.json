@@ -1,0 +1,13 @@
+{
+  "type": "post_hoc_sensitivity",
+  "missing_trial_ids": [
+    "314:5:1:3",
+    "314:5:6:0",
+    "314:5:7:0"
+  ],
+  "assignments": 27,
+  "ranker_over_raw_primary_mean_range": [
+    0.004231770833333333,
+    0.004231770833333333
+  ]
+}

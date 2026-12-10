@@ -1,0 +1,83 @@
+{
+  "decision": "INCONCLUSIVE",
+  "cohorts": {
+    "train": {
+      "seed": 8264850,
+      "games": 256,
+      "roots": 256,
+      "branches": 7904,
+      "trap_roots": 3,
+      "trap_trajectories": 52,
+      "sha256": [
+        "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6",
+        "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3"
+      ]
+    },
+    "primary": {
+      "seed": 8264851,
+      "games": 384,
+      "roots": 384,
+      "branches": 11800,
+      "trap_roots": 2,
+      "trap_trajectories": 24,
+      "sha256": [
+        "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6",
+        "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3"
+      ],
+      "ranker_over_raw": [
+        0.004231770833333333,
+        [
+          -0.00477039177317522,
+          0.013233933439841885
+        ]
+      ],
+      "greedy_over_raw": [
+        0.001953125,
+        [
+          -0.0052153162411371174,
+          0.009121566241137118
+        ]
+      ],
+      "ranker_over_greedy": [
+        0.0022786458333333335,
+        [
+          -0.004137692454920945,
+          0.008694984121587613
+        ]
+      ]
+    },
+    "shift": {
+      "seed": 8264852,
+      "games": 384,
+      "roots": 384,
+      "branches": 11816,
+      "trap_roots": 1,
+      "trap_trajectories": 8,
+      "sha256": [
+        "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6",
+        "23593a3138cd17a5a010e42ca9cca1604b4ee98081e64df1c4ee7f49533886cd"
+      ],
+      "ranker_over_raw": [
+        -0.0009765625,
+        [
+          -0.010727743138911772,
+          0.008774618138911772
+        ]
+      ],
+      "greedy_over_raw": [
+        -0.0022786458333333335,
+        [
+          -0.010580601648317412,
+          0.006023309981650744
+        ]
+      ],
+      "ranker_over_greedy": [
+        0.0013020833333333333,
+        [
+          -0.004551650745432793,
+          0.007155817412099459
+        ]
+      ]
+    }
+  }
+}

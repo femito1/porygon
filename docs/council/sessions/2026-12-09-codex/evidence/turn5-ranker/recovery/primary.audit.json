@@ -1,0 +1,40 @@
+{
+  "status": "COMPLETE",
+  "original_games": 384,
+  "continuations": 11800,
+  "by_turn": {
+    "5": {
+      "counts": {
+        "contrasts": 383,
+        "one_legal_action": 1
+      },
+      "original_games": 384,
+      "alternate_minus_baseline": 0.031901041666666664,
+      "normal_ci95": [
+        0.012661167167364241,
+        0.05114091616596909
+      ],
+      "eligible_roots": 384,
+      "split_deltas": [
+        [
+          0.04296875,
+          [
+            0.021036211036154065,
+            0.06490128896384594
+          ]
+        ],
+        [
+          0.020833333333333332,
+          [
+            -0.002283385853787734,
+            0.0439500525204544
+          ]
+        ]
+      ],
+      "root_mean_sd": 0.19235867444276292
+    }
+  },
+  "rejections": 507,
+  "root_trap_trajectories": 24,
+  "roots_with_traps": 2
+}
