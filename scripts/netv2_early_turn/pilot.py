@@ -12,10 +12,13 @@ from pathlib import Path
 import numpy as np
 import torch
 from porygon.v2.model import batch_to_tensors, load, model_keys
+from porygon.v2.spec import MON_NUM
 
 TURNS = (5, 10, 15)
 DTYPES = {"f32": np.float32, "i16": np.int16, "u8": np.uint8}
 HOST = Path(__file__).with_name("pilot_host.js")
+ACTIVE = MON_NUM.index("active")
+HP_FRACTION = MON_NUM.index("hp_frac")
 
 
 def rng(seed, *key):
@@ -87,6 +90,27 @@ def shortlist(raw, legal, scores):
     return candidates
 
 
+def action_features(obs, candidates, legal, scores):
+    mons = np.asarray(obs["mon_num"]).reshape(12, len(MON_NUM))
+    own = int(np.argmax(mons[:6, ACTIVE]))
+    foe = 6 + int(np.argmax(mons[6:, ACTIVE]))
+    own_hp, foe_hp = mons[[own, foe], HP_FRACTION]
+    boosts = np.asarray(obs["boosts"]).reshape(12, 7)
+    odds = dict(zip(legal.tolist(), np.clip(scores - scores.max(), -12, 0).tolist(), strict=True))
+    features = []
+    for action in candidates:
+        switch, tera = action < 6, action >= 22
+        actor = action if switch else own
+        features.append([
+            odds[action], int(switch), int(tera),
+            int(switch) * own_hp, int(switch) * mons[actor, HP_FRACTION],
+            int(tera) * own_hp, int(tera) * foe_hp,
+            int(switch) * boosts[foe, :5].max() / 6,
+            int(tera) * boosts[own, :5].max() / 6,
+        ])
+    return features
+
+
 def headroom_root(host, nets, args, state, raw):
     game_id, turn = state["id"], state["turn"]
     entries = [(game_id, d["side"], d["obs"]) for d in state["decisions"]]
@@ -97,7 +121,11 @@ def headroom_root(host, nets, args, state, raw):
     weights = np.exp(opp_scores - opp_scores.max())
     opponent_actions = [int(rng(args.seed, 5, game_id, turn, rep).choice(opp_legal, p=weights / weights.sum()))
                         for rep in range(args.replicates)]
-    return shortlist(raw, legal, scores), opponent_actions
+    candidates = shortlist(raw, legal, scores)
+    features = {}
+    if args.ranker_features:
+        features = {"ranker_features": action_features(entries[0][2], candidates, legal, scores)}
+    return candidates, opponent_actions, features
 
 
 def play(host, nets, device, initial, pick_rng, on_root, finish):
@@ -163,8 +191,8 @@ def run(args, host, nets, emit, proposal=None):
             candidates = [choices[0]["action"]] if alternate is None else [choices[0]["action"], alternate]
             opponent_actions = [choices[1]["action"]] * args.replicates
             if args.headroom:
-                candidates, opponent_actions = headroom_root(host, nets, args, state, choices[0]["action"])
-                record.update(candidates=candidates, opponent_actions=opponent_actions)
+                candidates, opponent_actions, features = headroom_root(host, nets, args, state, choices[0]["action"])
+                record.update(candidates=candidates, opponent_actions=opponent_actions, **features)
             emit({**record, "choices": choices, "alternate": None if args.headroom else alternate})
             if len(candidates) == 1:
                 return
@@ -219,6 +247,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
     modes.add_argument("--headroom", action="store_true", help="compare action families using split-seed continuations")
+    parser.add_argument("--ranker-features", action="store_true", help="save focal turn-five features with headroom labels")
     parser.add_argument("--leaf-device", default="cpu", help="device for Lookahead2 leaf scoring")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -226,6 +255,8 @@ def main():
         parser.error("seed must be nonnegative and counts positive")
     if args.headroom and args.replicates % 2:
         parser.error("headroom requires an even number of replicates")
+    if args.ranker_features and not args.headroom:
+        parser.error("--ranker-features requires --headroom")
     paths = (args.focal.resolve(), args.opponent.resolve())
     net_by_path = {path: load(path, args.device) for path in dict.fromkeys(paths)}
     nets = tuple(net_by_path[path] for path in paths)
@@ -243,6 +274,8 @@ def main():
 
         proposal = None
         mode = {"proposal": "headroom"} if args.headroom else {}
+        if args.ranker_features:
+            mode["ranker_features"] = 1
         if args.lookahead:
             from scripts.netv2_early_turn.search_proposal import proposal_runner
             proposal = resources.enter_context(proposal_runner(paths[0], args.leaf_device))
