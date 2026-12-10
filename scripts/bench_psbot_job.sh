@@ -24,7 +24,7 @@ trap 'exit 124' TERM
 cd "$D"
 date -u +%FT%TZ > STARTED
 printf 'PREFLIGHT\n' > STATUS
-sha256sum --check REGISTRATION.sha256 > preflight.log
+sha256sum --check --strict REGISTRATION.sha256 > preflight.log
 printf '%s  %s\n' \
     de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6 "$focal" \
     eb2e5f9002a590d2f486623f7112d62d13d0d47dcc7a60fda1d8b3b2875ff9ea "$opponent" \
@@ -34,8 +34,11 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 server=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/porygon-psbot-server.XXXXXX")
 tar -xzf "$build" -C "$server"
 ln -s "$G/.showdown-eval/node_modules" "$server/node_modules"
+mkdir -p "$server/logs/"{repl,chat,modlog} "$server/databases"
 cat > loopback.cjs <<'JS'
-require(require("node:path").resolve("config/config.js")).bindaddress = "127.0.0.1";
+const config = require(require("node:path").resolve("config/config.js"));
+config.bindaddress = "127.0.0.1";
+config.repl = false;
 JS
 
 match() {
