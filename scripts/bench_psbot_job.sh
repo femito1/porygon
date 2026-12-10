@@ -28,8 +28,8 @@ sha256sum --check --strict REGISTRATION.sha256 > preflight.log
 printf '%s  %s\n' \
     de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6 "$focal" \
     eb2e5f9002a590d2f486623f7112d62d13d0d47dcc7a60fda1d8b3b2875ff9ea "$opponent" \
-    1461d2c4acd145a617b96e0a026ee45d9eb9cae1d72eefa1f27f4a78444142f "$build" \
-    | sha256sum --check >> preflight.log
+    1461d2c4acd145a617b96e0a026ee45d9eb9ca9e1d72eefa1f27f4a78444142f "$build" \
+    | sha256sum --check --strict >> preflight.log
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 server=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/porygon-psbot-server.XXXXXX")
 tar -xzf "$build" -C "$server"
@@ -57,7 +57,7 @@ match() {
         exec setsid "$G/.node/bin/node" --require "$D/loopback.cjs" pokemon-showdown start --skip-build --no-security "$port"
     ) > "$out/server.log" 2>&1 &
     serverpid=$!
-    for ((i=0;i<100;i++)); do
+    for ((i=0;i<600;i++)); do
         if (</dev/tcp/127.0.0.1/"$port") 2>/dev/null; then break; fi
         kill -0 "$serverpid"
         sleep .3
