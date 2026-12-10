@@ -69,10 +69,12 @@ def interval(values):
     return [mean, [mean-radius, mean+radius]]
 
 p=Path(sys.argv[1])
-verdict=json.loads((p/"VERDICT.json").read_text())
+recovered=p/"recovery"
+verdict=json.loads((recovered/"VERDICT.json").read_text())
 cohorts={}
 for name,games,seed in [("train",256,8264850),("primary",384,8264851),("shift",384,8264852)]:
-    values, info = recount(p/f"{name}.jsonl.gz", games, seed)
+    cohort_dir = p if name == "train" else recovered
+    values, info = recount(cohort_dir/f"{name}.jsonl.gz", games, seed)
     cohorts[name]=info
     if name=="train":
         continue
