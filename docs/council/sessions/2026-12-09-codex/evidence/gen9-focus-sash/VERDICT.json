@@ -1,0 +1,54 @@
+{
+  "pairs": 2048,
+  "lead_positions": 4096,
+  "events": {
+    "sash_leads": {
+      "count": 71,
+      "rate": 0.017333984375,
+      "normal_ci95_by_pair": [
+        0.01337148039832358,
+        0.02129648835167642
+      ]
+    },
+    "sash_activations": {
+      "count": 15,
+      "rate": 0.003662109375,
+      "normal_ci95_by_pair": [
+        0.0018151747598170245,
+        0.0055090439901829755
+      ]
+    },
+    "sash_prevented_faint": {
+      "count": 10,
+      "rate": 0.00244140625,
+      "normal_ci95_by_pair": [
+        0.0009315371685177784,
+        0.003951275331482222
+      ]
+    },
+    "sash_enabled_move": {
+      "count": 10,
+      "rate": 0.00244140625,
+      "normal_ci95_by_pair": [
+        0.0009315371685177784,
+        0.003951275331482222
+      ]
+    },
+    "foe_fainted_only_with_sash": {
+      "count": 1,
+      "rate": 0.000244140625,
+      "normal_ci95_by_pair": [
+        -0.00023437499999999994,
+        0.00072265625
+      ]
+    },
+    "foe_fainted_only_without_sash": {
+      "count": 0,
+      "rate": 0.0,
+      "normal_ci95_by_pair": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}
