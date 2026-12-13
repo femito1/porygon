@@ -35,11 +35,12 @@ def chunks(records, size):
 
 
 class Host:
-    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False):
+    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False):
         self.proc = proc
         self.fields = {name: (DTYPES[dtype], shape)
                        for name, dtype, shape in self.call("hello", ownTera=own_tera,
-                                                          searchProposals=lookahead, turn5Only=turn5_only)
+                                                          searchProposals=lookahead, turn5Only=turn5_only,
+                                                          openingModal=opening_modal)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 
@@ -123,6 +124,14 @@ def headroom_root(host, nets, args, state, raw):
                         for rep in range(args.replicates)]
     candidates = shortlist(raw, legal, scores)
     features = {}
+    if args.opening_modal:
+        candidate = candidates[1] if len(candidates) > 1 and 6 <= candidates[1] < 10 else None
+        forecast = {"reason": "move_menu"}
+        if 6 <= raw < 10 and candidate is not None:
+            seeds = [words(args.seed, 6, game_id, i) for i in range(9)]
+            forecast = host.call("opening-modal", gameId=game_id, actions=[raw, candidate], seeds=seeds)
+        features.update(forecast=forecast)
+        candidates = [raw, candidate] if forecast["reason"] == "override" else [raw]
     if args.ranker_features:
         features = {"ranker_features": action_features(entries[0][2], candidates, legal, scores)}
     return candidates, opponent_actions, features
@@ -163,8 +172,8 @@ def play(host, nets, device, initial, pick_rng, on_root, finish):
 def run(args, host, nets, emit, proposal=None):
     branches = []
     failures = 0
-    paired = proposal is not None or args.headroom
-    turns = (5,) if paired else TURNS
+    paired = proposal is not None or args.headroom or args.opening_modal
+    turns = (1,) if args.opening_modal else (5,) if paired else TURNS
 
     def finish(kind, state):
         nonlocal failures
@@ -190,10 +199,10 @@ def run(args, host, nets, emit, proposal=None):
                 record.update(fallback=fallback, proposal_seed=seed)
             candidates = [choices[0]["action"]] if alternate is None else [choices[0]["action"], alternate]
             opponent_actions = [choices[1]["action"]] * args.replicates
-            if args.headroom:
+            if args.headroom or args.opening_modal:
                 candidates, opponent_actions, features = headroom_root(host, nets, args, state, choices[0]["action"])
                 record.update(candidates=candidates, opponent_actions=opponent_actions, **features)
-            emit({**record, "choices": choices, "alternate": None if args.headroom else alternate})
+            emit({**record, "choices": choices, "alternate": None if args.headroom or args.opening_modal else alternate})
             if len(candidates) == 1:
                 return
             for replicate in range(args.replicates):
@@ -224,7 +233,7 @@ def run(args, host, nets, emit, proposal=None):
                 pick_rng[branch["id"], side] = rng(args.seed, 3, *key, side)
 
         def finish_continuation(state):
-            if args.headroom:
+            if args.headroom or args.opening_modal:
                 order = inputs[state["id"]]
                 state.update(root_seed=order["seed"], root_choices=order["choices"])
             finish("continuation", state)
@@ -247,6 +256,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
     modes.add_argument("--headroom", action="store_true", help="compare action families using split-seed continuations")
+    modes.add_argument("--opening-modal", action="store_true", help="test the modal forecast's turn-one attack change")
     parser.add_argument("--ranker-features", action="store_true", help="save focal turn-five features with headroom labels")
     parser.add_argument("--leaf-device", default="cpu", help="device for Lookahead2 leaf scoring")
     parser.add_argument("--out", type=Path, required=True)
@@ -274,6 +284,8 @@ def main():
 
         proposal = None
         mode = {"proposal": "headroom"} if args.headroom else {}
+        if args.opening_modal:
+            mode = {"proposal": "opening-modal"}
         if args.ranker_features:
             mode["ranker_features"] = 1
         if args.lookahead:
@@ -283,11 +295,11 @@ def main():
         emit({"kind": "config", "models": list(map(str, paths)), "sha256": hashes,
               "seed": args.seed, "temperature": 0.5, "device": args.device, "batch": args.batch,
               "games": args.games, "replicates": args.replicates,
-              "turns": (5,) if args.lookahead or args.headroom else TURNS, **mode})
+              "turns": (1,) if args.opening_modal else (5,) if args.lookahead or args.headroom else TURNS, **mode})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             try:
-                host = Host(proc, flags.pop(), args.lookahead, args.headroom)
+                host = Host(proc, flags.pop(), args.lookahead, args.headroom, args.opening_modal)
                 failures = run(args, host, nets, emit, proposal)
             except Exception as exc:
                 emit({"kind": "error", "error": str(exc)})

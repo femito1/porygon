@@ -29,11 +29,12 @@ def audit(rows):
         raise ValueError("missing config or terminal record")
     config, end = rows[0], rows[-1]
     proposal = config.get("proposal", "logit")
-    if proposal not in ("logit", "lookahead2", "headroom"):
+    if proposal not in ("logit", "lookahead2", "headroom", "opening-modal"):
         raise ValueError("unknown action proposal")
     lookahead = proposal == "lookahead2"
     headroom = proposal == "headroom"
-    turns = (5,) if lookahead or headroom else (5, 10, 15)
+    opening = proposal == "opening-modal"
+    turns = (1,) if opening else (5,) if lookahead or headroom else (5, 10, 15)
     if tuple(config.get("turns", turns)) != turns:
         raise ValueError("turn schedule differs from the proposal design")
     if config["games"] < 1 or config["replicates"] < 1:
@@ -54,7 +55,7 @@ def audit(rows):
                 raise ValueError(f"invalid root action contrast {key}")
             if lookahead and (type(row.get("fallback")) is not bool or (row["fallback"] and row["alternate"] is not None)):
                 raise ValueError(f"invalid search fallback {key}")
-            if headroom:
+            if headroom or opening:
                 candidates = row.get("candidates", [])
                 opponent = row.get("opponent_actions", [])
                 legal_ids = {*range(10), *range(22, 26)}
@@ -62,6 +63,18 @@ def audit(rows):
                         or len(set(candidates)) != len(candidates) or not set(candidates) <= legal_ids
                         or len(opponent) != len(replicates) or not set(opponent) <= legal_ids):
                     raise ValueError(f"invalid headroom candidates or opponent orders {key}")
+                if opening:
+                    forecast = row["forecast"]
+                    reason = forecast["reason"]
+                    values = forecast.get("values")
+                    evaluated = reason in ("override", "margin")
+                    if (reason not in ("override", "margin", "no_set", "move_menu")
+                            or len(candidates) != (2 if reason == "override" else 1)
+                            or evaluated != (values is not None)
+                            or (evaluated and (not set(candidates) <= set(range(6, 10))
+                                               or len(values) != 2 or not all(0 <= x <= 1 for x in values)
+                                               or (values[1] - values[0] >= 0.025) != (reason == "override")))):
+                        raise ValueError(f"invalid modal forecast {key}")
             roots[key] = row
             continue
         if "error" in row or not row.get("terminal") or row.get("truncated") or row.get("winner") not in ("p1", "p2", ""):
@@ -72,7 +85,7 @@ def audit(rows):
         records[row["id"]] = row
 
     def arms(root):
-        count = len(root["candidates"]) if headroom else 2 if root["alternate"] is not None else 1
+        count = len(root["candidates"]) if headroom or opening else 2 if root["alternate"] is not None else 1
         return range(count) if count > 1 else range(0)
 
     expected = {f"{game}:{turn}:{replicate}:{arm}" for (game, turn), r in roots.items()
@@ -97,9 +110,12 @@ def audit(rows):
                 raise ValueError(f"root after terminal turn for game {game_id}")
             if root is None:
                 counts[turn]["ended_before_turn" if game["turn"] < turn else "no_joint_request"] += 1
-            elif headroom:
+                if opening:
+                    by_turn[turn].append(0.0)
+            elif headroom or opening:
                 candidates = root["candidates"]
-                counts[turn]["contrasts" if len(candidates) > 1 else "one_legal_action"] += 1
+                reason = root["forecast"]["reason"] if opening else "contrasts" if len(candidates) > 1 else "one_legal_action"
+                counts[turn][reason] += 1
                 deltas = (0.0, 0.0)
                 if len(candidates) > 1:
                     outcomes = [[] for _ in candidates]
@@ -119,6 +135,9 @@ def audit(rows):
                                                                   {"side": 1, "action": root["opponent_actions"][rep]}]):
                                 raise ValueError(f"unpaired headroom branch {rec['id']}")
                             outcomes[arm].append(score(rec))
+                    if opening:
+                        by_turn[turn].append(statistics.mean(b - a for a, b in zip(*outcomes, strict=True)))
+                        continue
                     deltas = heldout_deltas(outcomes)
                 panel_scores.append(deltas)
                 by_turn[turn].append(statistics.mean(deltas))
@@ -147,6 +166,8 @@ def audit(rows):
         if headroom:
             results[turn].update(eligible_roots=len(deltas), split_deltas=[interval(list(x)) for x in zip(*panel_scores)],
                                  root_mean_sd=statistics.stdev(deltas) if len(deltas) > 1 else None)
+        if opening:
+            results[turn]["root_mean_sd"] = statistics.stdev(deltas) if len(deltas) > 1 else None
     root_traps = [key for key, record in continuations.items() if record.get("root_traps")]
     return {"status": "COMPLETE", "original_games": len(games), "continuations": len(expected),
             "by_turn": results, "rejections": sum(r["rejections"] for r in (*originals.values(), *continuations.values())),

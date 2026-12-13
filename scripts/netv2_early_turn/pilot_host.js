@@ -109,12 +109,20 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch, searchProposals, turn5Only}) {
+function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, gameId, actions, seeds}) {
   if (op === 'hello') {
     lookahead = searchProposals === true;
-    captureTurns = lookahead || turn5Only === true ? new Set([5]) : TURNS;
+    captureTurns = openingModal ? new Set([1]) : lookahead || turn5Only === true ? new Set([5]) : TURNS;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
+  }
+  if (op === 'opening-modal') {
+    const {run} = games.get(gameId);
+    assert.equal(run.sim.turn, 1);
+    const {predict} = require('./opening_modal');
+    const attacks = actions.map(a => E.actionToChoice(run.trackers[0], a));
+    return predict(run.teams[0][0], run.streams[0].flatMap(chunk => chunk.split('\n')),
+      run.sim.request(0), attacks, seeds);
   }
   return batch.map(message => {
     const {id, seed, teamSeeds, root, choices} = message;
