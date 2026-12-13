@@ -1,0 +1,135 @@
+{
+  "status": "RETROSPECTIVE",
+  "pairs_per_arm": 1000,
+  "games_per_arm": 2000,
+  "terminal_score": {
+    "raw": 0.5885,
+    "early_search": 0.5955,
+    "early_minus_raw": 0.007,
+    "ci95": [
+      -0.022016618095941604,
+      0.0360166180959416
+    ]
+  },
+  "mean_turns": {
+    "raw": 31.754,
+    "early_search": 31.3055,
+    "early_minus_raw": -0.4485,
+    "ci95": [
+      -1.120179837214219,
+      0.2231798372142192
+    ]
+  },
+  "before_turn_16": {
+    "win": {
+      "raw": 0.015,
+      "early_search": 0.0155,
+      "early_minus_raw": 0.0005,
+      "ci95": [
+        -0.006638010282339946,
+        0.0076380102823399455
+      ]
+    },
+    "tie": {
+      "raw": 0,
+      "early_search": 0,
+      "early_minus_raw": 0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "loss": {
+      "raw": 0.025,
+      "early_search": 0.023,
+      "early_minus_raw": -0.002,
+      "ci95": [
+        -0.010658568265273676,
+        0.006658568265273676
+      ]
+    },
+    "still_running": {
+      "raw": 0.96,
+      "early_search": 0.9615,
+      "early_minus_raw": 0.0015,
+      "ci95": [
+        -0.009807183946890086,
+        0.012807183946890085
+      ]
+    },
+    "win_at_or_after_cut": {
+      "raw": 0.5735,
+      "early_search": 0.58,
+      "early_minus_raw": 0.0065,
+      "ci95": [
+        -0.022830120155709357,
+        0.035830120155709355
+      ]
+    },
+    "loss_at_or_after_cut": {
+      "raw": 0.3865,
+      "early_search": 0.3815,
+      "early_minus_raw": -0.005,
+      "ci95": [
+        -0.03418338619882946,
+        0.024183386198829464
+      ]
+    }
+  },
+  "before_turn_25": {
+    "win": {
+      "raw": 0.148,
+      "early_search": 0.1855,
+      "early_minus_raw": 0.0375,
+      "ci95": [
+        0.01621240474568084,
+        0.05878759525431916
+      ]
+    },
+    "tie": {
+      "raw": 0,
+      "early_search": 0,
+      "early_minus_raw": 0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "loss": {
+      "raw": 0.178,
+      "early_search": 0.1655,
+      "early_minus_raw": -0.0125,
+      "ci95": [
+        -0.03302892561209151,
+        0.008028925612091509
+      ]
+    },
+    "still_running": {
+      "raw": 0.674,
+      "early_search": 0.649,
+      "early_minus_raw": -0.025,
+      "ci95": [
+        -0.05010323430102927,
+        0.00010323430102926814
+      ]
+    },
+    "win_at_or_after_cut": {
+      "raw": 0.4405,
+      "early_search": 0.41,
+      "early_minus_raw": -0.0305,
+      "ci95": [
+        -0.05883734208701579,
+        -0.0021626579129842075
+      ]
+    },
+    "loss_at_or_after_cut": {
+      "raw": 0.2335,
+      "early_search": 0.239,
+      "early_minus_raw": 0.0055,
+      "ci95": [
+        -0.020234444879446173,
+        0.03123444487944617
+      ]
+    }
+  }
+}
