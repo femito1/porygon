@@ -29,12 +29,13 @@ def audit(rows):
         raise ValueError("missing config or terminal record")
     config, end = rows[0], rows[-1]
     proposal = config.get("proposal", "logit")
-    if proposal not in ("logit", "lookahead2", "headroom", "opening-modal"):
+    if proposal not in ("logit", "lookahead2", "headroom", "opening-modal", "mixed-lookahead"):
         raise ValueError("unknown action proposal")
     lookahead = proposal == "lookahead2"
     headroom = proposal == "headroom"
     opening = proposal == "opening-modal"
-    turns = (1,) if opening else (5,) if lookahead or headroom else (5, 10, 15)
+    mixed = proposal == "mixed-lookahead"
+    turns = (1,) if opening else (5,) if lookahead or headroom or mixed else (5, 10, 15)
     if tuple(config.get("turns", turns)) != turns:
         raise ValueError("turn schedule differs from the proposal design")
     if config["games"] < 1 or config["replicates"] < 1:
@@ -55,6 +56,18 @@ def audit(rows):
                 raise ValueError(f"invalid root action contrast {key}")
             if lookahead and (type(row.get("fallback")) is not bool or (row["fallback"] and row["alternate"] is not None)):
                 raise ValueError(f"invalid search fallback {key}")
+            if mixed:
+                support = {int(a): p for a, p in row["support"].items()}
+                incumbent = row["choices"][0]["action"]
+                legal_ids = {*range(10), *range(22, 26)}
+                if (incumbent not in support or not set(support) <= legal_ids or row["raw"] not in legal_ids
+                        or type(row["fallback"]) is not bool or not all(0 < p <= 1 for p in support.values())
+                        or not math.isclose(sum(support.values()), 1.0, abs_tol=1e-12)
+                        or not set(row["mixed_actions"]) <= support.keys()
+                        or not set(row["opponent_actions"]) <= legal_ids
+                        or len(row["mixed_actions"]) != len(replicates) or len(row["opponent_actions"]) != len(replicates)
+                        or ((incumbent == row["raw"] or row["fallback"]) and len(support) != 1)):
+                    raise ValueError(f"invalid mixed gate {key}")
             if headroom or opening:
                 candidates = row.get("candidates", [])
                 opponent = row.get("opponent_actions", [])
@@ -84,12 +97,14 @@ def audit(rows):
             raise ValueError(f"duplicate {kind} {row['id']}")
         records[row["id"]] = row
 
-    def arms(root):
+    def arms(root, rep):
+        if mixed:
+            return range(2) if root["mixed_actions"][rep] != root["choices"][0]["action"] else range(0)
         count = len(root["candidates"]) if headroom or opening else 2 if root["alternate"] is not None else 1
         return range(count) if count > 1 else range(0)
 
     expected = {f"{game}:{turn}:{replicate}:{arm}" for (game, turn), r in roots.items()
-                for replicate in replicates for arm in arms(r)}
+                for replicate in replicates for arm in arms(r, replicate)}
     if (games != originals.keys() or expected != continuations.keys()
             or end["failures"] or end["games"] != len(games) or end["branches"] != len(expected)):
         raise ValueError("trajectory IDs or counts differ from the fixed design")
@@ -110,8 +125,32 @@ def audit(rows):
                 raise ValueError(f"root after terminal turn for game {game_id}")
             if root is None:
                 counts[turn]["ended_before_turn" if game["turn"] < turn else "no_joint_request"] += 1
-                if opening:
+                if opening or mixed:
                     by_turn[turn].append(0.0)
+            elif mixed:
+                incumbent = root["choices"][0]["action"]
+                seen_seeds = set()
+                effects = []
+                for rep in replicates:
+                    other = root["mixed_actions"][rep]
+                    if incumbent == other:
+                        effects.append(0.0)
+                        continue
+                    a, b = (continuations[f"{game_id}:{turn}:{rep}:{arm}"] for arm in (0, 1))
+                    seed = a["root_seed"]
+                    if (len(seed) != 4 or any(type(w) is not int or not 0 <= w < 65536 for w in seed)
+                            or tuple(seed) in seen_seeds or seed != b["root_seed"]):
+                        raise ValueError(f"invalid mixed continuation seed {a['id']}")
+                    seen_seeds.add(tuple(seed))
+                    foe = {"side": 1, "action": root["opponent_actions"][rep]}
+                    if a["root_choices"] != [{"side": 0, "action": incumbent}, foe] or b["root_choices"] != [
+                            {"side": 0, "action": other}, foe]:
+                        raise ValueError(f"invalid mixed continuation choices {a['id']}")
+                    effects.append(score(b) - score(a))
+                counts[turn]["changed_roots" if seen_seeds else "same_action"] += 1
+                counts[turn]["changed_replicates"] += len(seen_seeds)
+                counts[turn]["fallbacks"] += root["fallback"]
+                by_turn[turn].append(statistics.mean(effects))
             elif headroom or opening:
                 candidates = root["candidates"]
                 reason = root["forecast"]["reason"] if opening else "contrasts" if len(candidates) > 1 else "one_legal_action"
@@ -166,7 +205,7 @@ def audit(rows):
         if headroom:
             results[turn].update(eligible_roots=len(deltas), split_deltas=[interval(list(x)) for x in zip(*panel_scores)],
                                  root_mean_sd=statistics.stdev(deltas) if len(deltas) > 1 else None)
-        if opening:
+        if opening or mixed:
             results[turn]["root_mean_sd"] = statistics.stdev(deltas) if len(deltas) > 1 else None
     root_traps = [key for key, record in continuations.items() if record.get("root_traps")]
     return {"status": "COMPLETE", "original_games": len(games), "continuations": len(expected),

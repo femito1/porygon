@@ -36,7 +36,20 @@ def action_map(choices, battle, decision):
     return mapped
 
 
-async def propose(player, root, tag, seed):
+def mix_support(result, gate, margin):
+    """Keep the existing override trigger and each candidate's advantage over raw."""
+    if not gate.override:
+        return {gate.action: 1.0}
+    raw_q = result.q[result.rows.index(gate.net)]
+    weights = {int(a): float(x) for a, x, q in zip(result.rows, result.x, result.q, strict=True)
+               if x > 0 and q - raw_q > margin}
+    if gate.action not in weights:
+        raise ValueError("a gated action must be supported by the restricted strategy")
+    total = sum(weights.values())
+    return {action: weight / total for action, weight in weights.items()}
+
+
+async def propose(player, root, tag, seed, mixed=False):
     player.rng.seed(seed)
     player.np_rng = np.random.default_rng(seed)
     failures = player.stats["fallbacks"]
@@ -44,15 +57,21 @@ async def propose(player, root, tag, seed):
         battle, decision = replay(root["stream"], player, tag)
         mapped = action_map(root["choices"], battle, decision)
         player.raw_action = None
+        player.mix = None
         order = await player.choose_move(battle)
         action = int(SinglesEnv.order_to_action(order, battle))
-        return mapped[player.raw_action], mapped[action], player.stats["fallbacks"] > failures
+        fallback = player.stats["fallbacks"] > failures
+        original = (mapped[player.raw_action], mapped[action], fallback)
+        if not mixed:
+            return original
+        support = player.mix if player.mix is not None and not fallback else {action: 1.0}
+        return (*original, {mapped[a]: p for a, p in support.items()})
     finally:
         player.weather_seen.pop(tag, None)
         player.last_action.pop(tag, None)
 
 
-def make_proposal_player(checkpoint, leaf_device):
+def make_proposal_player(checkpoint, leaf_device, mixed=False):
     from porygon.lookahead2 import LookaheadPlayer
     from porygon.v2.model import load
 
@@ -60,6 +79,10 @@ def make_proposal_player(checkpoint, leaf_device):
         def net_move(self, probs):
             self.raw_action = super().net_move(probs)
             return self.raw_action
+
+        def on_gate(self, battle, probs, mask, win, result, gate, seconds):
+            if mixed:
+                self.mix = mix_support(result, gate, self.margin)
 
     root_net = load(checkpoint, "cpu")
     leaf_net = root_net if leaf_device == "cpu" else load(checkpoint, leaf_device)
@@ -69,10 +92,10 @@ def make_proposal_player(checkpoint, leaf_device):
 
 
 @contextmanager
-def proposal_runner(checkpoint, leaf_device):
-    player = make_proposal_player(checkpoint, leaf_device)
+def proposal_runner(checkpoint, leaf_device, mixed=False):
+    player = make_proposal_player(checkpoint, leaf_device, mixed)
     with asyncio.Runner() as runner:
         try:
-            yield lambda root, tag, seed: runner.run(propose(player, root, tag, seed))
+            yield lambda root, tag, seed: runner.run(propose(player, root, tag, seed, mixed))
         finally:
             runner.run(player.la_pool.close())

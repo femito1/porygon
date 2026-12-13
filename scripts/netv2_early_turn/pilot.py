@@ -112,16 +112,25 @@ def action_features(obs, candidates, legal, scores):
     return features
 
 
+def sample_actions(args, state, legal, weights, stream):
+    return [int(rng(args.seed, stream, state["id"], state["turn"], rep).choice(legal, p=weights / weights.sum()))
+            for rep in range(args.replicates)]
+
+
+def root_scores(host, net, args, state, side):
+    obs = next(d["obs"] for d in state["decisions"] if d["side"] == side)
+    _, _, legal, scores = next(masked_scores(net, host.fields, [(state["id"], side, obs)], args.device))
+    return legal, scores, obs
+
+
+def opponent_orders(host, net, args, state):
+    legal, scores, _ = root_scores(host, net, args, state, 1)
+    return sample_actions(args, state, legal, np.exp(scores - scores.max()), 5)
+
+
 def headroom_root(host, nets, args, state, raw):
-    game_id, turn = state["id"], state["turn"]
-    entries = [(game_id, d["side"], d["obs"]) for d in state["decisions"]]
-    (_, _, legal, scores), (_, _, opp_legal, opp_scores) = [
-        next(masked_scores(net, host.fields, [entry], args.device))
-        for net, entry in zip(nets, entries, strict=True)
-    ]
-    weights = np.exp(opp_scores - opp_scores.max())
-    opponent_actions = [int(rng(args.seed, 5, game_id, turn, rep).choice(opp_legal, p=weights / weights.sum()))
-                        for rep in range(args.replicates)]
+    legal, scores, obs = root_scores(host, nets[0], args, state, 0)
+    game_id = state["id"]
     candidates = shortlist(raw, legal, scores)
     features = {}
     if args.opening_modal:
@@ -133,8 +142,8 @@ def headroom_root(host, nets, args, state, raw):
         features.update(forecast=forecast)
         candidates = [raw, candidate] if forecast["reason"] == "override" else [raw]
     if args.ranker_features:
-        features = {"ranker_features": action_features(entries[0][2], candidates, legal, scores)}
-    return candidates, opponent_actions, features
+        features = {"ranker_features": action_features(obs, candidates, legal, scores)}
+    return candidates, opponent_orders(host, nets[1], args, state), features
 
 
 def play(host, nets, device, initial, pick_rng, on_root, finish):
@@ -191,6 +200,23 @@ def run(args, host, nets, emit, proposal=None):
             game_id = int(root.split(":")[0])
             found[game_id].add(turn)
             record = {"kind": "root", "game": game_id, "turn": turn}
+            if args.mixed_lookahead:
+                seed = int(rng(args.seed, 4, game_id, turn).integers(2**32))
+                raw, incumbent, fallback, support = proposal(state["search"], f"pilot-{root}", seed)
+                mixed = sample_actions(args, state, list(support), np.asarray(list(support.values())), 7)
+                opposing = opponent_orders(host, nets[1], args, state)
+                emit({**record, "choices": [{"side": 0, "action": incumbent}, choices[1]], "alternate": None,
+                      "raw": raw, "fallback": fallback, "proposal_seed": seed, "support": support,
+                      "mixed_actions": mixed, "opponent_actions": opposing})
+                for rep, (action, foe) in enumerate(zip(mixed, opposing, strict=True)):
+                    if action == incumbent:
+                        continue
+                    for arm, candidate in enumerate((incumbent, action)):
+                        branches.append({"id": f"{root}:{rep}:{arm}", "root": root,
+                                         "seed": words(args.seed, 2, game_id, turn, rep),
+                                         "choices": [{"side": 0, "action": candidate},
+                                                     {"side": 1, "action": foe}]})
+                return
             if proposal is not None:
                 seed = int(rng(args.seed, 4, game_id, turn).integers(2**32))
                 raw, search, fallback = proposal(state["search"], f"pilot-{root}", seed)
@@ -233,7 +259,7 @@ def run(args, host, nets, emit, proposal=None):
                 pick_rng[branch["id"], side] = rng(args.seed, 3, *key, side)
 
         def finish_continuation(state):
-            if args.headroom or args.opening_modal:
+            if args.headroom or args.opening_modal or args.mixed_lookahead:
                 order = inputs[state["id"]]
                 state.update(root_seed=order["seed"], root_choices=order["choices"])
             finish("continuation", state)
@@ -255,6 +281,7 @@ def main():
     parser.add_argument("--device", default="cpu")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--lookahead", action="store_true", help="compare the live gate and raw draw at turn five")
+    modes.add_argument("--mixed-lookahead", action="store_true", help="compare mixed and pure gated search at turn five")
     modes.add_argument("--headroom", action="store_true", help="compare action families using split-seed continuations")
     modes.add_argument("--opening-modal", action="store_true", help="test the modal forecast's turn-one attack change")
     parser.add_argument("--ranker-features", action="store_true", help="save focal turn-five features with headroom labels")
@@ -288,18 +315,19 @@ def main():
             mode = {"proposal": "opening-modal"}
         if args.ranker_features:
             mode["ranker_features"] = 1
-        if args.lookahead:
+        if args.lookahead or args.mixed_lookahead:
             from scripts.netv2_early_turn.search_proposal import proposal_runner
-            proposal = resources.enter_context(proposal_runner(paths[0], args.leaf_device))
-            mode = {"proposal": "lookahead2", "leaf_device": args.leaf_device}
+            proposal = resources.enter_context(proposal_runner(paths[0], args.leaf_device, args.mixed_lookahead))
+            mode = {"proposal": "mixed-lookahead" if args.mixed_lookahead else "lookahead2",
+                    "leaf_device": args.leaf_device}
         emit({"kind": "config", "models": list(map(str, paths)), "sha256": hashes,
               "seed": args.seed, "temperature": 0.5, "device": args.device, "batch": args.batch,
               "games": args.games, "replicates": args.replicates,
-              "turns": (1,) if args.opening_modal else (5,) if args.lookahead or args.headroom else TURNS, **mode})
+              "turns": (1,) if args.opening_modal else (5,) if proposal or args.headroom else TURNS, **mode})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             try:
-                host = Host(proc, flags.pop(), args.lookahead, args.headroom, args.opening_modal)
+                host = Host(proc, flags.pop(), proposal is not None, args.headroom, args.opening_modal)
                 failures = run(args, host, nets, emit, proposal)
             except Exception as exc:
                 emit({"kind": "error", "error": str(exc)})
