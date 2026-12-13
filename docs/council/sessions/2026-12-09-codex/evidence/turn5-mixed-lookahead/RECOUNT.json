@@ -1,0 +1,27 @@
+{
+  "records": {
+    "config": 1,
+    "root": 600,
+    "original": 600,
+    "continuation": 502,
+    "end": 1
+  },
+  "multimove_roots": 109,
+  "changed_roots": 82,
+  "changed_replicates": 251,
+  "search_fallbacks": 0,
+  "pure_outcomes_on_changed_draws": {
+    "p2": 133,
+    "p1": 118
+  },
+  "mixed_outcomes_on_changed_draws": {
+    "p2": 146,
+    "p1": 105
+  },
+  "terminal_score_gain": -0.0027083333333333334,
+  "paired_ci95": [
+    -0.007380790178778441,
+    0.001964123512111774
+  ],
+  "decision": "STOP"
+}

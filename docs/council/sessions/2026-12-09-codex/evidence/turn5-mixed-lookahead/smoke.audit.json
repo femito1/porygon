@@ -1,0 +1,25 @@
+{
+  "status": "COMPLETE",
+  "original_games": 32,
+  "continuations": 12,
+  "by_turn": {
+    "5": {
+      "counts": {
+        "changed_roots": 2,
+        "changed_replicates": 6,
+        "fallbacks": 0,
+        "same_action": 30
+      },
+      "original_games": 32,
+      "alternate_minus_baseline": -0.0078125,
+      "normal_ci95": [
+        -0.023125,
+        0.007499999999999998
+      ],
+      "root_mean_sd": 0.04419417382415922
+    }
+  },
+  "rejections": 2,
+  "root_trap_trajectories": 0,
+  "roots_with_traps": 0
+}
