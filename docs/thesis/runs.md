@@ -138,6 +138,7 @@ strength / entropy guards. Full method in `methods.md`.
   Step caps [M, netv2.env]: 1e9 → 2e9 (v22, 11-24) → 3e9 (v24 md5 9a4eea34, 12-05 12:48Z, the STEPCAP alert at 1,994.7M).
   The trainer stopped at 2e9 in job 1567793 (gpuvm33, A40) and restarted in place at 13:42:29Z with `--total-steps
   3000000000` (upd 48106 @ 2,000,395,036 at 13:51:20Z); the allocation was kept.
+  v25 (12-13, md5 f0736197): cap 3e9 -> 4e9 (G9q's 5e9 -> 7e9 in the same deploy).
 
 ## BC pretraining runs (`porygon.v2.pretrain`, gen9 human replays) [M from each `pretrain.log`, times from `mem.log` / the `.out` logs]
 Batch 512 [D: 6 epochs × train rows ÷ final step, e.g. P3 6 × 6,620,882 / 77,592 = 512.0]. Dir
