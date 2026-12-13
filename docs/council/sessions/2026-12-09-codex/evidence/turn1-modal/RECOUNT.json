@@ -1,0 +1,15 @@
+{
+  "counts": {
+    "config": 1,
+    "root": 512,
+    "original": 512,
+    "continuation": 2544,
+    "end": 1
+  },
+  "terminal_score_gain": -0.005859375,
+  "paired_ci95": [
+    -0.018826258453109132,
+    0.007107508453109132
+  ],
+  "decision": "STOP"
+}

@@ -1,0 +1,24 @@
+{
+  "status": "COMPLETE",
+  "original_games": 24,
+  "continuations": 40,
+  "by_turn": {
+    "1": {
+      "counts": {
+        "margin": 5,
+        "override": 10,
+        "move_menu": 9
+      },
+      "original_games": 24,
+      "alternate_minus_baseline": -0.041666666666666664,
+      "normal_ci95": [
+        -0.12333333333333332,
+        0.04
+      ],
+      "root_mean_sd": 0.2041241452319315
+    }
+  },
+  "rejections": 1,
+  "root_trap_trajectories": 0,
+  "roots_with_traps": 0
+}
