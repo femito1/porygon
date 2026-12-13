@@ -22,6 +22,11 @@ fixed attack heuristic. The eight predictive and eight outcome rolls
 introduce Monte Carlo noise and the set frequency library reflects the
 pinned simulator build. Hydrogen Low reviewed these scope caveats.
 
+After the attack-choice incident, we checked the 512 forecast matchups
+for candidates that matched the public transcript but changed the focal
+move IDs in its request or the ID at its chosen move slot. The check found
+zero such matchups.
+
 [Registered design](GEN9-LEAD-KO-PREREG.md) · [Raw evidence](evidence/gen9-lead-ko)
 
 Reproduce the score with
