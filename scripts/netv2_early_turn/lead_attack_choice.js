@@ -19,22 +19,31 @@ function values(i, teams, attacks, opposingOrder, offset) {
   }));
 }
 
+function moveOptions(run) {
+  return run.sim.request(0).active[0].moves;
+}
+
+function moveKey(run) {
+  return JSON.stringify(moveOptions(run).slice().sort((a, b) => a.id.localeCompare(b.id)));
+}
+
 function trial(i) {
   const teams = [1, 2].map(side => Teams.generate('gen9randombattle', {seed: seed(i, side)}).slice(0, 1));
   const actual = start(seed(i, 0), teams);
   const setup = JSON.stringify(publicSetup(actual));
+  const knownMoves = moveKey(actual);
   const primary = order(actual, 0);
-  const legal = actual.sim.request(0).active[0].moves.filter(m => !m.disabled).length;
+  const legal = moveOptions(actual).filter(m => !m.disabled).length;
   if (legal < 2) return {pair: i, status: 'one_move'};
   const alternate = order(actual, 0, false, primary);
-  const attacks = [primary, alternate];
+  const attacks = [primary, alternate].map(choice => `move ${moveOptions(actual)[Number(choice.slice(5)) - 1].id}`);
+  assert.notEqual(attacks[0], attacks[1]);
   const hypotheses = [];
   for (const world of candidates(publicSetup(actual))) {
     const proposed = [teams[0], [world.lead]];
     const run = start(seed(i, 0), proposed);
-    if (JSON.stringify(publicSetup(run)) !== setup) continue;
-    assert.equal(order(run, 0), primary);
-    assert.equal(order(run, 0, false, primary), alternate);
+    // Transform can reveal the same moves in a different order from the set library.
+    if (JSON.stringify(publicSetup(run)) !== setup || moveKey(run) !== knownMoves) continue;
     const mean = values(i, proposed, attacks, order(run, 1, true), 16)
       .map(rolls => rolls.reduce((sum, value) => sum + value, 0) / ROLLS);
     hypotheses.push({count: world.count, mean});
@@ -47,7 +56,15 @@ function trial(i) {
   return {pair: i, status: 'covered', attacks, candidates: hypotheses.length, map, mixture, truth};
 }
 
-const smoke = process.argv[2] === '--smoke';
-for (let i = 0; i < (smoke ? 8 : N); i++) {
-  console.log(JSON.stringify(trial(smoke ? N + i : i)));
+if (require.main === module) {
+  const mode = process.argv[2];
+  if (mode === '--incident') {
+    const row = trial(53);
+    assert.equal(row.status, 'covered');
+    assert.equal(row.attacks[0], 'move shadowball');
+  } else {
+    for (let i = 0; i < (mode === '--smoke' ? 8 : N); i++) {
+      console.log(JSON.stringify(trial(mode === '--smoke' ? N + i : i)));
+    }
+  }
 }

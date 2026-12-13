@@ -23,3 +23,13 @@ move selection pilot if the primary mean is at least 0.005, its lower bound
 exceeds zero, and the mixture's mean versus the heuristic exceeds zero.
 This test's payoff is immediate HP swing in a controlled lead duel. It
 provides no direct terminal win-rate estimate.
+
+## Transport repair before scoring
+
+The first attempt stopped at matchup 53 because Ditto copied the same
+moves in a different slot order in the real matchup and the set library.
+Both arms now submit the intended moves by ID. A hypothesis must also
+match the legal move list in the focal player's own request, ignoring
+slot order. After the incident reproduction, rerun the full fixed seed
+set with the original candidates, estimand, and advancement gate. The
+incomplete attempt is excluded from scoring.
