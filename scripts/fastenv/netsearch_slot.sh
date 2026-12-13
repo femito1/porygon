@@ -153,16 +153,20 @@ cat "$OUT/manifest.txt"
 
 # ---------------------------------------------------------------- servers and blocks
 if [ "$DRY" != 1 ]; then
-  log "pre-reading the Python environment"
-  SITE=$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
-  ENG_READ=$G/.engine-gen9; [ "$GEN" = 9 ] || ENG_READ=$SITE/poke_engine
-  timeout 1800 find "$SITE"/{torch,poke_env,websockets,numpy} "$ENG_READ" -type f \( -name '*.py' -o -name '*.so*' \) \
-    -print0 2>/dev/null | xargs -0 -P4 -n64 cat > /dev/null 2>&1 || true
+  if [ "${NS_PREREAD:-1}" = 1 ]; then
+    log "pre-reading the Python environment"
+    SITE=$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+    ENG_READ=$G/.engine-gen9; [ "$GEN" = 9 ] || ENG_READ=$SITE/poke_engine
+    timeout 1800 find "$SITE"/{torch,poke_env,websockets,numpy} "$ENG_READ" -type f \( -name '*.py' -o -name '*.so*' \) \
+      -print0 2>/dev/null | xargs -0 -P4 -n64 cat > /dev/null 2>&1 || true
+  fi
   if [ "$FP_MODE" = 1 ]; then
     [ -x "$FP_VENV/bin/python" ] || { log "no Foul Play venv $FP_VENV"; exit 1; }
     grep -q "patched for the Porygon benchmark" "$FP_DIR/fp/websocket_client.py" || { log "Foul Play's local login is not patched"; exit 1; }
-    timeout 1800 find "$FP_VENV" "$FP_DIR/fp" -type f \( -name '*.py' -o -name '*.so*' \) -print0 2>/dev/null |
-      xargs -0 -P4 -n64 cat > /dev/null 2>&1 || true
+    if [ "${NS_PREREAD:-1}" = 1 ]; then
+      timeout 1800 find "$FP_VENV" "$FP_DIR/fp" -type f \( -name '*.py' -o -name '*.so*' \) -print0 2>/dev/null |
+        xargs -0 -P4 -n64 cat > /dev/null 2>&1 || true
+    fi
   fi
   PORT=
   for ((p = 52008 + (${SLURM_JOB_ID:-$$} % 800) * 16, i = 0; i < 8; i++, p++)); do

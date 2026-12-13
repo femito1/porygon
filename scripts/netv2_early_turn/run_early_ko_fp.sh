@@ -41,7 +41,7 @@ run() {
         printf 'BLOCK_PAIRS=%s\nBLOCKS=1\nCONC=3\nMIN_CPUS=6\nFUTILITY=\nBLOCK_TIMEOUT_MIN=45\nCAPTURE_REPLAYS=1\n' "$pairs"
     } > "$out/plan.env"
     printf '%s\n' "$phase" > "$D/STATUS"
-    NS_SNAPSHOT=1 NS_ROOT="$C" NS_LOCAL="$stage/$phase-slot" \
+    NS_SNAPSHOT=1 NS_ROOT="$C" NS_LOCAL="$stage/$phase-slot" NS_PREREAD=0 \
       bash "$stage/code/scripts/fastenv/netsearch_slot.sh" "$out/plan.env" "$out" > "$out/slot.log" 2>&1
     test ! -e "$out/HARNESS_FAIL"
     test ! -e "$out/ITERS_MISMATCH"
