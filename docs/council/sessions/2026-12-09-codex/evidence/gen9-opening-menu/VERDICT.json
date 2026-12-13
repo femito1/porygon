@@ -1,0 +1,10 @@
+{
+  "seed": 8264873,
+  "games": 256,
+  "counts": {
+    "move": 177,
+    "move_with_alternative": 177,
+    "switch": 69,
+    "tera": 10
+  }
+}
