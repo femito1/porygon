@@ -61,3 +61,16 @@ verifying that changing an unrevealed opponent's item preserves the payload.
 Use `python -m scripts.netv2_early_turn.check_search_replay FIXTURE CHECKPOINT`
 to compare the replay with poke-env's live message handler. Both routes
 execute the actual search. [Registered trial](TURN5-LOOKAHEAD-PREREG.md).
+
+## Early knockouts against Foul Play
+
+The benchmark capture uses Showdown's accepted orders to reconstruct both
+views and check every early knockout label against the exact replay. The
+collection pilot counts direct knockouts before a selected move can be
+attempted. [Protocol](FOUL-PLAY-EARLY-KO-PREREG.md).
+
+`PORYGON_PS=/path/to/pinned/showdown node scripts/netv2_early_turn/test_free_entry.js`
+checks the proposed matched-replacement comparison. In a controlled battle,
+Lapras survives after a free entry and wins. Switching it in a turn earlier
+exposes it to an extra Earthquake and loses. The fixture shows how preventing
+an immediate knockout can give up the winning line.
