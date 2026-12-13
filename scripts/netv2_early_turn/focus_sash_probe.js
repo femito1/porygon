@@ -18,7 +18,7 @@ function start(seed, teams) {
   return {sim, streams};
 }
 
-function order({sim, streams}, side) {
+function order({sim, streams}, side, tieById = false) {
   const foe = `p${2 - side}a:`;
   const lead = streams[side].find(line => line.startsWith(`|switch|${foe}`));
   assert(lead, 'missing public lead');
@@ -27,6 +27,7 @@ function order({sim, streams}, side) {
   const own = sim.request(side).side.pokemon.find(mon => mon.active);
   const ownTypes = dex.species.get(own.details.split(',')[0]).types;
   let selected = null;
+  let selectedId = '';
   let best = -Infinity;
   sim.request(side).active[0].moves.forEach((slot, i) => {
     if (slot.disabled) return;
@@ -34,9 +35,10 @@ function order({sim, streams}, side) {
     const typeMod = dex.getImmunity(move.type, species.types) ? 2 ** dex.getEffectiveness(move.type, species.types) : 0;
     const value = move.basePower * typeMod * (ownTypes.includes(move.type) ? 1.5 : 1) *
       (move.accuracy === true ? 1 : move.accuracy / 100);
-    if (value > best) {
+    if (value > best || (tieById && value === best && slot.id < selectedId)) {
       best = value;
       selected = `move ${i + 1}`;
+      selectedId = slot.id;
     }
   });
   assert(selected, 'no legal turn-one move');
@@ -100,4 +102,5 @@ function main() {
   }
 }
 
-main();
+if (require.main === module) main();
+module.exports = {start, order, resolve};
