@@ -2,6 +2,7 @@
 # Run a collection pilot on the existing data allocation, from a registered source bundle.
 set -euo pipefail
 D=${1:?fresh run directory}
+ulimit -u "$(ulimit -Hu)"
 G=/vol/bitbucket/fr1226/gloria
 C=/vol/bitbucket/fr1226/porygon-ws-fastenv
 OLD=$C/council/early-search-fp-primary-gpu-gate-20261207
