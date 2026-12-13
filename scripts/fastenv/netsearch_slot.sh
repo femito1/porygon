@@ -174,8 +174,14 @@ fi
 
 start_server() {  # DIR SEED: a duplicate-battle server on $PORT logging to DIR/battles.jsonl
   local dir=$1 seed=$2 t
+  local -a replay_flags=()
+  if [ "${CAPTURE_REPLAYS:-0}" = 1 ]; then
+    mkdir -p "$dir/replays" || return 1
+    replay_flags=(--require "$CODE/scripts/fastenv/capture_bench_replays.js")
+  fi
   (cd "$PS" && spawn "$dir/server.pgid" env PORYGON_DUPLICATE="$seed" PORYGON_DUPLICATE_LOG="$dir/battles.jsonl" \
-     PORYGON_DUPLICATE_GROUP='^pa' node pokemon-showdown start --skip-build --no-security "$PORT" \
+     PORYGON_DUPLICATE_GROUP='^pa' PORYGON_REPLAY_DIR="$dir/replays" \
+     node "${replay_flags[@]}" pokemon-showdown start --skip-build --no-security "$PORT" \
      < /dev/null > "$dir/showdown.log" 2>&1; wait $!) &
   SERVER_W=$!
   SERVER_G=$(pgid_of "$dir/server.pgid" "$SERVER_W")
