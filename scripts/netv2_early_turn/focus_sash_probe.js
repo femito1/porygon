@@ -18,7 +18,7 @@ function start(seed, teams) {
   return {sim, streams};
 }
 
-function order({sim, streams}, side, tieById = false) {
+function order({sim, streams}, side, tieById = false, excluded = null) {
   const foe = `p${2 - side}a:`;
   const lead = streams[side].find(line => line.startsWith(`|switch|${foe}`));
   assert(lead, 'missing public lead');
@@ -30,14 +30,15 @@ function order({sim, streams}, side, tieById = false) {
   let selectedId = '';
   let best = -Infinity;
   sim.request(side).active[0].moves.forEach((slot, i) => {
-    if (slot.disabled) return;
+    const choice = `move ${i + 1}`;
+    if (slot.disabled || choice === excluded) return;
     const move = dex.moves.get(slot.id);
     const typeMod = dex.getImmunity(move.type, species.types) ? 2 ** dex.getEffectiveness(move.type, species.types) : 0;
     const value = move.basePower * typeMod * (ownTypes.includes(move.type) ? 1.5 : 1) *
       (move.accuracy === true ? 1 : move.accuracy / 100);
     if (value > best || (tieById && value === best && slot.id < selectedId)) {
       best = value;
-      selected = `move ${i + 1}`;
+      selected = choice;
       selectedId = slot.id;
     }
   });

@@ -82,10 +82,13 @@ function trial(i) {
   };
 }
 
-const smoke = process.argv[2] === '--smoke';
-const size = smoke ? 8 : N;
-for (let i = 0; i < size; i++) {
-  const result = trial(smoke ? N + i : i);
-  if (result.candidates) assert(result.truth.length === ROLLS);
-  console.log(JSON.stringify(result));
+if (require.main === module) {
+  const smoke = process.argv[2] === '--smoke';
+  const size = smoke ? 8 : N;
+  for (let i = 0; i < size; i++) {
+    const result = trial(smoke ? N + i : i);
+    if (result.candidates) assert(result.truth.length === ROLLS);
+    console.log(JSON.stringify(result));
+  }
 }
+module.exports = {publicSetup, candidates};
