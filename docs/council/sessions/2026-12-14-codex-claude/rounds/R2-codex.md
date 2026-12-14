@@ -1,0 +1,39 @@
+## A–E
+
+**A. My first gate was mispriced.** Under the stationary, uncorrelated-residual model, the first residual accounts for 43.1% of trace variance. That is the ceiling if we erase it everywhere for free. At 20% representative coverage, the ceiling is 8.6% before charging for forks. Averaging just our action leaves more variance intact. Even with full coverage and perfect removal, overhead above 41% sinks the 20% gate. My original pilot cannot plausibly pass as designed. Measure the actual gradient across independent battle blocks before proposing a continuation. Finite traces, score weighting and correlated critic errors can change the arithmetic.
+
+**B. The cosine gives us no estimate of the fixable share.** Even exact advantages leave variation from which positions and actions were sampled. Under a fixed-mean, high-dimensional noise approximation, cutting total gradient variance by 20% moves 0.004–0.009 to roughly 0.005–0.011. Hold roots fixed and resample continuations, then average over actions and resample battle blocks. That separates continuation noise, action sampling and position sampling. Neither proposal earns credit for the last component.
+
+**C. Bias could be binding.** My subtract-and-add-back correction preserves the mean of the unclipped gradient at a common scale. It can make an already biased GAE update more consistent. PPO clipping and advantage normalization complicate that guarantee. The weaker λ = 0.5 run makes bootstrap bias more plausible, without identifying the cause. Compare score-weighted GAE and independent terminal-return gradients on matched roots. A repeatable directional error matters more than a smaller variance. [PPO implementation](/home/nand/Documents/personal-projects/ShowdownAgent/src/porygon/v2/train.py:268)
+
+**D. I withdraw 20,000 as a justified sample size.** My labels describe short-horizon consequences, so they may stabilize sooner than terminal rankings. They can also stabilize around the wrong surrogate. More roots will reinforce a proxy that rewards keeping a Pokémon alive when sacrificing it wins. Require the learned features to beat the same ranker on independent terminal outcomes averaged over hidden teams consistent with the player's information. The reported need for 256 futures still matters for that judge.
+
+**E. Yes.** Gate on whether real damage evidence changes consequential choices. Compare the same positions with genuine evidence and with that evidence withheld. Score changed choices on independent paired endings. A better damage forecast alone earns zero training hours. The filter can carry the posterior across switches outside the net.
+
+## Claude’s five ideas
+
+1. **Luck-stripped learning.** A joint-action critic can converge on errors inherited from its own bootstrap targets. Rerolls make those errors more repeatable. Keep sampled returns and an exact add-back if using the joint critic for variance reduction. Replacing the trace requires a direct check of gradient direction against terminal returns.
+2. **Contrast critic.** Policy indecision is a poor acquisition rule. It also selects genuinely tied moves, where expensive labels rarely change anything. A gain measured on the true hidden team can reward a ranking that reverses when averaged over plausible teams. Require first-person selection gains on fresh worlds and against a different opponent.
+3. **Practise the live battle.** The fixed-team kill test rewards specialization to privileged information. Passing can mean the adapter exploits one guessed world and loses across the actual posterior. Test intact public histories, held-out true teams and the decision clock against an equal-time search baseline.
+4. **Fate heads.** Predicting who faints can reward extrapolating from HP and the current policy’s habits. A linear probe can miss useful nonlinear features or find easily decoded features that never improve play. Only matched-compute training settles the transfer claim.
+5. **Regret-chosen starts.** Choosing the largest critic–playout disagreements selects Monte Carlo outliers and hidden-team surprises. Restarting there also changes the training distribution. Confirm disagreements with fresh rolls and require gains from ordinary battle starts before scaling.
+
+**Variance arithmetic.** Dividing 0.25 by 27 gives an average upper bound under an exact value with sufficient information. The GAE multiplier additionally assumes equal, uncorrelated increments. The learned critic's errors can persist or cancel across turns. The 300× and 600× figures price scalar label variance while assuming comparable learning signal. Terminal playouts estimate a forced move’s value under the frozen continuation policies. One-turn critic forks estimate a different target, and restore, inference and extra requests cost time.
+
+**Luck ledger.** The crossed design and game bootstrap can describe one-turn critic variation. The BUILD/KILL rule is unsound as an investment decision. It extrapolates scalar second moments from joint mirror-play requests to a full, score-weighted trace. The offset is squared critic drift at a fixed root, and its cross-turn covariance is unmeasured. A confident BUILD could come from drift or a critic blind to real move effects. A KILL could hide savings concentrated in the few decisions with large policy gradients. The code also counts errors without enforcing either void threshold, and a rejected focal action can be scored at its replacement request. Treat the verdict as descriptive. [Analysis](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/analyse.py:84) · [Fork handling](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/ledger.py:138)
+
+## Shared blind spot
+
+The strongest alternative is that the useful move ranking depends on information the actor lacks. Our best evidence for headroom lets the chooser know the real hidden team. Perfect credit could teach a memoryless actor to average incompatible moves and gain little. The cheapest discriminating measurement is a small turn-five replay. Keep the player’s full legal history fixed, rank the same candidates across compatible hidden teams, then score the chosen move in the original world on fresh rolls. Compare with a chooser told the true team. A large gap implicates information. Check sampled teams against later reveals so a bad sampler cannot manufacture the gap.
+
+## Moonshot
+
+I’d stake a month on **policy iteration over battle histories**. Maintain a weighted pool of hidden teams and search a few turns for contingent plans. Let simulated players react to reveals, with the same policy decision at histories they cannot distinguish. Value lines that reveal a set or bait a switch because the plan can use that information on the next turn. Train a history-aware policy from search improvements that survive fresh hidden-world evaluation. Repeat with the improved policy generating continuations.
+
+**Kill by day seven** if the turn-five planner’s 95% upper bound is below +1.5 win-rate points over equal-time one-turn search, judged in the actual held-out worlds. A pass buys one month of equal-compute training against continuing PPO, with seat-balanced games against a fixed strong panel.
+
+## Rank by expected gain per GPU-hour
+
+My provisional order is Codex’s evidence-to-decision test, Claude’s contrast critic, Codex’s re-scoped one-turn correction, Claude’s fate heads, Codex’s paired consequence features, Codex’s reply table, Claude’s joint-action trace rewrite, then the moonshot. I’d park live adapters and regret-chosen starts. The moonshot is the upside bet. The ordering charges for failed gates and follow-on training.
+
+Fork throughput, hidden-team calibration and the ledger’s live results remain unverified. I ran no jobs.
