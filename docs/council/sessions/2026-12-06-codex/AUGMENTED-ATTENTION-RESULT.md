@@ -22,3 +22,16 @@ and final strength still require measurement.
 
 [Protocol](AUGMENTED-ATTENTION-PREREG.md)
 · [Timing and numerical checks](evidence/augmented-attention/)
+
+## Full-size follow-up protocol
+
+Repeat the float32 and BF16 biased-attention pair at the production
+learner shape of 40,960 transitions and three epochs. Use five
+paired timings, matching initial weights and random seeds.
+Compare the policies again with float32 inference after one
+matched warm-up update to distinguish the effect of changing
+training arithmetic from the inference precision difference.
+Use the same 512 fixture observations for the numerical check.
+A paired speed gain of at least 5% and post-update mean policy
+KL at most 0.0001 would warrant an end-to-end collector and
+learner comparison.

@@ -85,20 +85,22 @@ def compare(args, exact):
     net.compile_damage()
     initial = {name: value.detach().cpu().clone() for name, value in net.state_dict().items()}
     rng = np.random.default_rng(8264917)
-    data = synthetic_rollout(args.fixture, 8192, 9, rng)
+    data = synthetic_rollout(args.fixture, args.transitions, 9, rng)
     data["opp_cls"] = np.where(data["aux_opp_target"].sum(-1) > 0, data["aux_opp_target"].argmax(-1), -1)
     training = parse_args(["--format", "gen9randombattle", "--batch-size", "4096",
-                           "--micro-batch", "2048", "--n-epochs", "1", "--lr", "7e-5"])
+                           "--micro-batch", "2048", "--n-epochs", str(args.epochs), "--lr", "7e-5"])
     keys = model_keys(9)
-    observations = {key: torch.from_numpy(data[key][:512]).to(device) for key in keys}
-    mask = observations["action_mask"] > 0
-    methods = ("fp32", "bf16_bias", "augmented_flash")
-    predictions, times = {}, {name: [] for name in methods}
-    for name in methods:
+    obs = batch_to_tensors({key: data[key][:512] for key in keys}, device)
+    mask = obs["action_mask"] > 0
+    methods = ("fp32", "bf16_bias") if args.skip_flash else ("fp32", "bf16_bias", "augmented_flash")
+
+    def predict(name):
         net.eval()
         with mode(name), torch.inference_mode():
-            logits = net(batch_to_tensors({k: data[k][:512] for k in keys}, device), aux=False)["logits"]
-            predictions[name] = torch.log_softmax(logits.float(), -1)
+            return torch.log_softmax(net(obs, aux=False)["logits"].float(), -1)
+
+    predictions = {name: predict(name) for name in methods}
+    times = {name: [] for name in methods}
 
     def run(name, seed):
         net.load_state_dict(initial)
@@ -112,22 +114,30 @@ def compare(args, exact):
         assert np.isfinite(metrics["loss/total"])
         return time.perf_counter() - started
 
+    after_update = {}
     for name in methods:
         run(name, 8264917)
-    for i in range(3):
-        for name in methods[i:] + methods[:i]:
+        after_update[name] = predict("fp32")
+    for i in range(args.pairs):
+        rotation = i % len(methods)
+        for name in methods[rotation:] + methods[:rotation]:
             times[name].append(run(name, 8264918 + i))
+
+    def kl(ref, lp):
+        return float((ref.exp() * torch.where(mask, ref - lp, 0)).sum(-1).mean().item())
+
     ref = predictions["fp32"]
     probes = {}
     for name in methods[1:]:
         lp = predictions[name]
-        delta = torch.where(mask, ref - lp, 0)
-        probes[name] = {"kl_fp32_to_candidate": float((ref.exp() * delta).sum(-1).mean().item()),
+        probes[name] = {"kl_fp32_to_candidate": kl(ref, lp),
+                        "post_update_kl_using_fp32_inference": kl(after_update["fp32"], after_update[name]),
                         "greedy_disagreement": float((lp.argmax(-1) != ref.argmax(-1)).float().mean().item()),
                         "median_paired_speed_ratio": median(a / b for a, b in
                                                              zip(times["fp32"], times[name], strict=True))}
     return {"fp64_output_and_gradient_errors": exact, "gpu": torch.cuda.get_device_name(),
             "torch": torch.__version__, "seconds": times, "comparisons": probes,
+            "transitions": args.transitions, "epochs": args.epochs, "pairs": args.pairs,
             "compiled_damage": getattr(net, "_damage_compiled", None) is not None}
 
 
@@ -135,6 +145,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture")
     parser.add_argument("checkpoint")
+    parser.add_argument("--transitions", type=int, default=8192)
+    parser.add_argument("--epochs", type=int, default=1)
+    parser.add_argument("--pairs", type=int, default=3)
+    parser.add_argument("--skip-flash", action="store_true")
     args = parser.parse_args()
+    if args.transitions < 512 or min(args.epochs, args.pairs) < 1:
+        parser.error("require at least 512 samples and positive epochs and timing pairs")
     result = compare(args, exact_check())
     print(json.dumps(result, indent=2, allow_nan=False))
