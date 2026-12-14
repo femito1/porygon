@@ -1,0 +1,28 @@
+{
+  "originals": 512,
+  "selected_roots": 157,
+  "continuations": 2512,
+  "replacement": {
+    "used": 634,
+    "no_faint": 622
+  },
+  "terminal_scores_on_changed_roots": {
+    "stay": 572,
+    "switch": 537
+  },
+  "root_traps": 6,
+  "stay_minus_switch": {
+    "estimate": 0.008544921875,
+    "ci95": [
+      -0.003710016065345427,
+      0.020799859815345427
+    ]
+  },
+  "selected_roots_only": {
+    "estimate": 0.02786624203821656,
+    "ci95": [
+      -0.012021767257375436,
+      0.06775425133380855
+    ]
+  }
+}

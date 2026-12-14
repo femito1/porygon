@@ -1,0 +1,85 @@
+{
+  "verdict": "STOP",
+  "originals": 36,
+  "roots": 5,
+  "tera_roots": 4,
+  "reply_filtered_roots": 0,
+  "reply_filtered_tera_roots": 0,
+  "continuations": 40,
+  "counts_by_arm_for_all_roots": {
+    "score": [
+      {
+        "1": 14,
+        "0": 6
+      },
+      {
+        "1": 12,
+        "0": 8
+      }
+    ],
+    "loss_before_25": [
+      {
+        "0": 15,
+        "1": 5
+      },
+      {
+        "0": 16,
+        "1": 4
+      }
+    ],
+    "root_ko": [
+      {
+        "0": 20
+      },
+      {
+        "0": 20
+      }
+    ]
+  },
+  "all_originals_pp": {
+    "score": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "loss_before_25": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "root_ko": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "maximum_only_all_originals_pp": {
+    "score": {
+      "estimate": -1.3888888888888888,
+      "ci95": [
+        -4.73875529492236,
+        1.960977517144582
+      ]
+    },
+    "loss_before_25": {
+      "estimate": 0.6944444444444444,
+      "ci95": [
+        -0.666666666666667,
+        2.055555555555556
+      ]
+    },
+    "root_ko": {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}
