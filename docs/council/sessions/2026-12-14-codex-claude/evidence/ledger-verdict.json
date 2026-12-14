@@ -1,0 +1,140 @@
+{
+ "roots": 1265,
+ "games": 466,
+ "incomplete_roots": 2,
+ "errors": 128,
+ "components": {
+  "mine": 0.000484,
+  "theirs": 0.000869,
+  "interaction": 0.000194,
+  "dice": 0.002762,
+  "offset": 0.003861
+ },
+ "estimates": {
+  "one_turn_sd_points": [
+   9.0386,
+   [
+    8.407,
+    9.708
+   ]
+  ],
+  "share_mine": [
+   0.0593,
+   [
+    0.0448,
+    0.0774
+   ]
+  ],
+  "share_theirs": [
+   0.1063,
+   [
+    0.076,
+    0.1438
+   ]
+  ],
+  "share_interaction": [
+   0.0237,
+   [
+    0.0114,
+    0.037
+   ]
+  ],
+  "share_dice": [
+   0.3381,
+   [
+    0.2864,
+    0.3912
+   ]
+  ],
+  "share_offset": [
+   0.4726,
+   [
+    0.4052,
+    0.5395
+   ]
+  ],
+  "signal_share_of_gae": [
+   0.0256,
+   [
+    0.0193,
+    0.0334
+   ]
+  ],
+  "gain_perfect_joint_q": [
+   2.75,
+   [
+    2.3952,
+    3.2197
+   ]
+  ],
+  "gain_joint_q_4_rerolls": [
+   9.0827,
+   [
+    7.959,
+    10.5357
+   ]
+  ],
+  "gain_rerolls_only_4": [
+   1.3397,
+   [
+    1.2735,
+    1.4152
+   ]
+  ]
+ },
+ "by_turn": {
+  "1-5": {
+   "roots": 215,
+   "one_turn_sd_points": 7.302,
+   "share_mine": 0.076,
+   "share_theirs": 0.157,
+   "share_interaction": 0.017,
+   "share_dice": 0.225,
+   "share_offset": 0.525,
+   "signal_share_of_gae": 0.033,
+   "gain_perfect_joint_q": 3.886,
+   "gain_joint_q_4_rerolls": 11.258,
+   "gain_rerolls_only_4": 1.203
+  },
+  "6-12": {
+   "roots": 296,
+   "one_turn_sd_points": 8.283,
+   "share_mine": 0.064,
+   "share_theirs": 0.092,
+   "share_interaction": 0.033,
+   "share_dice": 0.25,
+   "share_offset": 0.561,
+   "signal_share_of_gae": 0.028,
+   "gain_perfect_joint_q": 3.606,
+   "gain_joint_q_4_rerolls": 11.091,
+   "gain_rerolls_only_4": 1.23
+  },
+  "13-20": {
+   "roots": 308,
+   "one_turn_sd_points": 8.507,
+   "share_mine": 0.06,
+   "share_theirs": 0.078,
+   "share_interaction": 0.031,
+   "share_dice": 0.393,
+   "share_offset": 0.439,
+   "signal_share_of_gae": 0.026,
+   "gain_perfect_joint_q": 2.39,
+   "gain_joint_q_4_rerolls": 8.071,
+   "gain_rerolls_only_4": 1.417
+  },
+  "21-999": {
+   "roots": 446,
+   "one_turn_sd_points": 10.512,
+   "share_mine": 0.053,
+   "share_theirs": 0.113,
+   "share_interaction": 0.018,
+   "share_dice": 0.376,
+   "share_offset": 0.439,
+   "signal_share_of_gae": 0.023,
+   "gain_perfect_joint_q": 2.505,
+   "gain_joint_q_4_rerolls": 8.545,
+   "gain_rerolls_only_4": 1.393
+  }
+ },
+ "decision": "BUILD"
+}
