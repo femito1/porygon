@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const readline = require('node:readline');
 const {TrackedBattle} = require('../netv2_early_turn/clone');
 const {submit} = require('../netv2_early_turn/pilot_host');
-const {Teams} = require('../../fastenv/js/ps');
+const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
 
 const FORMAT = 'gen9randombattle';
@@ -54,7 +54,7 @@ function handle(op, {id, seed, teamSeeds, root, choices}) {
   }
   if (op === 'fork') {
     const run = TrackedBattle.restore(roots.get(root));
-    run.sim.battle.resetRNG(seed);
+    run.sim.battle.prng = new PRNG(seed);  // resetRNG() also logs, which clears a trapped player's retry request
     games.set(id, {run, rounds: 0, retries: [0, 0]});
   }
   const game = games.get(id);

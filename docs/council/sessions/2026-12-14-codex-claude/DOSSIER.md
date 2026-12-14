@@ -31,7 +31,7 @@ misses). A battle lasts roughly 25 to 30 decisions per side. The goal is the str
 | Entropy schedules, EMA/SWA weights | null |
 | Twice-wider net from behaviour cloning; human data | null |
 | Dense Tera exploration targets; showing our own Tera | null, 50.7 and 50.65 |
-| Batch size geometry (K2) | killed. Cosine between two independent full-batch policy gradients ≈ 0.004 to 0.009; gradient clipped on 100% of steps |
+| Batch size geometry (K2) | killed. Cosine between two independent policy gradients: 0.0039 at 8,192 decisions, 0.0238 at 32,768 (corrected after round 4; first written as full batches); gradient clipped on 100% of steps at 8,192, never at 32,768 |
 | Privileged state critic (K4): small head on a frozen trunk, given a bag of the opponent's true set ids, fitted to the final result, offline | killed. Score-gradient error 26% worse than a fresh public head |
 | History tokens (K5), recurrent belief (K6) | killed at offline gates |
 | Information-set-consistent one-turn search (K1) | stopped, belief calibration failed |
