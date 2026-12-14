@@ -145,7 +145,8 @@ mirror() {  # status = the rsyncs'; pruning the local checkpoints (keep the 2 ne
   rsync -a "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
   { ls -t "$LOCAL"/run/checkpoints/*.pt 2>/dev/null || true; } | tail -n +3 | xargs -r rm -f
 }
-( while sleep 600; do mirror || echo "$(date -u +%T) mirror FAILED" >&2; done ) &
+# "|| true": when the shared disk is over quota, writing to this log fails too and set -e would end the loop (2026-12-14)
+( while sleep 600; do mirror || echo "$(date -u +%T) mirror FAILED" >&2 || true; done ) &
 MIRROR=$!
 # watchdog: if train.log is silent for 45 min (an eval takes ~10), requeue: the job restarts from its newest checkpoint
 ( while sleep 300; do
@@ -179,7 +180,7 @@ while true; do
   RC=0
   while kill -0 "$TRAIN" 2>/dev/null; do wait "$TRAIN" && RC=0 || RC=$?; done
   if [ "$STOPPED" = 0 ] && [ -f "$RUNS/restart" ] && { [ -f "$LOCAL/run/final_model.pt" ] || ls "$LOCAL"/run/*/final_model.pt > /dev/null 2>&1; }; then
-    rm -f "$RUNS/restart"
+    rm -f "$RUNS/restart" || true  # over quota, rm fails on closing the log after removing the flag
     [ -f netv2.env ] && source netv2.env
     LATEST=$LOCAL/run/final_model.pt
     [ -f "$LATEST" ] || LATEST=$(ls -t "$LOCAL"/run/*/final_model.pt 2>/dev/null | head -n 1 || true)

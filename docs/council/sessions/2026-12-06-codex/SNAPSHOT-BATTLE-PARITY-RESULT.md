@@ -24,4 +24,20 @@ untimed load of each kind. Every restored weight must be float32, every
 buffer must be equal, and every weight must equal the rounded original. The
 method passes if the median compact load takes at most 10% longer.
 
+### Result
+
+**Pass.** Compact files loaded in a median 52.2 ms against 55.4 ms for the
+originals (median paired ratio 0.94). All weight and buffer checks held for
+the 64 snapshots. [Timings](evidence/snapshot-load-time/RESULT.json)
+
+## Deployed to G9q, 2026-12-14 20:15 to 20:19 UTC
+
+The 1,579 oldest of 1,707 snapshots in G9q's live pool were converted in
+place. The tool is `scripts/compact_snapshot_pool.py`. This freed 18.4 GB.
+Memory that the kernel cannot reclaim fell from 89.5 to 70.0 GB, with a
+limit of 103 GB. The trainer kept running. Every original is kept in
+`council/resume-20261214/compact/g9q-originals` on shared storage. The next
+G9q job starts from the compact pool. Snapshots saved after this date are
+full size, so the tool needs to run again every few weeks.
+
 [Protocol](SNAPSHOT-BATTLE-PARITY-PREREG.md) · [Evidence](evidence/snapshot-battle-parity)
