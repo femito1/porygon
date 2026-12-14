@@ -1,0 +1,41 @@
+{
+    "fp64_output_and_gradient_errors": [
+        8.881784197001252e-16,
+        5.773159728050814e-15,
+        7.549516567451064e-15,
+        1.7763568394002505e-15,
+        1.1546319456101628e-14
+    ],
+    "gpu": "NVIDIA A16",
+    "torch": "2.14.1+cu126",
+    "seconds": {
+        "fp32": [
+            2.635743959341198,
+            2.639435986056924,
+            2.6745648947544396
+        ],
+        "bf16_bias": [
+            2.355384787078947,
+            2.3560033752582967,
+            2.3606465798802674
+        ],
+        "augmented_flash": [
+            2.7514076232910156,
+            2.7517772507853806,
+            2.7514638011343777
+        ]
+    },
+    "comparisons": {
+        "bf16_bias": {
+            "kl_fp32_to_candidate": 1.6884081560419872e-05,
+            "greedy_disagreement": 0.0,
+            "median_paired_speed_ratio": 1.1203022940353613
+        },
+        "augmented_flash": {
+            "kl_fp32_to_candidate": 2.052178570011165e-05,
+            "greedy_disagreement": 0.0,
+            "median_paired_speed_ratio": 0.9591750150938294
+        }
+    },
+    "compiled_damage": true
+}
