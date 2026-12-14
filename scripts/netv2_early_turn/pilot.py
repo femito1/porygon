@@ -146,7 +146,7 @@ def headroom_root(host, nets, args, state, raw):
     return candidates, opponent_orders(host, nets[1], args, state), features
 
 
-def play(host, nets, device, initial, pick_rng, on_root, finish):
+def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=None):
     states = initial
     rejects = {state["id"]: 0 for state in states}
     root_traps = {state["id"]: state.get("root_traps", []) for state in states}
@@ -167,7 +167,11 @@ def play(host, nets, device, initial, pick_rng, on_root, finish):
                        for game_id, state in active.items() for decision in state["decisions"]
                        if decision["side"] == side]
             if entries:
-                for game_id, action, alternate in choose(net, host.fields, entries, pick_rng, device):
+                streams = pick_rng if request_rng is None else {
+                    (game_id, side): request_rng(game_id, side, active[game_id]["turn"], obs)
+                    for game_id, _, obs in entries
+                }
+                for game_id, action, alternate in choose(net, host.fields, entries, streams, device):
                     actions[game_id].append(action)
                     if side == 0:
                         alternatives[game_id] = alternate

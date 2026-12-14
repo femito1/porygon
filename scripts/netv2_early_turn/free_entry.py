@@ -24,6 +24,24 @@ def eligible(screen):
     return screen["hp"] <= HP_LIMIT and 6 <= screen["stay"] < 10 and screen["switch"] is not None
 
 
+def request_stream(seed):
+    from porygon.v2.spec import FIELD_NUM
+    from scripts.netv2_early_turn.pilot import rng
+
+    force_switch = FIELD_NUM.index("force_switch")
+    ordinal = Counter()
+
+    def stream(branch_id, side, turn, obs):
+        game, root, rep, _ = map(int, branch_id.split(":"))
+        forced = int(bool(obs["field_num"][force_switch]))
+        key = branch_id, side, turn, forced
+        attempt = ordinal[key]
+        ordinal[key] += 1
+        return rng(seed, 8, game, root, rep, side, turn, forced, attempt)
+
+    return stream
+
+
 def collect(args, host, nets, emit):
     import numpy as np
 
@@ -81,17 +99,20 @@ def collect(args, host, nets, emit):
     for batch in chunks(branches, args.batch):
         inputs = {b["id"]: b for b in batch}
         streams = {}
-        for key in inputs:
-            game, turn, rep, _ = map(int, key.split(":"))
-            for side in (0, 1):
-                streams[key, side] = rng(args.seed, 3, game, turn, rep, side)
+        coupling = request_stream(args.seed) if args.request_rng else None
+        if coupling is None:
+            for key in inputs:
+                game, turn, rep, _ = map(int, key.split(":"))
+                for side in (0, 1):
+                    streams[key, side] = rng(args.seed, 3, game, turn, rep, side)
 
         def finish(state):
             branch = inputs[state["id"]]
             emit({"kind": "continuation", **state, "root_seed": branch["seed"],
                   "root_choices": branch["choices"], "replacement": branch.get("replacement")})
 
-        play(host, nets, args.device, host.call("fork", batch=batch), streams, unexpected_root, finish)
+        play(host, nets, args.device, host.call("fork", batch=batch), streams, unexpected_root, finish,
+             request_rng=coupling)
     emit({"kind": "end", "games": args.games, "continuations": len(branches)})
 
 
@@ -173,6 +194,7 @@ def main():
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--tactical-features", action="store_true")
+    parser.add_argument("--request-rng", action="store_true", help="Pair policy RNG by turn and request type")
     args = parser.parse_args()
     if args.audit:
         open_file = gzip.open if args.audit.suffix == ".gz" else open
@@ -203,7 +225,8 @@ def main():
 
         emit({"kind": "config", "seed": args.seed, "games": args.games, "replicates": args.replicates,
               "hp_limit": HP_LIMIT, "sha256": [hashes[path] for path in paths],
-              **({"tactical_features": True} if args.tactical_features else {})})
+              **({"tactical_features": True} if args.tactical_features else {}),
+              **({"request_rng": True} if args.request_rng else {})})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
             try:
