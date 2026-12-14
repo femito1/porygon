@@ -1,0 +1,1280 @@
+{
+  "G9q": {
+    "gpu": "A30",
+    "job": "1581594",
+    "start": "2026-12-14T14:58:48Z",
+    "finish": "2026-12-14T15:15:36Z",
+    "updates": 40,
+    "decisions": 1719447,
+    "wall_seconds": 1008.0,
+    "learner_seconds": 431.8,
+    "learner_wall_share": 0.4283730158730159,
+    "end_to_end_decisions_per_s": 1705.8005952380952,
+    "median_logged_games_per_s": 32.925,
+    "gpu_hours_per_100m_at_observed_rate": 16.2843053609678,
+    "rows": [
+      {
+        "utc": "2026-12-14T14:58:48Z",
+        "update": 114775,
+        "step": 4933071456,
+        "decisions": 42996,
+        "logged_sps": 1621,
+        "collector_sps": 2745,
+        "logged_games_per_s": 29.83,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T14:59:13Z",
+        "update": 114776,
+        "step": 4933114344,
+        "decisions": 42888,
+        "logged_sps": 1740,
+        "collector_sps": 3102,
+        "logged_games_per_s": 30.71,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T14:59:39Z",
+        "update": 114777,
+        "step": 4933157165,
+        "decisions": 42821,
+        "logged_sps": 1686,
+        "collector_sps": 2951,
+        "logged_games_per_s": 33.0,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T15:00:03Z",
+        "update": 114778,
+        "step": 4933200009,
+        "decisions": 42844,
+        "logged_sps": 1719,
+        "collector_sps": 3037,
+        "logged_games_per_s": 31.38,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:00:27Z",
+        "update": 114779,
+        "step": 4933242882,
+        "decisions": 42873,
+        "logged_sps": 1840,
+        "collector_sps": 3396,
+        "logged_games_per_s": 34.5,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:00:53Z",
+        "update": 114780,
+        "step": 4933285894,
+        "decisions": 43012,
+        "logged_sps": 1614,
+        "collector_sps": 2687,
+        "logged_games_per_s": 30.22,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:01:21Z",
+        "update": 114781,
+        "step": 4933329032,
+        "decisions": 43138,
+        "logged_sps": 1689,
+        "collector_sps": 2910,
+        "logged_games_per_s": 30.31,
+        "learner_seconds": 12.4
+      },
+      {
+        "utc": "2026-12-14T15:01:46Z",
+        "update": 114782,
+        "step": 4933371972,
+        "decisions": 42940,
+        "logged_sps": 1598,
+        "collector_sps": 2992,
+        "logged_games_per_s": 30.22,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:02:10Z",
+        "update": 114783,
+        "step": 4933414872,
+        "decisions": 42900,
+        "logged_sps": 1780,
+        "collector_sps": 3201,
+        "logged_games_per_s": 33.93,
+        "learner_seconds": 10.4
+      },
+      {
+        "utc": "2026-12-14T15:02:36Z",
+        "update": 114784,
+        "step": 4933457818,
+        "decisions": 42946,
+        "logged_sps": 1623,
+        "collector_sps": 2681,
+        "logged_games_per_s": 29.93,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:03:02Z",
+        "update": 114785,
+        "step": 4933500696,
+        "decisions": 42878,
+        "logged_sps": 1703,
+        "collector_sps": 2974,
+        "logged_games_per_s": 33.24,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T15:03:26Z",
+        "update": 114786,
+        "step": 4933543661,
+        "decisions": 42965,
+        "logged_sps": 1748,
+        "collector_sps": 3127,
+        "logged_games_per_s": 31.86,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T15:03:51Z",
+        "update": 114787,
+        "step": 4933586706,
+        "decisions": 43045,
+        "logged_sps": 1765,
+        "collector_sps": 3185,
+        "logged_games_per_s": 33.02,
+        "learner_seconds": 10.9
+      },
+      {
+        "utc": "2026-12-14T15:04:15Z",
+        "update": 114788,
+        "step": 4933629566,
+        "decisions": 42860,
+        "logged_sps": 1715,
+        "collector_sps": 3062,
+        "logged_games_per_s": 33.37,
+        "learner_seconds": 10.4
+      },
+      {
+        "utc": "2026-12-14T15:04:41Z",
+        "update": 114789,
+        "step": 4933672336,
+        "decisions": 42770,
+        "logged_sps": 1718,
+        "collector_sps": 2961,
+        "logged_games_per_s": 32.13,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:05:06Z",
+        "update": 114790,
+        "step": 4933715179,
+        "decisions": 42843,
+        "logged_sps": 1650,
+        "collector_sps": 2893,
+        "logged_games_per_s": 31.66,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:05:32Z",
+        "update": 114791,
+        "step": 4933758048,
+        "decisions": 42869,
+        "logged_sps": 1721,
+        "collector_sps": 3003,
+        "logged_games_per_s": 33.29,
+        "learner_seconds": 11.9
+      },
+      {
+        "utc": "2026-12-14T15:05:57Z",
+        "update": 114792,
+        "step": 4933801917,
+        "decisions": 43869,
+        "logged_sps": 1685,
+        "collector_sps": 3131,
+        "logged_games_per_s": 31.81,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:06:21Z",
+        "update": 114793,
+        "step": 4933844726,
+        "decisions": 42809,
+        "logged_sps": 1802,
+        "collector_sps": 3303,
+        "logged_games_per_s": 34.9,
+        "learner_seconds": 10.5
+      },
+      {
+        "utc": "2026-12-14T15:06:47Z",
+        "update": 114794,
+        "step": 4933887555,
+        "decisions": 42829,
+        "logged_sps": 1663,
+        "collector_sps": 2826,
+        "logged_games_per_s": 31.49,
+        "learner_seconds": 10.5
+      },
+      {
+        "utc": "2026-12-14T15:07:11Z",
+        "update": 114795,
+        "step": 4933930398,
+        "decisions": 42843,
+        "logged_sps": 1781,
+        "collector_sps": 3180,
+        "logged_games_per_s": 32.93,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:07:34Z",
+        "update": 114796,
+        "step": 4933973176,
+        "decisions": 42778,
+        "logged_sps": 1828,
+        "collector_sps": 3366,
+        "logged_games_per_s": 35.81,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:07:58Z",
+        "update": 114797,
+        "step": 4934016161,
+        "decisions": 42985,
+        "logged_sps": 1752,
+        "collector_sps": 3111,
+        "logged_games_per_s": 33.43,
+        "learner_seconds": 10.4
+      },
+      {
+        "utc": "2026-12-14T15:08:23Z",
+        "update": 114798,
+        "step": 4934059158,
+        "decisions": 42997,
+        "logged_sps": 1774,
+        "collector_sps": 3132,
+        "logged_games_per_s": 34.28,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:08:50Z",
+        "update": 114799,
+        "step": 4934102461,
+        "decisions": 43303,
+        "logged_sps": 1591,
+        "collector_sps": 2628,
+        "logged_games_per_s": 30.54,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:09:15Z",
+        "update": 114800,
+        "step": 4934145269,
+        "decisions": 42808,
+        "logged_sps": 1723,
+        "collector_sps": 3051,
+        "logged_games_per_s": 34.99,
+        "learner_seconds": 10.4
+      },
+      {
+        "utc": "2026-12-14T15:09:41Z",
+        "update": 114801,
+        "step": 4934188089,
+        "decisions": 42820,
+        "logged_sps": 1743,
+        "collector_sps": 3037,
+        "logged_games_per_s": 32.94,
+        "learner_seconds": 11.9
+      },
+      {
+        "utc": "2026-12-14T15:10:06Z",
+        "update": 114802,
+        "step": 4934230911,
+        "decisions": 42822,
+        "logged_sps": 1620,
+        "collector_sps": 2953,
+        "logged_games_per_s": 31.33,
+        "learner_seconds": 10.3
+      },
+      {
+        "utc": "2026-12-14T15:10:34Z",
+        "update": 114803,
+        "step": 4934274648,
+        "decisions": 43737,
+        "logged_sps": 1581,
+        "collector_sps": 2535,
+        "logged_games_per_s": 31.16,
+        "learner_seconds": 10.9
+      },
+      {
+        "utc": "2026-12-14T15:10:58Z",
+        "update": 114804,
+        "step": 4934318192,
+        "decisions": 43544,
+        "logged_sps": 1766,
+        "collector_sps": 3176,
+        "logged_games_per_s": 34.27,
+        "learner_seconds": 10.8
+      },
+      {
+        "utc": "2026-12-14T15:11:24Z",
+        "update": 114805,
+        "step": 4934361426,
+        "decisions": 43234,
+        "logged_sps": 1692,
+        "collector_sps": 2939,
+        "logged_games_per_s": 33.54,
+        "learner_seconds": 10.9
+      },
+      {
+        "utc": "2026-12-14T15:11:49Z",
+        "update": 114806,
+        "step": 4934404187,
+        "decisions": 42761,
+        "logged_sps": 1669,
+        "collector_sps": 2913,
+        "logged_games_per_s": 31.38,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:12:16Z",
+        "update": 114807,
+        "step": 4934447689,
+        "decisions": 43502,
+        "logged_sps": 1632,
+        "collector_sps": 2732,
+        "logged_games_per_s": 30.99,
+        "learner_seconds": 11.0
+      },
+      {
+        "utc": "2026-12-14T15:12:41Z",
+        "update": 114808,
+        "step": 4934490502,
+        "decisions": 42813,
+        "logged_sps": 1740,
+        "collector_sps": 3158,
+        "logged_games_per_s": 33.44,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:13:05Z",
+        "update": 114809,
+        "step": 4934533414,
+        "decisions": 42912,
+        "logged_sps": 1788,
+        "collector_sps": 3234,
+        "logged_games_per_s": 32.92,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:13:30Z",
+        "update": 114810,
+        "step": 4934576286,
+        "decisions": 42872,
+        "logged_sps": 1722,
+        "collector_sps": 3012,
+        "logged_games_per_s": 32.53,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:13:57Z",
+        "update": 114811,
+        "step": 4934619158,
+        "decisions": 42872,
+        "logged_sps": 1672,
+        "collector_sps": 2885,
+        "logged_games_per_s": 33.31,
+        "learner_seconds": 12.1
+      },
+      {
+        "utc": "2026-12-14T15:14:23Z",
+        "update": 114812,
+        "step": 4934662158,
+        "decisions": 43000,
+        "logged_sps": 1520,
+        "collector_sps": 2674,
+        "logged_games_per_s": 27.99,
+        "learner_seconds": 10.5
+      },
+      {
+        "utc": "2026-12-14T15:14:47Z",
+        "update": 114813,
+        "step": 4934704947,
+        "decisions": 42789,
+        "logged_sps": 1801,
+        "collector_sps": 3251,
+        "logged_games_per_s": 34.01,
+        "learner_seconds": 10.7
+      },
+      {
+        "utc": "2026-12-14T15:15:12Z",
+        "update": 114814,
+        "step": 4934747917,
+        "decisions": 42970,
+        "logged_sps": 1771,
+        "collector_sps": 3188,
+        "logged_games_per_s": 33.47,
+        "learner_seconds": 10.6
+      },
+      {
+        "utc": "2026-12-14T15:15:36Z",
+        "update": 114815,
+        "step": 4934790903,
+        "decisions": 42986,
+        "logged_sps": 1752,
+        "collector_sps": 3208,
+        "logged_games_per_s": 32.24,
+        "learner_seconds": 10.8
+      }
+    ]
+  },
+  "G9P4": {
+    "gpu": "A40",
+    "job": "1577909",
+    "start": "2026-12-14T14:57:58Z",
+    "finish": "2026-12-14T15:15:17Z",
+    "updates": 40,
+    "decisions": 1663456,
+    "wall_seconds": 1039.0,
+    "learner_seconds": 459.0,
+    "learner_wall_share": 0.44177093358999037,
+    "end_to_end_decisions_per_s": 1601.0163618864292,
+    "median_logged_games_per_s": 31.509999999999998,
+    "gpu_hours_per_100m_at_observed_rate": 17.350089879811133,
+    "rows": [
+      {
+        "utc": "2026-12-14T14:57:58Z",
+        "update": 67620,
+        "step": 2811749684,
+        "decisions": 41568,
+        "logged_sps": 1635,
+        "collector_sps": 2929,
+        "logged_games_per_s": 32.06,
+        "learner_seconds": 11.0
+      },
+      {
+        "utc": "2026-12-14T14:58:26Z",
+        "update": 67621,
+        "step": 2811791202,
+        "decisions": 41518,
+        "logged_sps": 1618,
+        "collector_sps": 2855,
+        "logged_games_per_s": 31.45,
+        "learner_seconds": 13.0
+      },
+      {
+        "utc": "2026-12-14T14:58:52Z",
+        "update": 67622,
+        "step": 2811832673,
+        "decisions": 41471,
+        "logged_sps": 1504,
+        "collector_sps": 2858,
+        "logged_games_per_s": 29.19,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T14:59:18Z",
+        "update": 67623,
+        "step": 2811874247,
+        "decisions": 41574,
+        "logged_sps": 1604,
+        "collector_sps": 2912,
+        "logged_games_per_s": 31.28,
+        "learner_seconds": 11.3
+      },
+      {
+        "utc": "2026-12-14T14:59:43Z",
+        "update": 67624,
+        "step": 2811915782,
+        "decisions": 41535,
+        "logged_sps": 1652,
+        "collector_sps": 3010,
+        "logged_games_per_s": 32.42,
+        "learner_seconds": 11.3
+      },
+      {
+        "utc": "2026-12-14T15:00:09Z",
+        "update": 67625,
+        "step": 2811957291,
+        "decisions": 41509,
+        "logged_sps": 1630,
+        "collector_sps": 2934,
+        "logged_games_per_s": 31.05,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T15:00:34Z",
+        "update": 67626,
+        "step": 2811998861,
+        "decisions": 41570,
+        "logged_sps": 1638,
+        "collector_sps": 3001,
+        "logged_games_per_s": 32.12,
+        "learner_seconds": 11.3
+      },
+      {
+        "utc": "2026-12-14T15:00:59Z",
+        "update": 67627,
+        "step": 2812040615,
+        "decisions": 41754,
+        "logged_sps": 1656,
+        "collector_sps": 3017,
+        "logged_games_per_s": 32.47,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T15:01:24Z",
+        "update": 67628,
+        "step": 2812082325,
+        "decisions": 41710,
+        "logged_sps": 1648,
+        "collector_sps": 3030,
+        "logged_games_per_s": 31.2,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:01:49Z",
+        "update": 67629,
+        "step": 2812123980,
+        "decisions": 41655,
+        "logged_sps": 1650,
+        "collector_sps": 3030,
+        "logged_games_per_s": 31.53,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:02:15Z",
+        "update": 67630,
+        "step": 2812165579,
+        "decisions": 41599,
+        "logged_sps": 1651,
+        "collector_sps": 2980,
+        "logged_games_per_s": 32.42,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:02:42Z",
+        "update": 67631,
+        "step": 2812207183,
+        "decisions": 41604,
+        "logged_sps": 1635,
+        "collector_sps": 2970,
+        "logged_games_per_s": 32.3,
+        "learner_seconds": 12.6
+      },
+      {
+        "utc": "2026-12-14T15:03:08Z",
+        "update": 67632,
+        "step": 2812248820,
+        "decisions": 41637,
+        "logged_sps": 1488,
+        "collector_sps": 2729,
+        "logged_games_per_s": 28.74,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:03:33Z",
+        "update": 67633,
+        "step": 2812290323,
+        "decisions": 41503,
+        "logged_sps": 1622,
+        "collector_sps": 2948,
+        "logged_games_per_s": 30.83,
+        "learner_seconds": 11.0
+      },
+      {
+        "utc": "2026-12-14T15:04:00Z",
+        "update": 67634,
+        "step": 2812332001,
+        "decisions": 41678,
+        "logged_sps": 1634,
+        "collector_sps": 2880,
+        "logged_games_per_s": 32.22,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T15:04:25Z",
+        "update": 67635,
+        "step": 2812373500,
+        "decisions": 41499,
+        "logged_sps": 1610,
+        "collector_sps": 2926,
+        "logged_games_per_s": 31.0,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:04:50Z",
+        "update": 67636,
+        "step": 2812415095,
+        "decisions": 41595,
+        "logged_sps": 1642,
+        "collector_sps": 2950,
+        "logged_games_per_s": 32.33,
+        "learner_seconds": 10.9
+      },
+      {
+        "utc": "2026-12-14T15:05:16Z",
+        "update": 67637,
+        "step": 2812456800,
+        "decisions": 41705,
+        "logged_sps": 1657,
+        "collector_sps": 2945,
+        "logged_games_per_s": 31.99,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:05:41Z",
+        "update": 67638,
+        "step": 2812498309,
+        "decisions": 41509,
+        "logged_sps": 1616,
+        "collector_sps": 2921,
+        "logged_games_per_s": 31.34,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:06:07Z",
+        "update": 67639,
+        "step": 2812539812,
+        "decisions": 41503,
+        "logged_sps": 1614,
+        "collector_sps": 2917,
+        "logged_games_per_s": 32.09,
+        "learner_seconds": 11.1
+      },
+      {
+        "utc": "2026-12-14T15:06:33Z",
+        "update": 67640,
+        "step": 2812581570,
+        "decisions": 41758,
+        "logged_sps": 1615,
+        "collector_sps": 2852,
+        "logged_games_per_s": 32.14,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:07:01Z",
+        "update": 67641,
+        "step": 2812623255,
+        "decisions": 41685,
+        "logged_sps": 1601,
+        "collector_sps": 2864,
+        "logged_games_per_s": 30.75,
+        "learner_seconds": 12.9
+      },
+      {
+        "utc": "2026-12-14T15:07:27Z",
+        "update": 67642,
+        "step": 2812664888,
+        "decisions": 41633,
+        "logged_sps": 1505,
+        "collector_sps": 2843,
+        "logged_games_per_s": 28.99,
+        "learner_seconds": 11.6
+      },
+      {
+        "utc": "2026-12-14T15:07:53Z",
+        "update": 67643,
+        "step": 2812706469,
+        "decisions": 41581,
+        "logged_sps": 1581,
+        "collector_sps": 2845,
+        "logged_games_per_s": 31.86,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T15:08:19Z",
+        "update": 67644,
+        "step": 2812748124,
+        "decisions": 41655,
+        "logged_sps": 1587,
+        "collector_sps": 2841,
+        "logged_games_per_s": 31.02,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:08:46Z",
+        "update": 67645,
+        "step": 2812789699,
+        "decisions": 41575,
+        "logged_sps": 1542,
+        "collector_sps": 2650,
+        "logged_games_per_s": 30.41,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:09:12Z",
+        "update": 67646,
+        "step": 2812831339,
+        "decisions": 41640,
+        "logged_sps": 1589,
+        "collector_sps": 2832,
+        "logged_games_per_s": 31.17,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:09:39Z",
+        "update": 67647,
+        "step": 2812873009,
+        "decisions": 41670,
+        "logged_sps": 1565,
+        "collector_sps": 2744,
+        "logged_games_per_s": 31.37,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:10:06Z",
+        "update": 67648,
+        "step": 2812914502,
+        "decisions": 41493,
+        "logged_sps": 1555,
+        "collector_sps": 2735,
+        "logged_games_per_s": 31.49,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:10:32Z",
+        "update": 67649,
+        "step": 2812955997,
+        "decisions": 41495,
+        "logged_sps": 1581,
+        "collector_sps": 2821,
+        "logged_games_per_s": 32.74,
+        "learner_seconds": 11.6
+      },
+      {
+        "utc": "2026-12-14T15:10:58Z",
+        "update": 67650,
+        "step": 2812997637,
+        "decisions": 41640,
+        "logged_sps": 1590,
+        "collector_sps": 2869,
+        "logged_games_per_s": 32.47,
+        "learner_seconds": 11.3
+      },
+      {
+        "utc": "2026-12-14T15:11:25Z",
+        "update": 67651,
+        "step": 2813039147,
+        "decisions": 41510,
+        "logged_sps": 1595,
+        "collector_sps": 2837,
+        "logged_games_per_s": 31.05,
+        "learner_seconds": 12.7
+      },
+      {
+        "utc": "2026-12-14T15:11:51Z",
+        "update": 67652,
+        "step": 2813080607,
+        "decisions": 41460,
+        "logged_sps": 1525,
+        "collector_sps": 2880,
+        "logged_games_per_s": 30.57,
+        "learner_seconds": 11.4
+      },
+      {
+        "utc": "2026-12-14T15:12:17Z",
+        "update": 67653,
+        "step": 2813122118,
+        "decisions": 41511,
+        "logged_sps": 1605,
+        "collector_sps": 2891,
+        "logged_games_per_s": 32.44,
+        "learner_seconds": 11.1
+      },
+      {
+        "utc": "2026-12-14T15:12:42Z",
+        "update": 67654,
+        "step": 2813163666,
+        "decisions": 41548,
+        "logged_sps": 1635,
+        "collector_sps": 2911,
+        "logged_games_per_s": 32.51,
+        "learner_seconds": 11.3
+      },
+      {
+        "utc": "2026-12-14T15:13:08Z",
+        "update": 67655,
+        "step": 2813205271,
+        "decisions": 41605,
+        "logged_sps": 1632,
+        "collector_sps": 2940,
+        "logged_games_per_s": 32.35,
+        "learner_seconds": 11.5
+      },
+      {
+        "utc": "2026-12-14T15:13:34Z",
+        "update": 67656,
+        "step": 2813246933,
+        "decisions": 41662,
+        "logged_sps": 1612,
+        "collector_sps": 2913,
+        "logged_games_per_s": 31.04,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:13:59Z",
+        "update": 67657,
+        "step": 2813288410,
+        "decisions": 41477,
+        "logged_sps": 1646,
+        "collector_sps": 2978,
+        "logged_games_per_s": 32.86,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:14:25Z",
+        "update": 67658,
+        "step": 2813330008,
+        "decisions": 41598,
+        "logged_sps": 1570,
+        "collector_sps": 2736,
+        "logged_games_per_s": 30.38,
+        "learner_seconds": 10.9
+      },
+      {
+        "utc": "2026-12-14T15:14:51Z",
+        "update": 67659,
+        "step": 2813371562,
+        "decisions": 41554,
+        "logged_sps": 1637,
+        "collector_sps": 2889,
+        "logged_games_per_s": 33.05,
+        "learner_seconds": 11.2
+      },
+      {
+        "utc": "2026-12-14T15:15:17Z",
+        "update": 67660,
+        "step": 2813413140,
+        "decisions": 41578,
+        "logged_sps": 1623,
+        "collector_sps": 2905,
+        "logged_games_per_s": 32.24,
+        "learner_seconds": 11.5
+      }
+    ]
+  },
+  "R1bF": {
+    "gpu": "T4",
+    "job": "1580266",
+    "start": "2026-12-14T13:58:21Z",
+    "finish": "2026-12-14T15:13:56Z",
+    "updates": 40,
+    "decisions": 1670130,
+    "wall_seconds": 4535.0,
+    "learner_seconds": 1135.5,
+    "learner_wall_share": 0.2503858875413451,
+    "end_to_end_decisions_per_s": 368.27563395810364,
+    "median_logged_games_per_s": 5.43,
+    "gpu_hours_per_100m_at_observed_rate": 75.42659686504776,
+    "rows": [
+      {
+        "utc": "2026-12-14T13:58:21Z",
+        "update": 31467,
+        "step": 1311772719,
+        "decisions": 41670,
+        "logged_sps": 449,
+        "collector_sps": 643,
+        "logged_games_per_s": 6.93,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:00:09Z",
+        "update": 31468,
+        "step": 1311814397,
+        "decisions": 41678,
+        "logged_sps": 384,
+        "collector_sps": 519,
+        "logged_games_per_s": 6.04,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:01:41Z",
+        "update": 31469,
+        "step": 1311856107,
+        "decisions": 41710,
+        "logged_sps": 455,
+        "collector_sps": 658,
+        "logged_games_per_s": 6.95,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:03:24Z",
+        "update": 31470,
+        "step": 1311897721,
+        "decisions": 41614,
+        "logged_sps": 402,
+        "collector_sps": 554,
+        "logged_games_per_s": 6.28,
+        "learner_seconds": 28.1
+      },
+      {
+        "utc": "2026-12-14T14:04:57Z",
+        "update": 31471,
+        "step": 1311939407,
+        "decisions": 41686,
+        "logged_sps": 456,
+        "collector_sps": 660,
+        "logged_games_per_s": 6.86,
+        "learner_seconds": 29.4
+      },
+      {
+        "utc": "2026-12-14T14:07:07Z",
+        "update": 31472,
+        "step": 1311981045,
+        "decisions": 41638,
+        "logged_sps": 318,
+        "collector_sps": 410,
+        "logged_games_per_s": 4.88,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:09:19Z",
+        "update": 31473,
+        "step": 1312022670,
+        "decisions": 41625,
+        "logged_sps": 315,
+        "collector_sps": 401,
+        "logged_games_per_s": 4.73,
+        "learner_seconds": 28.1
+      },
+      {
+        "utc": "2026-12-14T14:11:28Z",
+        "update": 31474,
+        "step": 1312064417,
+        "decisions": 41747,
+        "logged_sps": 322,
+        "collector_sps": 412,
+        "logged_games_per_s": 4.85,
+        "learner_seconds": 28.1
+      },
+      {
+        "utc": "2026-12-14T14:13:41Z",
+        "update": 31475,
+        "step": 1312106161,
+        "decisions": 41744,
+        "logged_sps": 314,
+        "collector_sps": 399,
+        "logged_games_per_s": 4.72,
+        "learner_seconds": 28.0
+      },
+      {
+        "utc": "2026-12-14T14:15:38Z",
+        "update": 31476,
+        "step": 1312147946,
+        "decisions": 41785,
+        "logged_sps": 359,
+        "collector_sps": 474,
+        "logged_games_per_s": 5.36,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:17:24Z",
+        "update": 31477,
+        "step": 1312189706,
+        "decisions": 41760,
+        "logged_sps": 393,
+        "collector_sps": 536,
+        "logged_games_per_s": 5.95,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:19:22Z",
+        "update": 31478,
+        "step": 1312231513,
+        "decisions": 41807,
+        "logged_sps": 356,
+        "collector_sps": 469,
+        "logged_games_per_s": 5.35,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:21:24Z",
+        "update": 31479,
+        "step": 1312273258,
+        "decisions": 41745,
+        "logged_sps": 340,
+        "collector_sps": 443,
+        "logged_games_per_s": 5.1,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:23:21Z",
+        "update": 31480,
+        "step": 1312314930,
+        "decisions": 41672,
+        "logged_sps": 357,
+        "collector_sps": 472,
+        "logged_games_per_s": 5.42,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:25:23Z",
+        "update": 31481,
+        "step": 1312356807,
+        "decisions": 41877,
+        "logged_sps": 347,
+        "collector_sps": 454,
+        "logged_games_per_s": 5.34,
+        "learner_seconds": 29.5
+      },
+      {
+        "utc": "2026-12-14T14:27:12Z",
+        "update": 31482,
+        "step": 1312398675,
+        "decisions": 41868,
+        "logged_sps": 378,
+        "collector_sps": 517,
+        "logged_games_per_s": 5.62,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:28:55Z",
+        "update": 31483,
+        "step": 1312440516,
+        "decisions": 41841,
+        "logged_sps": 411,
+        "collector_sps": 571,
+        "logged_games_per_s": 6.2,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:30:51Z",
+        "update": 31484,
+        "step": 1312482348,
+        "decisions": 41832,
+        "logged_sps": 356,
+        "collector_sps": 472,
+        "logged_games_per_s": 5.38,
+        "learner_seconds": 28.1
+      },
+      {
+        "utc": "2026-12-14T14:32:26Z",
+        "update": 31485,
+        "step": 1312524093,
+        "decisions": 41745,
+        "logged_sps": 442,
+        "collector_sps": 630,
+        "logged_games_per_s": 6.71,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:34:22Z",
+        "update": 31486,
+        "step": 1312565863,
+        "decisions": 41770,
+        "logged_sps": 362,
+        "collector_sps": 482,
+        "logged_games_per_s": 5.44,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:36:10Z",
+        "update": 31487,
+        "step": 1312607593,
+        "decisions": 41730,
+        "logged_sps": 386,
+        "collector_sps": 524,
+        "logged_games_per_s": 5.91,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:37:43Z",
+        "update": 31488,
+        "step": 1312649183,
+        "decisions": 41590,
+        "logged_sps": 448,
+        "collector_sps": 648,
+        "logged_games_per_s": 6.72,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:39:42Z",
+        "update": 31489,
+        "step": 1312690946,
+        "decisions": 41763,
+        "logged_sps": 350,
+        "collector_sps": 460,
+        "logged_games_per_s": 5.32,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:41:17Z",
+        "update": 31490,
+        "step": 1312732691,
+        "decisions": 41745,
+        "logged_sps": 440,
+        "collector_sps": 630,
+        "logged_games_per_s": 6.84,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:43:21Z",
+        "update": 31491,
+        "step": 1312774369,
+        "decisions": 41678,
+        "logged_sps": 337,
+        "collector_sps": 439,
+        "logged_games_per_s": 5.19,
+        "learner_seconds": 29.3
+      },
+      {
+        "utc": "2026-12-14T14:45:40Z",
+        "update": 31492,
+        "step": 1312816255,
+        "decisions": 41886,
+        "logged_sps": 299,
+        "collector_sps": 378,
+        "logged_games_per_s": 4.4,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:47:42Z",
+        "update": 31493,
+        "step": 1312858104,
+        "decisions": 41849,
+        "logged_sps": 344,
+        "collector_sps": 449,
+        "logged_games_per_s": 5.24,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:49:41Z",
+        "update": 31494,
+        "step": 1312899881,
+        "decisions": 41777,
+        "logged_sps": 351,
+        "collector_sps": 462,
+        "logged_games_per_s": 5.1,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:51:39Z",
+        "update": 31495,
+        "step": 1312941575,
+        "decisions": 41694,
+        "logged_sps": 354,
+        "collector_sps": 467,
+        "logged_games_per_s": 5.37,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T14:53:06Z",
+        "update": 31496,
+        "step": 1312983424,
+        "decisions": 41849,
+        "logged_sps": 483,
+        "collector_sps": 718,
+        "logged_games_per_s": 7.07,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:54:39Z",
+        "update": 31497,
+        "step": 1313025239,
+        "decisions": 41815,
+        "logged_sps": 446,
+        "collector_sps": 642,
+        "logged_games_per_s": 6.68,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T14:56:29Z",
+        "update": 31498,
+        "step": 1313067058,
+        "decisions": 41819,
+        "logged_sps": 380,
+        "collector_sps": 513,
+        "logged_games_per_s": 5.64,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T14:58:21Z",
+        "update": 31499,
+        "step": 1313108826,
+        "decisions": 41768,
+        "logged_sps": 374,
+        "collector_sps": 502,
+        "logged_games_per_s": 5.67,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T15:00:35Z",
+        "update": 31500,
+        "step": 1313150596,
+        "decisions": 41770,
+        "logged_sps": 312,
+        "collector_sps": 396,
+        "logged_games_per_s": 4.66,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T15:02:33Z",
+        "update": 31501,
+        "step": 1313192286,
+        "decisions": 41690,
+        "logged_sps": 355,
+        "collector_sps": 469,
+        "logged_games_per_s": 5.42,
+        "learner_seconds": 29.3
+      },
+      {
+        "utc": "2026-12-14T15:04:11Z",
+        "update": 31502,
+        "step": 1313234082,
+        "decisions": 41796,
+        "logged_sps": 421,
+        "collector_sps": 599,
+        "logged_games_per_s": 6.24,
+        "learner_seconds": 28.4
+      },
+      {
+        "utc": "2026-12-14T15:06:11Z",
+        "update": 31503,
+        "step": 1313275808,
+        "decisions": 41726,
+        "logged_sps": 347,
+        "collector_sps": 455,
+        "logged_games_per_s": 5.11,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T15:08:35Z",
+        "update": 31504,
+        "step": 1313317548,
+        "decisions": 41740,
+        "logged_sps": 291,
+        "collector_sps": 362,
+        "logged_games_per_s": 4.51,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T15:10:19Z",
+        "update": 31505,
+        "step": 1313359325,
+        "decisions": 41777,
+        "logged_sps": 400,
+        "collector_sps": 550,
+        "logged_games_per_s": 6.04,
+        "learner_seconds": 28.3
+      },
+      {
+        "utc": "2026-12-14T15:12:09Z",
+        "update": 31506,
+        "step": 1313401052,
+        "decisions": 41727,
+        "logged_sps": 379,
+        "collector_sps": 512,
+        "logged_games_per_s": 5.61,
+        "learner_seconds": 28.2
+      },
+      {
+        "utc": "2026-12-14T15:13:56Z",
+        "update": 31507,
+        "step": 1313442849,
+        "decisions": 41797,
+        "logged_sps": 393,
+        "collector_sps": 536,
+        "logged_games_per_s": 5.85,
+        "learner_seconds": 28.3
+      }
+    ]
+  }
+}

@@ -242,3 +242,30 @@ The early-search Foul Play benchmark took **8.79 hours** from its start
 marker to the audited verdict on one allocated GPU. It played 4,000
 games and scored 34,412 search decisions. That elapsed time includes
 both arms and the audit. [Benchmark record](../council/sessions/2026-12-06-codex/FOUL-PLAY-EARLY-SEARCH.md)
+
+## December 14 training throughput
+
+| Active recipe | GPU | Decisions per second | GPU-hours per 100M decisions | Learner share of elapsed time |
+|---|---|---:|---:|---:|
+| Gen 9 G9q | A30 | 1,706 | 16.28 | 42.8% |
+| Gen 9 G9P4 | A40 | 1,601 | 17.35 | 44.2% |
+| Gen 4 R1bF | T4 | 368 | 75.43 | 25.0% |
+
+Each entry uses the most recent 40 consecutive updates captured from
+the trainer's node-local log. We divide the change in the decision
+counter by elapsed wall time between the first and last completed
+updates. The learner share sums the trainer's timed portion for
+each update, including rollout assembly, PPO and EMA. Elapsed time
+can also include collection, checkpointing and evaluation work.
+These are short samples from different recipes and hardware.
+
+A pair of 100M training continuations plus 5M cooldown each would
+take approximately 34.2 A30 hours at the observed G9q rate, or
+36.4 A40 hours at the G9P4 rate, plus any separate evaluation.
+Scaling the entire timed learner portion by 1.03× would shorten
+G9q's observed loop by about 1.2%. An update-only improvement
+must be larger to materially change the cost of training. These
+figures support planning individual experiments. The eventual
+compute required to reach world-best strength is unknown.
+
+[Forty-update timing records](../council/sessions/2026-12-06-codex/evidence/trainer-throughput-20261214.json)
