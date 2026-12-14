@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from porygon.v2.model import batch_to_tensors, load, model_keys
-from porygon.v2.spec import MON_NUM
+from porygon.v2.spec import MON_NUM, v21_view
 
 TURNS = (5, 10, 15)
 DTYPES = {"f32": np.float32, "i16": np.int16, "u8": np.uint8}
@@ -35,12 +35,15 @@ def chunks(records, size):
 
 
 class Host:
-    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False, forced_switch=False):
+    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False,
+                 forced_switch=False, early_joint=False):
         self.proc = proc
+        self.own_tera = own_tera
         self.fields = {name: (DTYPES[dtype], shape)
                        for name, dtype, shape in self.call("hello", ownTera=own_tera,
                                                           searchProposals=lookahead, turn5Only=turn5_only,
-                                                          openingModal=opening_modal, forcedSwitch=forced_switch)
+                                                          openingModal=opening_modal, forcedSwitch=forced_switch,
+                                                          earlyJoint=early_joint)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 
@@ -54,11 +57,13 @@ class Host:
 
 
 @torch.inference_mode()
-def masked_scores(net, fields, entries, device):
+def masked_scores(net, fields, entries, device, *, own_tera=False):
     arrays = {
         name: np.asarray([obs[name] for _, _, obs in entries], dtype=dtype).reshape(len(entries), *shape)
         for name, (dtype, shape) in fields.items()
     }
+    if own_tera and not getattr(net, "own_tera_visible", False):
+        arrays = v21_view(arrays)
     inputs = batch_to_tensors(arrays, device)
     logits = net(inputs, aux=False)["logits"].cpu().numpy()
     for (game_id, side, _), row, mask in zip(entries, logits, arrays["action_mask"], strict=True):
@@ -69,9 +74,9 @@ def masked_scores(net, fields, entries, device):
         yield game_id, side, legal, scores
 
 
-def choose(net, fields, entries, pick_rng, device):
+def choose(net, fields, entries, pick_rng, device, *, own_tera=False):
     choices = []
-    for game_id, side, legal, scores in masked_scores(net, fields, entries, device):
+    for game_id, side, legal, scores in masked_scores(net, fields, entries, device, own_tera=own_tera):
         weights = np.exp(scores - scores.max())
         i = pick_rng[game_id, side].choice(len(legal), p=weights / weights.sum())
         alternate = None
@@ -119,7 +124,8 @@ def sample_actions(args, state, legal, weights, stream):
 
 def root_scores(host, net, args, state, side):
     obs = next(d["obs"] for d in state["decisions"] if d["side"] == side)
-    _, _, legal, scores = next(masked_scores(net, host.fields, [(state["id"], side, obs)], args.device))
+    _, _, legal, scores = next(masked_scores(net, host.fields, [(state["id"], side, obs)], args.device,
+                                             own_tera=host.own_tera))
     return legal, scores, obs
 
 
@@ -173,7 +179,8 @@ def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=
                     (game_id, side): request_rng(game_id, side, active[game_id]["turn"], obs)
                     for game_id, _, obs in entries
                 }
-                for game_id, action, alternate in choose(net, host.fields, entries, streams, device):
+                for game_id, action, alternate in choose(
+                        net, host.fields, entries, streams, device, own_tera=host.own_tera):
                     actions[game_id].append(action)
                     if side == 0:
                         alternatives[game_id] = alternate

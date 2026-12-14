@@ -14,6 +14,7 @@ const roots = new Map();
 let lookahead = false;
 let captureTurns = TURNS;
 let forcedSwitchOnly = false;
+let earlyJointRoots = false;
 
 function view(tracker) {
   const obs = E.allocate(E.fields(9), 1);
@@ -29,12 +30,32 @@ function searchView(run) {
     .filter(action => mask[action]).map(action => [action, E.actionToChoice(tracker, action)])};
 }
 
+function jointRequest(run, sides) {
+  return sides.length === 2 && sides.every(side => {
+    const req = run.sim.request(side);
+    return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
+      run.sim.battle.sides[side].choice.actions.length === 0;
+  });
+}
+
+function rootEvents(game) {
+  const events = [];
+  for (const chunk of game.run.streams[0].slice(game.rootLogStart)) {
+    for (const line of chunk.split('\n')) {
+      if (line.startsWith('|turn|')) return events;
+      if (/^\|(move|cant|-damage|faint)\|/.test(line)) events.push(line);
+    }
+  }
+  return events;
+}
+
 function observe(id, game) {
   const {run} = game;
   const {sim} = run;
   if (sim.ended || game.rounds >= MAX_ROUNDS) {
     games.delete(id);
     return {id, turn: sim.turn, terminal: sim.ended, truncated: !sim.ended, winner: sim.ended ? sim.winner : null,
+      ...(game.rootLogStart !== undefined && {root_events: rootEvents(game)}),
       ...(game.entry && {replacement_status: game.entry.status === 'pending'
         ? 'terminal_before_replacement' : game.entry.status})};
   }
@@ -48,14 +69,11 @@ function observe(id, game) {
     roots.set(root, run.snapshot());
     game.captured = true;
   }
-  if (game.original && !forcedSwitchOnly && captureTurns.has(sim.turn) && sides.length === 2 &&
-      sides.every(side => {
-        const req = sim.request(side);
-        return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
-          sim.battle.sides[side].choice.actions.length === 0;
-      })) {
+  if (game.original && !forcedSwitchOnly && jointRequest(run, sides)) {
     const key = id + ':' + sim.turn;
-    if (!roots.has(key)) {
+    if (earlyJointRoots) {
+      if (!game.captured && sim.turn >= 1 && sim.turn <= 15) root = key;
+    } else if (captureTurns.has(sim.turn) && !roots.has(key)) {
       roots.set(key, run.snapshot());
       root = key;
     }
@@ -140,10 +158,11 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, forcedSwitch, gameId, actions, seeds}) {
+function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, forcedSwitch, earlyJoint, gameId, actions, seeds}) {
   if (op === 'hello') {
     lookahead = searchProposals === true;
     forcedSwitchOnly = forcedSwitch === true;
+    earlyJointRoots = earlyJoint === true;
     captureTurns = openingModal ? new Set([1]) : lookahead || turn5Only === true ? new Set([5]) : TURNS;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
@@ -159,6 +178,16 @@ function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal,
   return batch.map(message => {
     const {id, seed, teamSeeds, root, choices, replacement} = message;
     try {
+      if (op === 'save-root') {
+        const game = games.get(id);
+        const {run} = game;
+        assert(earlyJointRoots && game.original && !game.captured);
+        assert.equal(root, id + ':' + run.sim.turn);
+        assert(run.sim.turn >= 1 && run.sim.turn <= 15 && jointRequest(run, run.sim.pendingSides()));
+        roots.set(root, run.snapshot());
+        game.captured = true;
+        return {id, saved: true};
+      }
       if (op === 'new' || op === 'fork') {
         assert(!games.has(id));
         const run = op === 'new'
@@ -168,6 +197,7 @@ function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal,
         games.set(id, game);
         if (op === 'fork') {
           run.sim.battle.resetRNG(seed);
+          if (earlyJointRoots) game.rootLogStart = run.streams[0].length;
           if (replacement !== undefined) {
             const target = Array.from(run.trackers[0].team.keys())[replacement];
             assert(Number.isInteger(replacement) && replacement >= 0 && replacement < 6 && target);

@@ -21,7 +21,7 @@ from scripts.netv2_early_turn.early_ko import early_events
 from scripts.netv2_early_turn.free_entry_features import ko_before_move
 
 
-def extract(block, replays):
+def extract(block, replays, *, own_tera_visible=False):
     with (block / "battles.jsonl").open() as stream:
         battles = {row["roomid"]: row for row in map(json.loads, stream)}
     with (block / "results.jsonl").open() as stream:
@@ -56,7 +56,7 @@ def extract(block, replays):
                     counts["knockouts_on_unmapped_orders"] += decision.turn in events
                     continue
                 items.append((original["pair"], room, decision.turn, action,
-                              decision.turn in events, encode(replayer.battle)))
+                              decision.turn in events, encode(replayer.battle, own_tera_visible=own_tera_visible)))
     assert not battles and len(items) + counts["unmapped_orders"] == counts["ordinary_selected_moves"]
     return items, dict(counts)
 
