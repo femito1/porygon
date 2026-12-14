@@ -27,3 +27,22 @@ than 2%. Terminal efficacy of the switch rule was already published.
 This analysis addresses the variance of future paired trials.
 
 [Tactical experiment](TACTICAL-FREE-ENTRY-20261214.md)
+
+## Result
+
+Keep a fixed draw count in this design. Feature-based reallocation
+gave a primary within-root variance ratio of **1.012** [0.996, 1.026]
+and a shift ratio of **1.015** [1.003, 1.025]. Primary estimated
+total variance was **1.008** [0.998, 1.018] and simulated-turn cost
+was **1.007** [0.999, 1.015]. The primary spent 748 paired draws
+under either allocation. The learned assignment moved one draw from
+18 roots to 18 others. A second run reproduced the result exactly.
+
+The test provides no basis for changing the simulator budget. Its
+variance model used the 14 pre-action tactical features from the
+switch experiment and the observed variation among eight draws
+per root. The bootstrap intervals resample eligible roots conditional
+on the observed number of eligible roots. The cost measure uses
+simulated turns as a proxy for time.
+
+[Variance and cost ratios](evidence/feature-rollout-allocation-20261214.json)
