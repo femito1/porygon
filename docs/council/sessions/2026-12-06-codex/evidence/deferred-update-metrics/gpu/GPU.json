@@ -1,0 +1,31 @@
+{
+  "platform": "NVIDIA A16",
+  "torch": "2.14.1+cu126",
+  "bf16": false,
+  "decoupled": false,
+  "compiled_damage": true,
+  "deterministic_parity": true,
+  "transitions": 40960,
+  "epochs": 3,
+  "batch": 4096,
+  "micro_batch": 2048,
+  "identical_model_optimizer_and_diagnostic_metrics": true,
+  "seconds": {
+    "eager": [
+      38.31697995914146,
+      38.33823257870972,
+      38.341923691798,
+      38.335573342163116,
+      38.333214102778584
+    ],
+    "deferred": [
+      38.28816139511764,
+      38.310729012824595,
+      38.28136705607176,
+      38.30781674198806,
+      38.3067446956411
+    ]
+  },
+  "median_paired_eager_over_deferred": 1.000724567530486,
+  "compiled_damage_fallbacks": 0
+}

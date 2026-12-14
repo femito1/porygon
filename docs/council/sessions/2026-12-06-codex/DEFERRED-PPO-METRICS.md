@@ -38,5 +38,21 @@ collection, evaluation and training end to end. The CPU check used
 the 2.035B learner, 192 transitions, two epochs, minibatches of 64,
 microbatches of 32, and the decoupled PPO mode to exercise that path.
 
-[Comparison tool](../../../../scripts/compare_v2_update_metrics.py)
-· [Fixture and CPU result](evidence/deferred-update-metrics/)
+## A16 result
+
+The deferred meter improved the median paired update speed by
+**0.07%**. The median durations were 38.336 seconds with eager
+metrics and 38.307 seconds with deferred metrics. All five paired
+ratios were between 1.00069 and 1.00158. The deterministic check
+matched learner metrics, model tensors and optimizer state exactly.
+The timed runs used compiled damage without fallbacks and restored
+normal PyTorch kernel selection.
+
+The result falls below the registered 3% threshold for a
+training-loop timing test. We removed the experimental flag from
+the trainer and pinned the benchmark code for reproduction.
+The GPU evidence records the CUDA runtime, driver, Slurm step and
+both timing sequences.
+
+[Comparison tool and experimental implementation](https://github.com/femito1/porygon/tree/5c3ba20)
+· [CPU and GPU evidence](evidence/deferred-update-metrics/)
