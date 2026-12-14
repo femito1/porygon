@@ -36,14 +36,14 @@ def chunks(records, size):
 
 class Host:
     def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False,
-                 forced_switch=False, early_joint=False):
+                 forced_switch=False, early_joint=False, capture_roots=True):
         self.proc = proc
         self.own_tera = own_tera
         self.fields = {name: (DTYPES[dtype], shape)
                        for name, dtype, shape in self.call("hello", ownTera=own_tera,
                                                           searchProposals=lookahead, turn5Only=turn5_only,
                                                           openingModal=opening_modal, forcedSwitch=forced_switch,
-                                                          earlyJoint=early_joint)
+                                                          earlyJoint=early_joint, captureRoots=capture_roots)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 

@@ -169,12 +169,13 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, forcedSwitch, earlyJoint, gameId, actions, seeds}) {
+function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, forcedSwitch, earlyJoint, captureRoots, gameId, actions, seeds}) {
   if (op === 'hello') {
     lookahead = searchProposals === true;
     forcedSwitchOnly = forcedSwitch === true;
     earlyJointRoots = earlyJoint === true;
-    captureTurns = openingModal ? new Set([1]) : lookahead || turn5Only === true ? new Set([5]) : TURNS;
+    captureTurns = captureRoots === false ? new Set()
+      : openingModal ? new Set([1]) : lookahead || turn5Only === true ? new Set([5]) : TURNS;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
   }
