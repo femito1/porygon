@@ -17,6 +17,14 @@ def mechanics_switch(features):
     )
 
 
+def ko_before_move(danger, priority_difference, speed, plausible):
+    import numpy as np
+
+    first = np.where(priority_difference > 0, 1.0, np.where(priority_difference < 0, 0.0, speed))
+    hit = np.divide(danger[:, 3], danger[:, 0], out=np.zeros(len(danger)), where=danger[:, 0] > 0)
+    return float(np.max(danger[plausible, 2] * hit[plausible] * first[plausible], initial=0))
+
+
 def tactical_features(layer, fields, obs, device, stay, switch, logit_gap):
     import numpy as np
     import torch
@@ -46,12 +54,10 @@ def tactical_features(layer, fields, obs, device, stay, switch, logit_gap):
         output = layer(batch_to_tensors(arrays, device))
     rows = output["move_vs"][0].cpu().numpy()
     speed = float(output["speed"][0, opponent, active])
-    acts_first = np.where(priorities > 0, 1.0, np.where(priorities < 0, 0.0, speed))
     danger = rows[opponent, :, active]
     entry = rows[opponent, :, switch]
-    hit = np.divide(danger[:, 3], danger[:, 0], out=np.zeros(KM), where=danger[:, 0] > 0)
     selected = rows[active, own, opponent - 6]
-    ko_before_action = np.max(danger[plausible, 2] * hit[plausible] * acts_first[plausible], initial=0)
+    ko_before_action = ko_before_move(danger, priorities, speed, plausible)
     entry_damage = np.max(entry[plausible, 3], initial=0)
     entry_ko = np.max(entry[plausible, 2], initial=0)
     return dict(zip(FEATURES, map(float, (

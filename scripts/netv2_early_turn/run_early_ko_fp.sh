@@ -10,6 +10,20 @@ PY=$G/.venv/bin/python
 NODE=$G/.node/bin/node
 NET=$C/nets/g9q-cd-2035.04M.pt
 BUILD=7b02eb39878f4b486f658a752b38c161379bd352
+concurrency=3
+cpus=6
+block_timeout=45
+smoke_seed=8264881
+primary_seed=8264882
+primary_pairs=24
+if [[ ${2:-} == --threat-replication ]]; then
+    concurrency=2
+    cpus=4
+    block_timeout=140
+    smoke_seed=8264892
+    primary_seed=8264893
+    primary_pairs=64
+fi
 stage=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/early-ko-fp.XXXXXX")
 printf '%s\n' "$stage" > "$D/SCRATCH"
 trap 'rc=$?; if ((rc)); then printf "FAILED exit %d\n" "$rc" > "$D/STATUS"; fi' EXIT
@@ -39,7 +53,8 @@ run() {
         printf "NAME=early-ko-fp\nGEN=9\nTAG=%s\n" "$seed"
         printf "OPP='foulplay:ms=1000,parallelism=1,iters=200000'\n"
         printf "ARMS=('lookahead:%s,margin=inf,temperature=0.5,worlds=8,workers=2,device=cpu,leaf_device=cpu,seed=%s')\n" "$NET" "$seed"
-        printf 'BLOCK_PAIRS=%s\nBLOCKS=1\nCONC=3\nMIN_CPUS=6\nFUTILITY=\nBLOCK_TIMEOUT_MIN=45\nCAPTURE_REPLAYS=1\n' "$pairs"
+        printf 'BLOCK_PAIRS=%s\nBLOCKS=1\nCONC=%s\nMIN_CPUS=%s\nFUTILITY=\nBLOCK_TIMEOUT_MIN=%s\nCAPTURE_REPLAYS=1\n' \
+            "$pairs" "$concurrency" "$cpus" "$block_timeout"
     } > "$out/plan.env"
     printf '%s\n' "$phase" > "$D/STATUS"
     NS_SNAPSHOT=1 NS_ROOT="$C" NS_LOCAL="$stage/$phase-slot" NS_PREREAD=0 \
@@ -74,7 +89,7 @@ PY
     )
 }
 
-run smoke 2 8264881
-run primary 24 8264882
+run smoke 2 "$smoke_seed"
+run primary "$primary_pairs" "$primary_seed"
 date -u +%FT%TZ > "$D/FINISHED"
 printf 'COMPLETE\n' > "$D/STATUS"
