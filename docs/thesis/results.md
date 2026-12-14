@@ -615,3 +615,8 @@ it. Using it now gained −0.03 points over all games (−0.40 to +0.34).
 **Compact opponent snapshots** [M]. FP16 storage changed the score by 0.00 points
 (−0.51 to +0.51) over 384 pairs and halves the file size.
 [Result](../council/sessions/2026-12-06-codex/SNAPSHOT-BATTLE-PARITY-RESULT.md)
+
+**BF16 learner attention** [M]. Throughput of the full training loop rose 7.1%
+on an A16 (one timed run per arm), with the learner 9% faster. The gain on the
+A30 and A40 is unmeasured, and no live run uses it.
+[Result](../council/sessions/2026-12-06-codex/ATTENTION-COLLECTOR-RESULT.md)

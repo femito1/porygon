@@ -1,0 +1,20 @@
+{
+  "control": {
+    "updates": 14,
+    "measured_seconds": 677.0,
+    "decisions": 497979,
+    "decisions_per_second": 735.5672082717873,
+    "learner_seconds": 521.0
+  },
+  "treatment": {
+    "updates": 14,
+    "measured_seconds": 632.0,
+    "decisions": 497729,
+    "decisions_per_second": 787.5458860759494,
+    "learner_seconds": 473.3
+  },
+  "throughput_ratio": 1.0706647566933902,
+  "learner_time_ratio": 1.1007817451933235,
+  "learner_share_control": 0.7695716395864106,
+  "pass": true
+}
