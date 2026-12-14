@@ -29,3 +29,19 @@ complete normally. This short experiment measures systems cost
 under the reduced actor configuration.
 
 [Isolated comparison](AUGMENTED-ATTENTION-RESULT.md)
+
+## Amendment before either measured arm, 2026-12-14 19:40 UTC
+
+Use **six** fastenv workers instead of two, on all eight host CPUs. Nothing
+else changes. One excluded smoke update with two workers collected 209
+decisions per second, so collection takes about 200 seconds per update next
+to a 39-second learner. A 12% learner gain would then save about 2% of the
+loop, and the 3% gate could not be reached. Six workers bring the learner's
+share to roughly a third, closer to the 43% measured on the main run. At
+that share the isolated gain would be worth about 4%.
+
+The arms also start from the checkpoint with its saved optimizer state when
+present and without a learning-rate warm-up, so the rate is 7e-5 throughout.
+
+A pass here supports a timing test on the A30 and A40. It does not
+establish their speed, because the main runs do not use an A16.
