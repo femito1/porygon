@@ -56,3 +56,21 @@ both timing sequences.
 
 [Comparison tool and experimental implementation](https://github.com/femito1/porygon/tree/5c3ba20)
 · [CPU and GPU evidence](evidence/deferred-update-metrics/)
+
+## Learner profile
+
+A separate A16 profile used the same learner, compiled damage,
+8,192 transitions, and one epoch. The warmed update took 2.625 s.
+Profiling perturbed that to 2.739 s. Individual PyTorch operator
+self-device times included 0.370 s for matrix multiplication,
+0.346 s for efficient attention backward, 0.267 s for copies,
+and 0.178 s for RMSNorm backward. These measurements point to
+device computation and tensor movement as places to investigate.
+
+The CPU profiler recorded 2.114 s in 290 stream synchronizations.
+That host time includes waiting for preceding GPU kernels, so it
+cannot be added to the GPU operator times or treated as avoidable
+logging overhead. The paired timing comparison above directly
+estimates the benefit of removing those metric transfers.
+
+[Profile and runner](evidence/deferred-update-metrics/profile/)
