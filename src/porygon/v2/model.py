@@ -142,12 +142,16 @@ class Block(nn.Module):
         self.ffn = nn.ModuleList([nn.Sequential(nn.Linear(d, ffn_mult * d), nn.GELU(), nn.Linear(ffn_mult * d, d))
                                   for _ in groups])
 
-    def forward(self, x: torch.Tensor, bias: torch.Tensor | None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, bias: torch.Tensor | None, *, bf16_attention: bool = False) -> torch.Tensor:
         b, t, d = x.shape
         q, k, v = self.qkv(self.norm1(x)).view(b, t, 3, self.n_heads, d // self.n_heads).permute(2, 0, 3, 1, 4)
         if self.q_norm is not None:
             q, k = self.q_norm(q), self.k_norm(k)
-        a = F.scaled_dot_product_attention(q, k, v, attn_mask=None if bias is None else bias.to(q.dtype))
+        if bf16_attention:
+            mask = None if bias is None else bias.bfloat16()
+            a = F.scaled_dot_product_attention(q.bfloat16(), k.bfloat16(), v.bfloat16(), attn_mask=mask).to(q.dtype)
+        else:
+            a = F.scaled_dot_product_attention(q, k, v, attn_mask=None if bias is None else bias.to(q.dtype))
         x = x + self.proj(a.transpose(1, 2).reshape(b, t, d))
         h = self.norm2(x)
         return x + torch.cat([f(h[:, s:e]) for f, (s, e) in zip(self.ffn, self.groups)], 1)
@@ -311,7 +315,7 @@ class Net(nn.Module):
         object.__setattr__(self, "_damage_compiled", torch.compile(layer, dynamic=True, **kwargs))
 
     def forward(self, obs: dict[str, torch.Tensor], dmg: dict[str, torch.Tensor] | None = None,
-                aux: bool = True) -> dict:
+                aux: bool = True, *, bf16_attention: bool = False) -> dict:
         """`dmg`: precomputed `damage_features(obs)` (the trainer computes them once per rollout); `aux=False`
         skips the aux heads (out["aux"] is None)."""
         c = self.cfg
@@ -412,7 +416,7 @@ class Net(nn.Module):
             m = None if bias is None else bias[i]
             if keymask is not None:
                 m = keymask if m is None else m + keymask
-            x = blk(x, m)
+            x = blk(x, m, bf16_attention=bf16_attention)
         x = self.norm(x)
 
         field_t, own_t, opp_t = x[:, 0], x[:, 1:7], x[:, 7:13]

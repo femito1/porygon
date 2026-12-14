@@ -323,9 +323,10 @@ def gradient_diagnostics(net: Net, batches: list[dict], args, amp: bool, m: Mete
     gradients for each loss (gradient noise: ~0 means the minibatch gradient is mostly noise)."""
     trunk = net.trunk_parameters()
     g = []
+    attention = {"bf16_attention": True} if getattr(args, "bf16_learner_attention", False) else {}
     for obs, dmg, mb in batches:
         with torch.autocast(obs["mon_num"].device.type, dtype=torch.bfloat16, enabled=amp):
-            out = net(obs, dmg=dmg, aux=False)
+            out = net(obs, dmg=dmg, aux=False, **attention)
         L = ppo_losses(out, mb, args)
         g.append((_trunk_grad(L["pg"], trunk), _trunk_grad(args.vf_coef * L["vf"], trunk)))
     gp, gv = g[0][0].norm().item(), g[0][1].norm().item()
@@ -500,6 +501,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
     tensors = {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in data.items()}
     n = len(data["action"])
     m = Meter()
+    attention = {"bf16_attention": True} if getattr(args, "bf16_learner_attention", False) else {}
     t0 = time.time()
     dmg_all = rollout_damage(net, tensors, keys)
     if getattr(args, "decoupled", False):  # proximal log-probs: one no-grad pass at the update's starting weights
@@ -511,7 +513,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                 o = {k: (tensors[k][sl].long() if not tensors[k].is_floating_point() and tensors[k].dtype != torch.bool
                          else tensors[k][sl]) for k in keys}
                 with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
-                    out = net(o, dmg=None if dmg_all is None else {k: v[sl] for k, v in dmg_all.items()}, aux=False)
+                    out = net(o, dmg=None if dmg_all is None else {k: v[sl] for k, v in dmg_all.items()}, aux=False, **attention)
                 lp = torch.log_softmax(out["logits"].float(), -1)
                 parts.append(lp.gather(1, tensors["action"][sl].long()[:, None]).squeeze(1))
         tensors["logp_prox"] = torch.cat(parts)
@@ -566,7 +568,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                 obs, dmg, mb = minibatch(sub)
                 mb["adv"] = adv_all[c0:c0 + mbs]
                 with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
-                    out = net(obs, dmg=dmg)
+                    out = net(obs, dmg=dmg, **attention)
                 L = ppo_losses(out, mb, args, normalized=True)
                 if epoch == 0 and s == 0 and c0 == 0:  # before any gradient step: how off-policy is the data?
                     m.add("diag/first_ratio_mean", L["ratio_mean"].item())
@@ -587,7 +589,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
             if distill_on:  # --distill: one extra pass on labelled train rows, added to this step's gradient
                 db = batch_to_tensors(distill.sample(args.distill_batch), device)
                 with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
-                    dout = net(db, aux=False)
+                    dout = net(db, aux=False, **attention)
                 ce = distill_ce(dout["logits"], db["action_mask"], db["target"])[0]
                 if ce.numel():
                     ce = ce.mean()
@@ -766,6 +768,8 @@ def parse_args(argv=None):
     a("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a("--threads", type=int, default=1, help="torch CPU threads in the trainer process")
     a("--no-bf16", action="store_true", help="no bf16 autocast on CUDA")
+    a("--bf16-learner-attention", action="store_true",
+      help="use bf16 for the PPO learner's attention operator with the configured precision elsewhere")
     a("--compile", action=argparse.BooleanOptionalAction, default=None,
       help="torch.compile the damage layer (default: on CUDA); falls back to eager if compilation fails")
     a("--snapshot-cache", type=int, default=8, help="pool snapshot opponents kept on the device")
