@@ -17,7 +17,8 @@
 #   of playing (laptop dry runs of the control flow)].
 # A block plays in a node-local directory (NS_LOCAL, default ${TMPDIR:-/tmp}/ws-fastenv-ns-<job>), copied to OUT at its
 # end: appends to the shared disk can stall an event loop for seconds (wsp measured ≈ 2 s per game for the server's
-# duplicate log), and the hybrid logs every searched decision. A block cut by a crash is lost (and voids the run).
+# duplicate log), and the hybrid logs every searched decision. A failed publication preserves the node-local
+# block and reports its recovery path. The normal audit sees only fully published blocks.
 # OPP=foulplay[:ms=MS][,parallelism=P] (Stage 3b): the arms play Foul Play instead, CONC instances per block (one battle
 # each, scripts/fastenv/foulplay_instances.sh; FP_DIR default /vol/bitbucket/fr1226/foul-play, its gen9 venv with
 # PYTHONPATH=$G/.engine-gen9:$G/src as the gen9 Foul Play benchmark), through scripts/vs_foulplay.py --player spec (one
@@ -95,11 +96,16 @@ log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/run.log"; }
 
 SERVER_W= SERVER_G= EVAL_W= EVAL_G= FP_W= FP_G=  # waiter pids (exit code = the command's) and session ids (to kill)
 LOCAL=${NS_LOCAL:-${TMPDIR:-/tmp}/ws-fastenv-ns-$JOB}
+preserve_local=0
 cleanup() {
   [ -z "$EVAL_G" ] || kill -- -"$EVAL_G" 2>/dev/null
   [ -z "$FP_G" ] || kill -9 -- -"$FP_G" 2>/dev/null
   [ -z "$SERVER_G" ] || kill -- -"$SERVER_G" 2>/dev/null
-  [ -z "$LOCAL" ] || rm -rf "$LOCAL"
+  if ((preserve_local)); then
+    printf 'Block data retained on %s at %s\n' "${HOSTNAME:-this node}" "$LOCAL" >&2
+  else
+    rm -rf -- "$LOCAL"
+  fi
 }
 # spawn PGIDFILE CMD...: CMD in its own session, in the background; $! = a waiter whose exit code is CMD's, and
 # PGIDFILE gets the session id (kill -- -ID stops CMD and its children). setsid --wait forks only when it must.
@@ -235,8 +241,16 @@ play_block() {  # K J: arm K's block J (node-local, then copied to OUT/arm-K/blo
   else
     run_block "$dir" "$seed" "$spec" "$n" "$tag"; rc=$?
   fi
-  cp -a "$dir" "$OUT/arm-$k/block-$j.part" && mv "$OUT/arm-$k/block-$j.part" "$OUT/arm-$k/block-$j" && rm -rf "$dir"
-  return $rc
+  local published=$OUT/arm-$k/block-$j incoming=$OUT/arm-$k/block-$j.part
+  preserve_local=1
+  if [ -e "$incoming" ] || [ -e "$published" ] ||
+      ! cp -a -- "$dir" "$incoming" || ! mv -T -- "$incoming" "$published"; then
+    log "archive publication failed during arm $k block $j; retained source $dir"
+    return 1
+  fi
+  preserve_local=0
+  rm -rf -- "$dir"
+  return "$rc"
 }
 
 start_fp() {  # DIR TAG: CONC Foul Play instances fp<TAG>x<i> on $PORT, waits until all are up; names in FP_NAMES
