@@ -1,0 +1,16 @@
+{
+  "decision": "UNRESOLVED",
+  "originals": 256,
+  "roots": 204,
+  "continuations": 1632,
+  "terminal_before_regular_request": 0,
+  "forced_request_brier": 0.20607801502693374,
+  "post_entry_brier": 0.2074725267901622,
+  "brier_improvement": {
+    "estimate": -0.0013945117632285003,
+    "ci95": [
+      -0.0030453068596191695,
+      0.000256283333162169
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "games": 48,
+  "first_eligible_requests": 19,
+  "ridge_switches": 4,
+  "mechanics_switches": 0,
+  "eligible_by_turn": {
+    "10": 6,
+    "15": 10,
+    "5": 3
+  },
+  "orders": {
+    "ordinary_selected_moves": 554
+  },
+  "fit_sha256": "6ef5b65fdf86d8ecb565fc83496ea37f37ad83146ef4ef85a9ed969867344715"
+}
