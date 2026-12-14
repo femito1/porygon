@@ -5,11 +5,13 @@ from collections import Counter
 import gzip
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
 
 from scripts.netv2_early_turn.early_ko import paired_interval
+from scripts.netv2_early_turn.free_entry_features import FEATURES, tactical_features
 
 
 HP_LIMIT = 0.35
@@ -29,6 +31,10 @@ def collect(args, host, nets, emit):
         ACTIVE, HP_FRACTION, MON_NUM, chunks, opponent_orders, play, rng, root_scores, words,
     )
 
+    layer = None
+    if args.tactical_features:
+        from porygon.v2.damage import DamageFeatures
+        layer = DamageFeatures(9).to(args.device).eval()
     branches = []
     chosen_games = set()
 
@@ -47,6 +53,10 @@ def collect(args, host, nets, emit):
             emit({"kind": "screen", **screen})
             return
         chosen_games.add(game)
+        if layer is not None:
+            gap = scores[legal == switch][0] - scores[legal == screen["stay"]][0]
+            screen["features"] = tactical_features(layer, host.fields, obs, args.device,
+                                                   screen["stay"], switch, gap)
         foes = opponent_orders(host, nets[1], args, state)
         emit({"kind": "screen", **screen, "opponent": foes})
         for rep, foe in enumerate(foes):
@@ -99,6 +109,10 @@ def audit(rows):
             assert ("opponent" in row) == eligible(row)
             if eligible(row):
                 assert len(row["opponent"]) == config["replicates"] and 0 <= row["switch"] < 6
+                if config.get("tactical_features"):
+                    assert set(row["features"]) == set(FEATURES)
+                    assert all(math.isfinite(value) for value in row["features"].values())
+                    assert math.isclose(row["features"]["active_hp"], row["hp"], abs_tol=1e-7)
                 chosen[game] = row
         else:
             assert row["terminal"] and not row["truncated"] and row["winner"] in SCORE
@@ -158,6 +172,7 @@ def main():
     parser.add_argument("--replicates", type=int)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--tactical-features", action="store_true")
     args = parser.parse_args()
     if args.audit:
         open_file = gzip.open if args.audit.suffix == ".gz" else open
@@ -187,7 +202,8 @@ def main():
             print(json.dumps(record, allow_nan=False), file=output, flush=True)
 
         emit({"kind": "config", "seed": args.seed, "games": args.games, "replicates": args.replicates,
-              "hp_limit": HP_LIMIT, "sha256": [hashes[path] for path in paths]})
+              "hp_limit": HP_LIMIT, "sha256": [hashes[path] for path in paths],
+              **({"tactical_features": True} if args.tactical_features else {})})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
             try:
