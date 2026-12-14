@@ -27,17 +27,33 @@ export OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
 run() {
     local phase=$1 games=$2 reps=$3 seed=$4
     printf '%s\n' "$phase" > "$D/STATUS"
-    "$PY" -m scripts.netv2_early_turn.free_entry --focal "$focal" --opponent "$opponent" \
-      --seed "$seed" --games "$games" --replicates "$reps" --out "$scratch/$phase.jsonl"
-    "$PY" -m scripts.netv2_early_turn.free_entry --audit "$scratch/$phase.jsonl" > "$scratch/$phase.audit.json"
+    if [[ "$phase" == smoke && -s recovered-smoke.jsonl ]]; then
+        cp recovered-smoke.jsonl "$scratch/$phase.jsonl"
+    else
+        "$PY" -m scripts.netv2_early_turn.free_entry --focal "$focal" --opponent "$opponent" \
+          --seed "$seed" --games "$games" --replicates "$reps" --out "$scratch/$phase.jsonl"
+    fi
+    python3 - "$scratch/$phase.jsonl" "$games" "$reps" "$seed" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1]) as stream:
+    config = json.loads(stream.readline())
+assert [config[key] for key in ("games", "replicates", "seed")] == list(map(int, sys.argv[2:]))
+assert config["sha256"] == [
+    "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6",
+    "ed848b4f3d7d643763c8804894c5d72ea035733e420caa5c8931bb949261a4b3",
+]
+PY
+    python3 -m scripts.netv2_early_turn.free_entry --audit "$scratch/$phase.jsonl" > "$scratch/$phase.audit.json"
     cp "$scratch/$phase.audit.json" "$D/$phase.audit.json"
     gzip -nc "$scratch/$phase.jsonl" > "$D/$phase.jsonl.gz"
 }
 
 run smoke 32 4 8264885
-"$PY" -c 'import json,sys; assert json.load(open(sys.argv[1]))["replacement"].get("used",0)>0' "$scratch/smoke.audit.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["replacement"].get("used",0)>0' "$scratch/smoke.audit.json"
 run primary 240 8 8264884
-"$PY" - "$scratch/primary.audit.json" > "$D/VERDICT.json" <<'PY'
+python3 - "$scratch/primary.audit.json" > "$D/VERDICT.json" <<'PY'
 import json
 import sys
 

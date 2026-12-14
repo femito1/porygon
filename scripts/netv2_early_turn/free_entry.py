@@ -9,18 +9,11 @@ import os
 from pathlib import Path
 import subprocess
 
-import numpy as np
-
-from porygon.v2.model import load
-
 from scripts.netv2_early_turn.early_ko import paired_interval
-from scripts.netv2_early_turn.pilot import (
-    ACTIVE, HOST, HP_FRACTION, MON_NUM, TURNS, Host, chunks, opponent_orders,
-    play, rng, root_scores, words,
-)
 
 
 HP_LIMIT = 0.35
+TURNS = (5, 10, 15)
 SCORE = {"p1": 1, "p2": 0, "": 0.5}
 REPLACEMENT_STATUSES = {"used", "unavailable", "no_faint", "rejected", "terminal_before_replacement"}
 
@@ -30,6 +23,12 @@ def eligible(screen):
 
 
 def collect(args, host, nets, emit):
+    import numpy as np
+
+    from scripts.netv2_early_turn.pilot import (
+        ACTIVE, HP_FRACTION, MON_NUM, chunks, opponent_orders, play, rng, root_scores, words,
+    )
+
     branches = []
     chosen_games = set()
 
@@ -115,8 +114,12 @@ def audit(rows):
     for game, screen in chosen.items():
         turn, replacement = screen["turn"], screen["switch"]
         effects_at_root = []
+        seeds = set()
         for rep, foe in enumerate(screen["opponent"]):
-            seed = words(config["seed"], 2, game, turn, rep)
+            seed = branches[f"{game}:{turn}:{rep}:0"]["root_seed"]
+            assert len(seed) == 4 and all(type(word) is int and 0 <= word < 65536 for word in seed)
+            assert tuple(seed) not in seeds
+            seeds.add(tuple(seed))
             for arm, action in enumerate((screen["stay"], replacement)):
                 row = branches.pop(f"{game}:{turn}:{rep}:{arm}")
                 assert row["root_seed"] == seed
@@ -165,6 +168,9 @@ def main():
         parser.error("Collection requires both checkpoints, output, seed, games, and replicates")
     if args.seed < 0 or args.games < 2 or min(args.replicates, args.batch) < 1:
         parser.error("Use a nonnegative seed, at least two games, and positive batch and replicate counts")
+    from porygon.v2.model import load
+    from scripts.netv2_early_turn.pilot import HOST, Host
+
     paths = args.focal, args.opponent
     hashes = {}
     networks = {}
