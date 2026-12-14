@@ -606,3 +606,12 @@ difference +0.131, 0.066 to 0.190). Weighting by predicted replies and Tera
 added +0.050 (0.022 to 0.083). Interventions built on it have not raised
 terminal score.
 [Result](../council/sessions/2026-12-06-codex/FOUL-PLAY-THREAT-REPLICATION.md)
+
+**Value of Tera** [M]. At 36 positions with a preventable knockout (768 games), the
+policy scored 52.1% keeping Tera, 51.4% using it at once and 37.2% never having
+it. Using it now gained −0.03 points over all games (−0.40 to +0.34).
+[Result](../council/sessions/2026-12-06-codex/TERA-OPTION-RESULT.md)
+
+**Compact opponent snapshots** [M]. FP16 storage changed the score by 0.00 points
+(−0.51 to +0.51) over 384 pairs and halves the file size.
+[Result](../council/sessions/2026-12-06-codex/SNAPSHOT-BATTLE-PARITY-RESULT.md)

@@ -1,0 +1,25 @@
+{
+  "pooled_score_delta": {
+    "estimate": 0.0,
+    "ci95": [
+      -0.3123439780663679,
+      0.3123439780663679
+    ],
+    "pairs": 8,
+    "changed_pairs": 0
+  },
+  "per_checkpoint": [
+    {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "checkpoint": "01137522077.pt",
+      "pairs": 8,
+      "differing_winners": 0,
+      "identical_terminal_metadata": 16
+    }
+  ],
+  "under_one_point": false
+}

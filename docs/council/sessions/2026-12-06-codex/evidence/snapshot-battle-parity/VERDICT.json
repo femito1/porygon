@@ -1,0 +1,47 @@
+{
+  "pooled_score_delta": {
+    "estimate": 0.0,
+    "ci95": [
+      -0.005110825725814947,
+      0.005110825725814947
+    ],
+    "pairs": 384,
+    "changed_pairs": 4
+  },
+  "per_checkpoint": [
+    {
+      "estimate": -0.0078125,
+      "ci95": [
+        -0.018597360102528097,
+        0.0029723601025280974
+      ],
+      "checkpoint": "01137522077.pt",
+      "pairs": 128,
+      "differing_winners": 2,
+      "identical_terminal_metadata": 252
+    },
+    {
+      "estimate": 0.0078125,
+      "ci95": [
+        -0.0029723601025280974,
+        0.018597360102528097
+      ],
+      "checkpoint": "02837535237.pt",
+      "pairs": 128,
+      "differing_winners": 2,
+      "identical_terminal_metadata": 248
+    },
+    {
+      "estimate": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "checkpoint": "04512504092.pt",
+      "pairs": 128,
+      "differing_winners": 0,
+      "identical_terminal_metadata": 253
+    }
+  ],
+  "under_one_point": true
+}
