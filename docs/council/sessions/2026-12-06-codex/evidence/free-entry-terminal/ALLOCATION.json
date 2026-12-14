@@ -1,0 +1,70 @@
+{
+  "observed_originals": 240,
+  "observed_reps": 8,
+  "eligible_originals": 82,
+  "budget_turns": 33092.0,
+  "mean_original_turns": 31.375,
+  "per_rep_added_turns_per_original": 13.313541666666667,
+  "within_root_noise_over_all_originals": 0.10238095238095238,
+  "between_root_variance": 0.004852964983064353,
+  "optimal_replicates_point": 7.051005770657341,
+  "estimates": [
+    {
+      "replicates": 1,
+      "originals": 740,
+      "projected_half_width_pp": 2.359425654303156
+    },
+    {
+      "replicates": 2,
+      "originals": 570,
+      "projected_half_width_pp": 1.9434843172620127
+    },
+    {
+      "replicates": 3,
+      "originals": 464,
+      "projected_half_width_pp": 1.796460675627711
+    },
+    {
+      "replicates": 4,
+      "originals": 391,
+      "projected_half_width_pp": 1.7296113495822556
+    },
+    {
+      "replicates": 6,
+      "originals": 297,
+      "projected_half_width_pp": 1.6836934447299594
+    },
+    {
+      "replicates": 8,
+      "originals": 240,
+      "projected_half_width_pp": 1.6808539944062333
+    },
+    {
+      "replicates": 12,
+      "originals": 173,
+      "projected_half_width_pp": 1.7240010232031546
+    },
+    {
+      "replicates": 16,
+      "originals": 135,
+      "projected_half_width_pp": 1.7893681265371757
+    }
+  ],
+  "bootstrap_relative_to_observed": {
+    "2": [
+      1.0238027684437991,
+      1.1619908351881694,
+      1.3149406509625658
+    ],
+    "4": [
+      0.9593277111670662,
+      1.0325491204278383,
+      1.1148163875133783
+    ]
+  },
+  "approximate_originals_for_80pct_power": {
+    "0.5_pp": 5536,
+    "1_pp": 1384,
+    "1.5_pp": 616
+  }
+}
