@@ -1,0 +1,40 @@
+{
+  "memory.current": 102188388352,
+  "memory.peak": 103079223296,
+  "memory.max": 103079215104,
+  "events": {
+    "low": 0,
+    "high": 0,
+    "max": 2996,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+  },
+  "breakdown": {
+    "anon": 40038105088,
+    "file": 57596276736,
+    "shmem": 42128719872,
+    "kernel": 917192704,
+    "inactive_file": 14710509568
+  },
+  "utc": "2026-12-14T15:36:01+00:00",
+  "host": "hopper",
+  "job": 1581594,
+  "lineage": "G9q",
+  "live_snapshot_pool": {
+    "count": 1698,
+    "allocated_bytes": 41006727168,
+    "last_128_allocated_bytes": 3091202048
+  },
+  "other_inventory": {
+    "pool/frozen": {
+      "count": 14,
+      "allocated_bytes": 338042880
+    },
+    "checkpoints": {
+      "count": 4,
+      "allocated_bytes": 379748352
+    }
+  }
+}
