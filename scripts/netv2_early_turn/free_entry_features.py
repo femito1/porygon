@@ -17,12 +17,16 @@ def mechanics_switch(features):
     )
 
 
-def ko_before_move(danger, priority_difference, speed, plausible):
+def ko_by_opponent_move(danger, priority_difference, speed):
     import numpy as np
 
     first = np.where(priority_difference > 0, 1.0, np.where(priority_difference < 0, 0.0, speed))
     hit = np.divide(danger[:, 3], danger[:, 0], out=np.zeros(len(danger)), where=danger[:, 0] > 0)
-    return float(np.max(danger[plausible, 2] * hit[plausible] * first[plausible], initial=0))
+    return danger[:, 2] * hit * first
+
+
+def ko_before_move(danger, priority_difference, speed, plausible):
+    return float(ko_by_opponent_move(danger, priority_difference, speed)[plausible].max(initial=0))
 
 
 def tactical_features(layer, fields, obs, device, stay, switch, logit_gap):
