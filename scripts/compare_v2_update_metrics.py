@@ -42,6 +42,8 @@ def main():
     options.add_argument("--pairs", type=int, default=5)
     options.add_argument("--profile", action="store_true")
     options.add_argument("--compile-damage", action="store_true")
+    options.add_argument("--deterministic-parity", action="store_true",
+                         help="require deterministic kernels for parity, then time with normal settings")
     options.add_argument("--decoupled", action="store_true")
     options.add_argument("--no-bf16", action="store_true")
     opts = options.parse_args()
@@ -86,6 +88,8 @@ def main():
         elapsed = time.perf_counter() - start
         return elapsed, metrics, opt.state_dict(), count
 
+    if opts.deterministic_parity:
+        torch.use_deterministic_algorithms(True)
     _, metrics, opt_state, _ = run(False, 8264901, measure=True)
     state = {k: v.detach().clone() for k, v in net.state_dict().items()}
     _, other, other_opt, _ = run(True, 8264901, measure=True)
@@ -97,6 +101,11 @@ def main():
             continue
         assert v == other[k] or (math.isnan(v) and math.isnan(other[k])), (k, v, other[k])
     del state, opt_state, other_opt
+    if opts.deterministic_parity:
+        torch.use_deterministic_algorithms(False)
+        # Switching kernel modes can invalidate compilation and allocator caches.
+        run(False, 8264901)
+        run(True, 8264901)
 
     times = defaultdict(list)
     for pair in range(opts.pairs):
@@ -106,7 +115,7 @@ def main():
     result = {
         "platform": torch.cuda.get_device_name(device) if cuda else "CPU",
         "torch": torch.__version__, "bf16": amp, "decoupled": opts.decoupled,
-        "compiled_damage": opts.compile_damage,
+        "compiled_damage": opts.compile_damage, "deterministic_parity": opts.deterministic_parity,
         "transitions": opts.n, "epochs": opts.epochs, "batch": opts.batch, "micro_batch": opts.micro_batch,
         "identical_model_optimizer_and_diagnostic_metrics": True,
         "seconds": dict(times),

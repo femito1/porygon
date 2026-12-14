@@ -11,6 +11,15 @@ The three small CPU timing pairs had a median speed ratio of 1.005.
 
 ## GPU comparison
 
+The first GPU step timed out during initialization without a timing
+sample. The second reached parity checking and found a maximum
+absolute model tensor difference of 1.49 × 10⁻⁸ from ordinary CUDA
+execution. It stopped before the timing pairs. Repeat the parity
+check with deterministic PyTorch kernels and cuBLAS workspace
+configuration `:4096:8`. If exact parity passes, restore normal
+PyTorch kernel selection and warm both paths again before timing.
+Record the initialized cuBLAS configuration for the timing run.
+
 Run five pairs of updates on the existing A16, with the order
 alternated across pairs. Use the same initial weights, observation
 samples, and Torch seed in each pair. Both paths first get one untimed
