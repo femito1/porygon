@@ -45,3 +45,14 @@ network gains have often not carried over to Foul Play here: 3.920B beat
 Seeds 8264930 and 8264931 were unused in the repository on 2026-12-14.
 
 [Uncooled screen](CURRENT-CHECKPOINT-SCREEN-RESULT.md)
+
+## Clarification, 2026-12-14 21:25 UTC, before any panel game
+
+After an outside review. The rules above do not change.
+
+- The results describe one cooled checkpoint. The cooldown has no fixed
+  seed, as in the earlier branches.
+- The 52% rule means that cooled 4.960B beats cooled 3.920B by less than two
+  points. One matchup does not measure a learning rate across training.
+- Each panel stands alone. It counts only if all 2,048 pairs pass the audit,
+  even if a later stage of the lane fails.

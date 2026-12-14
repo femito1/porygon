@@ -1,4 +1,4 @@
-# Compact opponent snapshots play the same games
+# Compact opponent snapshots pass the battle parity test
 
 Storing historical opponents' weights as FP16 changed the focal score by
 **0.00 points (−0.51 to +0.51)** over 384 mirrored pairs. The registered limit
@@ -34,8 +34,9 @@ the 64 snapshots. [Timings](evidence/snapshot-load-time/RESULT.json)
 
 The 1,579 oldest of 1,707 snapshots in G9q's live pool were converted in
 place. The tool is `scripts/compact_snapshot_pool.py`. This freed 18.4 GB.
-Memory that the kernel cannot reclaim fell from 89.5 to 70.0 GB, with a
-limit of 103 GB. The trainer kept running. Every original is kept in
+The job's process memory plus files held in memory fell from 89.5 to 70.0 GB,
+with a limit of 103 GB. The trainer kept running. Every original is kept, matched by
+name, size and time but not yet compared byte for byte, in
 `council/resume-20261214/compact/g9q-originals` on shared storage. The next
 G9q job starts from the compact pool. Snapshots saved after this date are
 full size, so the tool needs to run again every few weeks.

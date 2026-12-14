@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Cooled P4 branch from 2,800,024,455 on the data host's A16, then two fixed-size panels (PREREG.md).
-D0=$1; source "$(dirname "$1")/common.sh"
+D0=$1; source "$(dirname "$1")/common.sh"; root=$(dirname "$D"); source "$root/lanes.sh"
 R=$N/runs/g9/20261211-180657-1577909/G9P4; STEP0=2800024455
 echo PREPARE > "$D/STATUS"
 ck=$D/branch-point-02800024455.pt; [ -f "$ck" ] || cp -p "$R/checkpoints/ckpt_02800024455.pt" "$ck"
 echo "8dc320978278734ab9bc1ee98fbfec95660c7e5abbb29b9c1498683f1981ffa7  $ck" | sha256sum -c -
 run=$S/branch; pool=$D/pool; mkdir -p "$run"
+rm -rf "$pool.tmp"
 if [ ! -d "$pool" ]; then  # hard links to the mirrored snapshots up to the branch point; new snapshots stay in here
   mkdir -p "$pool.tmp/frozen"
   for f in "$R"/pool/*.pt; do n=$(basename "$f" .pt); ((10#$n <= STEP0)) && ln "$f" "$pool.tmp/"; done
   ln "$R"/pool/frozen/*.pt "$pool.tmp/frozen/"; mv "$pool.tmp" "$pool"
+fi
+if [ ! -f "$D/cooled.pt" ]; then  # a cooldown that was cut short must not restart with its own later snapshots as opponents
+  for f in "$pool"/*.pt; do n=$(basename "$f" .pt); ((10#$n <= STEP0)) || { echo "$f is newer than the branch point" >&2; exit 1; }; done
 fi
 echo "pool $(ls "$pool"/*.pt | wc -l) frozen $(ls "$pool"/frozen/*.pt | wc -l)" | tee "$D/POOL"
 "$PY" - "$D" "$run" "$pool" "$ck" "$STEP0" <<'PY'
@@ -35,7 +39,7 @@ assert all(Path(p).exists() for p in [a.resume, a.pool_dir, a.kl_anchor, *a.froz
 print("trainer", t.__file__, "args ok")
 PY
 echo WAITING > "$D/STATUS"
-root=$(dirname "$D"); until grep -qE '^(COMPLETE|FAILED)' "$root/cd4955/STATUS"; do sleep 60; done
+wait_lane cd4955
 if [ ! -f "$D/cooled.pt" ]; then
   echo COOLDOWN > "$D/STATUS"
   (while sleep 300; do cp "$run/train.log" "$D/branch-train.log"; done) & logs=$!
@@ -46,7 +50,8 @@ if [ ! -f "$D/cooled.pt" ]; then
   ((end >= STEP0 + 5000000)); echo "$end" > "$D/COOLED-STEPS"
   cp "$run/final_model.pt" "$D/cooled.pt.tmp"; mv "$D/cooled.pt.tmp" "$D/cooled.pt"; chmod a-w "$D/cooled.pt"
 fi
-(cd "$D" && sha256sum cooled.pt > COOLED.sha256); cp "$D/cooled.pt" "$S/"
+if [ -f "$D/COOLED.sha256" ]; then (cd "$D" && sha256sum -c COOLED.sha256); else (cd "$D" && sha256sum cooled.pt > COOLED.sha256); fi
+cp "$D/cooled.pt" "$S/"
 export PYTHONPATH="$S/src:$S"
 panel() {  # NAME OPPONENT SEED
   [ -f "$D/$1.json" ] && return; echo "PANEL $1" > "$D/STATUS"
@@ -62,6 +67,6 @@ print(json.dumps(m, indent=2))
 PY
   mv "$D/$1.json.tmp" "$D/$1.json"
 }
-if [ -f "$root/cd4955/cooled.pt" ]; then cp "$root/cd4955/cooled.pt" "$S/g9q-4960.pt"; panel lines "$S/g9q-4960.pt" 8264932; fi
+if [ -f "$root/cd4955/COOLED.sha256" ]; then (cd "$root/cd4955" && sha256sum -c COOLED.sha256); cp "$root/cd4955/cooled.pt" "$S/g9q-4960.pt"; panel lines "$S/g9q-4960.pt" 8264932; fi
 panel reference "$S/focal.pt" 8264930
 fin

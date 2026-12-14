@@ -39,3 +39,10 @@ be about ±3 points. No early looks.
 
 Earlier games are not pooled, because they use other teams and possibly
 another network.
+
+## Amendment, 2026-12-14 21:25 UTC, before any qualifying panel
+
+The network comes only from the audited `DECISION.json` of the Foul Play
+lane, under that protocol's amended rule. If the lane ends without a decision,
+no match is played. A pooled result with a void match is labelled VOID, and a
+match needs at least one requested search to be valid.

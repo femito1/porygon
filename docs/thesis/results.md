@@ -609,14 +609,17 @@ terminal score.
 
 **Value of Tera** [M]. At 36 positions with a preventable knockout (768 games), the
 policy scored 52.1% keeping Tera, 51.4% using it at once and 37.2% never having
-it. Using it now gained −0.03 points over all games (−0.40 to +0.34).
+it. No net gain from using it now was shown: −0.03 points over all 768 games
+(−0.40 to +0.34).
 [Result](../council/sessions/2026-12-06-codex/TERA-OPTION-RESULT.md)
 
 **Compact opponent snapshots** [M]. FP16 storage changed the score by 0.00 points
-(−0.51 to +0.51) over 384 pairs and halves the file size.
+(−0.51 to +0.51) over 384 pairs and cuts file size by 48%. From warm memory the
+compact files loaded in a median 52 ms against 55 ms.
 [Result](../council/sessions/2026-12-06-codex/SNAPSHOT-BATTLE-PARITY-RESULT.md)
 
 **BF16 learner attention** [M]. Throughput of the full training loop rose 7.1%
-on an A16 (one timed run per arm), with the learner 9% faster. The gain on the
+on an A16 (one timed run per arm, amended workload), and learner time per update
+fell 9.2%. The gain on the
 A30 and A40 is unmeasured, and no live run uses it.
 [Result](../council/sessions/2026-12-06-codex/ATTENTION-COLLECTOR-RESULT.md)

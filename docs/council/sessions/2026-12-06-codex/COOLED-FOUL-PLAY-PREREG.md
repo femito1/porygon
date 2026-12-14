@@ -41,3 +41,27 @@ games is replayed once with the same seed.
   matches of this size cannot resolve less than about four points.
 
 The PSBot match for a promoted network needs its own protocol.
+
+## Amendment, 2026-12-14 21:25 UTC, before either branch played a panel game
+
+An outside review found that the driver did not enforce the 480-pair rule and
+that the 55.8% floor compares with an old match on other teams as if 60.8%
+were exact. Changes:
+
+1. **Incumbent on the same teams.** If a candidate qualifies, cooled G9q
+   2.035B plays the same 504 team pairs after it.
+2. **Deployment rule.** This replaces the 55.8% floor. A candidate passes if
+   its own lower bound against Foul Play exceeds 50% and the lower bound of
+   its paired difference from the incumbent exceeds −5 points. With an
+   expected half-width of about 4 points, that needs a score no more than
+   about one point under the incumbent's. A pass does not show that the
+   candidate is better against Foul Play.
+3. **Audit.** A match is valid only with at least 480 complete pairs, correct
+   team swaps, server and client results that agree for every battle, and a
+   passed iteration check (`fp_verdict.py`). It reproduces the earlier 61.34%
+   and 60.8% from their raw files.
+4. **Replay.** One replay with the same seed, only if no battle finished.
+5. **Void or missing matches** never change the deployment network. The
+   reason is recorded in `DECISION.json`.
+
+If both candidates pass, the choice between them is unchanged.

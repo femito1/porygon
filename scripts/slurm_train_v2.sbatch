@@ -142,7 +142,7 @@ export TORCHINDUCTOR_CACHE_DIR=$LOCAL/inductor
 ( { ls -t "$RUNS"/pool/*.pt 2>/dev/null || true; } | while read -r f; do
     cp -p "$f" "$LOCAL/pool/.tmp" && mv "$LOCAL/pool/.tmp" "$LOCAL/pool/${f##*/}"; done ) &
 mirror() {  # status = the rsyncs'; pruning the local checkpoints (keep the 2 newest) must not fail it
-  rsync -a "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
+  rsync -a --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
   { ls -t "$LOCAL"/run/checkpoints/*.pt 2>/dev/null || true; } | tail -n +3 | xargs -r rm -f
 }
 # "|| true": when the shared disk is over quota, writing to this log fails too and set -e would end the loop (2026-12-14)
@@ -184,7 +184,7 @@ while true; do
     [ -f netv2.env ] && source netv2.env
     LATEST=$LOCAL/run/final_model.pt
     [ -f "$LATEST" ] || LATEST=$(ls -t "$LOCAL"/run/*/final_model.pt 2>/dev/null | head -n 1 || true)
-    echo "$(date -u +%T) restart in place from $LATEST with TRAIN_ARGS='${TRAIN_ARGS:-}'" | tee -a "$LOCAL/run/train.log"
+    echo "$(date -u +%T) restart in place from $LATEST with TRAIN_ARGS='${TRAIN_ARGS:-}'" | tee -a "$LOCAL/run/train.log" || true
     continue
   fi
   break

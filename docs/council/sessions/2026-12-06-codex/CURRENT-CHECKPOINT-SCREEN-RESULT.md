@@ -2,7 +2,7 @@
 
 | Uncooled candidate | Score against cooled G9q 2.035B | 95% interval | 97.5% interval |
 |---|---:|---:|---:|
-| G9q 4.920B | 49.27% | 47.28% to 51.26% | 46.99% to 51.54% |
+| G9q 4.920B | 49.27% | 47.28% to 51.26% | 46.99% to 51.55% |
 | G9P4 2.800B | 48.83% | 46.83% to 50.83% | 46.54% to 51.12% |
 
 Each row has 1,024 mirrored pairs (2,048 games). The gate needed at least

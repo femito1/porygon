@@ -1,4 +1,4 @@
-# Tera is worth a lot, and spending it to stop a knockout gains nothing on average
+# Having Tera is worth a lot; spending it to stop a knockout shows no net gain
 
 768 fresh games gave 36 positions where the chosen attack was at high risk of
 a knockout first and Terastallizing with the same attack removed most of that
@@ -18,9 +18,10 @@ risk. Each position was played out eight times per arm (864 continuations).
 | Root knockouts prevented | +2.25 | +1.26 to +3.23 |
 | Early losses prevented | 0.00 | −0.32 to +0.32 |
 
-This explains the earlier rescue result. Tera now does prevent the knockout,
-and it costs about as much as it saves because the same Tera is worth as much
-later. Both component gains have positive lower bounds, which is the
+This is consistent with the earlier rescue result: using Tera now prevents
+the knockout, and any net effect lies between −0.40 and +0.34 points here.
+The scores come from 288 continuations per arm. The intervals use all 768
+games. Both component gains have positive lower bounds, which is the
 registered condition for testing a policy that weighs one against the other.
 
 **That follow-up has low priority.** The positions are rare (36 in 768 games),

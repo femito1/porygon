@@ -161,3 +161,8 @@ Later on December 14, after Codex reached its usage limit, Claude Code (Opus 5.5
 continued the session. It read the Codex transcript, repaired the G9q checkpoint mirror,
 relaunched the failed and pending cluster tests, and wrote up the PSBot app,
 checkpoint-screen and knockout-forecast results.
+
+Codex then reviewed Claude's work at the user's request, with the repository mounted
+read-only. Claude checked the findings and corrected the queued drivers, two protocols'
+decision rules and several overstated sentences.
+[Review](../council/sessions/2026-12-06-codex/HANDOVER-REVIEW-CODEX-20261214.md)

@@ -36,3 +36,18 @@ Panel 2 reuses the teams of the G9q branch's promotion panel.
 If the G9q branch fails, panel 1 is not played. This compares two single
 training runs, so it cannot separate the effect of the starting data from
 the effect of the pool. Seed 8264932 was unused on 2026-12-14.
+
+## Clarification, 2026-12-14 21:25 UTC, before the cooldown or any game
+
+After an outside review. The readings overlapped: an interval between 48% and
+50% is both "within two points" and "behind". Both can be true, and both will
+then be reported. About ±1.4 points is the expected precision.
+
+"Matches G9q at 57% of the decisions" is a statement about these two
+checkpoints. P4 also differs in starting data, human-policy anchor and pool,
+so the result cannot show which of them caused a difference.
+
+Panel 1 needs only G9q's finished cooled network, not G9q's panels. Each
+panel stands alone, as in CD4955. The driver was restarted before its
+cooldown began, to add checks for a stale upstream status, a partly used
+pool and a changed network file.
