@@ -182,6 +182,42 @@ class Meter:
         return {k: self.s[k] / self.n[k] for k in self.s if self.n[k] > 0}
 
 
+
+class DeferredUpdateMeter(Meter):
+    """Batch diagnostic scalar transfers, then use the usual host aggregation."""
+
+    def __init__(self):
+        super().__init__()
+        self.pending = []
+
+    def add(self, k: str, v, n=1.0) -> None:
+        self.pending.append((False, k, v.detach() if torch.is_tensor(v) else v, n))
+
+    def add_ratio(self, k: str, hits, total) -> None:
+        self.pending.append((True, k, hits.detach() if torch.is_tensor(hits) else hits,
+                             total.detach() if torch.is_tensor(total) else total))
+
+    def means(self) -> dict[str, float]:
+        groups = {}
+        for _, _, *values in self.pending:
+            for value in values:
+                if torch.is_tensor(value):
+                    groups.setdefault((value.device, value.dtype), []).append(value)
+        scalars = {}
+        for values in groups.values():
+            converted = torch.stack(values).cpu().tolist()
+            scalars.update((id(tensor), scalar) for tensor, scalar in zip(values, converted))
+        for ratio, key, value, weight in self.pending:
+            value = scalars.get(id(value), value)
+            weight = scalars.get(id(weight), weight)
+            if ratio:
+                super().add_ratio(key, value, weight)
+            else:
+                super().add(key, value, weight)
+        self.pending.clear()
+        return super().means()
+
+
 def _ce(logits: torch.Tensor, target: torch.Tensor):
     """CE over [..., V] logits with targets [...] (-1 = none) -> (loss, correct mask over the valid entries, valid)."""
     l, t = logits.flatten(0, -2), target.flatten().long()
@@ -199,26 +235,26 @@ def aux_losses(out: dict, mb: dict, m: Meter | None) -> torch.Tensor:
     loss, hit, ok = _ce(ax["item"], mb["aux_item"])
     losses.append(loss)
     if m is not None:
-        m.add("aux/item_loss", loss.item())
+        m.add("aux/item_loss", loss)
         if hit is not None:
             hidden = (mon[..., COL["item_known"]] == 0).flatten()[ok]
-            m.add_ratio("aux/item_acc_hidden", (hit & hidden).sum().item(), hidden.sum().item())
+            m.add_ratio("aux/item_acc_hidden", (hit & hidden).sum(), hidden.sum())
 
     loss, hit, ok = _ce(ax["ability"], mb["aux_ability"])
     losses.append(loss)
     if m is not None:
-        m.add("aux/ability_loss", loss.item())
+        m.add("aux/ability_loss", loss)
         if hit is not None:
             hidden = (mon[..., COL["ability_known"]] == 0).flatten()[ok]
-            m.add_ratio("aux/ability_acc", hit.sum().item(), hit.numel())
-            m.add_ratio("aux/ability_acc_hidden", (hit & hidden).sum().item(), hidden.sum().item())
+            m.add_ratio("aux/ability_acc", hit.sum(), hit.numel())
+            m.add_ratio("aux/ability_acc_hidden", (hit & hidden).sum(), hidden.sum())
 
     loss, hit, ok = _ce(ax["tera"], mb["aux_tera"])
     losses.append(loss)
     if m is not None and hit is not None:
-        m.add("aux/tera_loss", loss.item())
+        m.add("aux/tera_loss", loss)
         hidden = (mon[..., COL["terastallized"]] == 0).flatten()[ok]
-        m.add_ratio("aux/tera_acc_hidden", (hit & hidden).sum().item(), hidden.sum().item())
+        m.add_ratio("aux/tera_acc_hidden", (hit & hidden).sum(), hidden.sum())
 
     tgt = mb["aux_move_in_set"].float()
     ok = tgt >= 0
@@ -226,10 +262,10 @@ def aux_losses(out: dict, mb: dict, m: Meter | None) -> torch.Tensor:
         loss = F.binary_cross_entropy_with_logits(ax["moves"][ok], tgt[ok])
         losses.append(loss)
         if m is not None:
-            m.add("aux/moves_loss", loss.item())
+            m.add("aux/moves_loss", loss)
             cand = ok & (mb["move_num"][:, 6:, :, 0] == 0)
             hit = ((ax["moves"] > 0).float() == tgt) & cand
-            m.add_ratio("aux/moves_acc_cand", hit.sum().item(), cand.sum().item())
+            m.add_ratio("aux/moves_acc_cand", hit.sum(), cand.sum())
 
     ids = mb["aux_unseen"].long()
     multi = torch.zeros(ids.shape[0], VOCAB_SIZES["species"] + 1, device=ids.device)
@@ -238,13 +274,13 @@ def aux_losses(out: dict, mb: dict, m: Meter | None) -> torch.Tensor:
     loss = F.binary_cross_entropy_with_logits(ax["unseen"], multi, reduction="sum") / (6 * ids.shape[0])
     losses.append(loss)
     if m is not None:
-        m.add("aux/unseen_loss", loss.item())
+        m.add("aux/unseen_loss", loss)
         n_true = multi.sum(1)
         top = ax["unseen"].topk(6, -1).indices
         hits = multi.gather(1, top).sum(1)
         has = n_true > 0
         if has.any():
-            m.add_ratio("aux/unseen_recall6", hits[has].sum().item(), n_true[has].sum().item())
+            m.add_ratio("aux/unseen_recall6", hits[has].sum(), n_true[has].sum())
 
     valid = mb["aux_opp_target"].sum(-1) > 0  # zero vector = no target
     if valid.any():
@@ -255,13 +291,13 @@ def aux_losses(out: dict, mb: dict, m: Meter | None) -> torch.Tensor:
         loss = -(tgt * lsm).sum(-1).mean()
         losses.append(loss)
         if m is not None:
-            m.add("aux/opp_action_loss", loss.item())
+            m.add("aux/opp_action_loss", loss)
     if m is not None:
         c = mb["opp_cls"]
         has = c >= 0
         if has.any():
             pred = ax["opp_action"][has].argmax(-1)
-            m.add_ratio("aux/opp_action_acc", (pred == c[has]).sum().item(), has.sum().item())
+            m.add_ratio("aux/opp_action_acc", (pred == c[has]).sum(), has.sum())
     return torch.stack(losses).sum()
 
 
@@ -499,7 +535,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
     keys = model_keys(net.gen) + ["drop_seed"]
     tensors = {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in data.items()}
     n = len(data["action"])
-    m = Meter()
+    m = DeferredUpdateMeter() if getattr(args, "defer_update_metrics", False) else Meter()
     t0 = time.time()
     dmg_all = rollout_damage(net, tensors, keys)
     if getattr(args, "decoupled", False):  # proximal log-probs: one no-grad pass at the update's starting weights
@@ -569,10 +605,10 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                     out = net(obs, dmg=dmg)
                 L = ppo_losses(out, mb, args, normalized=True)
                 if epoch == 0 and s == 0 and c0 == 0:  # before any gradient step: how off-policy is the data?
-                    m.add("diag/first_ratio_mean", L["ratio_mean"].item())
-                    m.add("diag/first_ratio_std", L["ratio_std"].item())
-                    m.add("diag/first_clip", L["clip"].item())
-                    m.add("diag/first_kl", L["kl"].item())
+                    m.add("diag/first_ratio_mean", L["ratio_mean"])
+                    m.add("diag/first_ratio_std", L["ratio_std"])
+                    m.add("diag/first_clip", L["clip"])
+                    m.add("diag/first_kl", L["kl"])
                 aux = aux_losses(out, mb, m if epoch == 0 else None)
                 if heads_only:
                     total = args.vf_coef * L["vf"] + args.aux_coef * aux
@@ -592,16 +628,16 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                 if ce.numel():
                     ce = ce.mean()
                     (args.distill_coef * ce).backward()
-                    m.add("loss/distill", ce.item())
+                    m.add("loss/distill", ce)
             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), args.max_grad_norm)
             opt.step()
             for k in ("pg", "ent", "za", "vf", "kl", "clip", "ptop"):
-                m.add(f"loss/{k}", float(sums[k]))
+                m.add(f"loss/{k}", sums[k])
             if anchor is not None:
-                m.add("loss/kl_anchor", float(sums["kla"]))
-            m.add("loss/aux", float(sums["aux"]))
-            m.add("loss/total", float(sums["total"]))
-            m.add("diag/grad_norm", gn.item())
+                m.add("loss/kl_anchor", sums["kla"])
+            m.add("loss/aux", sums["aux"])
+            m.add("loss/total", sums["total"])
+            m.add("diag/grad_norm", gn)
     for prm in frozen_now:
         prm.requires_grad_(True)
     st = m.means()
@@ -671,6 +707,7 @@ def parse_args(argv=None):
     a("--batch-size", type=int, default=1024)
     a("--micro-batch", type=int, default=2048, help="gradient-accumulation chunk of a minibatch (GPU memory)")
     a("--n-epochs", type=int, default=7)
+    a("--defer-update-metrics", action="store_true", help="batch PPO diagnostic scalar transfers at update end")
     a("--gamma", type=float, default=0.9999)
     a("--gae-lambda", type=float, default=0.754)
     a("--clip-range", type=float, default=0.1)

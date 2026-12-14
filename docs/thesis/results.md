@@ -42,8 +42,11 @@ porygon-ws run). Our search spends 4 core-seconds per move, Foul Play 2.
 | gen9 | hybrid H(δ 0.0212) + G9p-cd@104.71M (benchmark bot 11-11 → 11-17) | 56.2 [53.4, 59.0] (1000) [M] | 55.0 [52.0, 58.0] (1000) | ns-07/05 |
 | gen9 | pure engine search (stock eval) | 51.6 [48.8, 54.4] (1000, Stage 3 harness) [M]; 51.72 [49.36, 54.08] (1508, gloria harness) [D] | — | ns-08, g9s-01 |
 
-Context, not ours: MissingNo.Zero's raw net beats Foul Play 61.6% (gen4) / 66.7% (gen9); a Jaxcalibur-level bot ≈ 75%
-(`.orchestra/research/REPORT.md`). **Pending at compilation:** G9-P4 later readings. Done since: ExIt-LA2 stage 1 HARMFUL (ns-27…29), LA2-1350 ADOPTED (ns-26), F1350 done (g9q-30), R1350 (g9q-29). Done since: fpcal (fpc-02…04), scale gate T1 (ns-25).
+MissingNo.Zero reports Gen 9 scores of 71.4% raw and 81.2% with search against its own fixed-budget Foul Play benchmark.
+Public ladder peaks of 2557 for Jaxcalibur and approximately 2341 for Foul Play imply a 77.6% expected score under the standard Elo formula if the ratings are comparable. They were observed separately. Treat 75% as a development milestone. A claim of parity requires matched head-to-head results.
+[MissingNo.Zero](https://github.com/nickgreenquist/missingno-zero) · [Jaxcalibur ladder report](https://www.smogon.com/forums/threads/jaxcalibur-a-gen-9-randbats-bot-that-reached-1-on-the-ladder.3787537/)
+
+**Pending at compilation:** G9-P4 later readings. Done since: ExIt-LA2 stage 1 HARMFUL (ns-27…29), LA2-1350 ADOPTED (ns-26), F1350 done (g9q-30), R1350 (g9q-29). Done since: fpcal (fpc-02…04), scale gate T1 (ns-25).
 `$F` = `/vol/bitbucket/fr1226/porygon-ws-fastenv`, `$C` = `/vol/bitbucket/fr1226/porygon-ws-netv2`.
 
 ## Results by theme

@@ -1,0 +1,28 @@
+{
+  "platform": "CPU",
+  "torch": "2.14.1+cpu",
+  "bf16": false,
+  "decoupled": true,
+  "transitions": 192,
+  "epochs": 2,
+  "batch": 64,
+  "micro_batch": 32,
+  "identical_model_optimizer_and_diagnostic_metrics": true,
+  "seconds": {
+    "eager": [
+      2.556445113998052,
+      2.5213257050018,
+      2.467785589000414
+    ],
+    "deferred": [
+      2.4653957609989448,
+      2.5090895169996656,
+      2.5607878520022496
+    ]
+  },
+  "median_paired_eager_over_deferred": 1.0048767443007638,
+  "local_scalar_dense": {
+    "eager": 1360,
+    "deferred": 1182
+  }
+}
