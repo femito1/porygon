@@ -35,12 +35,12 @@ def chunks(records, size):
 
 
 class Host:
-    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False):
+    def __init__(self, proc, own_tera, lookahead=False, turn5_only=False, opening_modal=False, forced_switch=False):
         self.proc = proc
         self.fields = {name: (DTYPES[dtype], shape)
                        for name, dtype, shape in self.call("hello", ownTera=own_tera,
                                                           searchProposals=lookahead, turn5Only=turn5_only,
-                                                          openingModal=opening_modal)
+                                                          openingModal=opening_modal, forcedSwitch=forced_switch)
                        if name in model_keys(9)}
         assert set(self.fields) == set(model_keys(9))
 
@@ -146,7 +146,7 @@ def headroom_root(host, nets, args, state, raw):
     return candidates, opponent_orders(host, nets[1], args, state), features
 
 
-def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=None):
+def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=None, observe=None):
     states = initial
     rejects = {state["id"]: 0 for state in states}
     root_traps = {state["id"]: state.get("root_traps", []) for state in states}
@@ -154,6 +154,8 @@ def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=
         active = {}
         for state in states:
             game_id = state["id"]
+            if observe is not None:
+                observe(state)
             rejects[game_id] += len(state.get("rejected", []))
             if "decisions" not in state:
                 finish({**state, "rejections": rejects[game_id], "root_traps": root_traps[game_id]})

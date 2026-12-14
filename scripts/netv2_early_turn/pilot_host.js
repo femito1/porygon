@@ -13,6 +13,7 @@ const games = new Map();
 const roots = new Map();
 let lookahead = false;
 let captureTurns = TURNS;
+let forcedSwitchOnly = false;
 
 function view(tracker) {
   const obs = E.allocate(E.fields(9), 1);
@@ -40,7 +41,14 @@ function observe(id, game) {
   const sides = sim.pendingSides();
   assert(sides.length > 0, 'waiting without a pending choice');
   let root = null;
-  if (game.original && captureTurns.has(sim.turn) && sides.length === 2 &&
+  if (game.original && forcedSwitchOnly && !game.captured && sim.turn >= 1 && sim.turn <= 15 &&
+      sides.length === 1 && sides[0] === 0 && sim.request(0).forceSwitch?.[0] &&
+      sim.battle.sides[0].active[0]?.fainted) {
+    root = id + ':' + sim.turn;
+    roots.set(root, run.snapshot());
+    game.captured = true;
+  }
+  if (game.original && !forcedSwitchOnly && captureTurns.has(sim.turn) && sides.length === 2 &&
       sides.every(side => {
         const req = sim.request(side);
         return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
@@ -132,9 +140,10 @@ function submit(game, choices, forced) {
   return rejected;
 }
 
-function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, gameId, actions, seeds}) {
+function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal, forcedSwitch, gameId, actions, seeds}) {
   if (op === 'hello') {
     lookahead = searchProposals === true;
+    forcedSwitchOnly = forcedSwitch === true;
     captureTurns = openingModal ? new Set([1]) : lookahead || turn5Only === true ? new Set([5]) : TURNS;
     E.setOwnTeraVisible(ownTera);
     return E.fields(9);
