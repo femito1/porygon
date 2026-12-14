@@ -12,8 +12,13 @@ label=$8
 root=$(cd "$(dirname "$0")/.." && pwd)
 py=${PORYGON_PYTHON:-$root/.venv/bin/python}
 ps=${PORYGON_PS:-$root/.showdown-eval}
-: "${FOULPLAY_DIR:?pinned Foul Play checkout}"
-: "${FOULPLAY_PYTHON:?Python with the Gen 9 Tera-enabled engine}"
+if ((iterations > 0)); then
+    : "${FOULPLAY_DIR:?pinned Foul Play checkout}"
+    : "${FOULPLAY_PYTHON:?Python with the Gen 9 Tera-enabled engine}"
+    search=(--search-iters "$iterations" --search-trace "$out/search.jsonl")
+else
+    search=(--app-net)
+fi
 cd "$root"
 mkdir "$out"
 port=$("$py" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
@@ -44,7 +49,7 @@ for ((i=0;i<80;i++)); do
 done
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 TORCH_FORCE_WEIGHTS_ONLY_LOAD=1 PYTHONPATH="${PSBOT_DEPS:-}" "$py" -u scripts/bench_psbot_match.py "$psbot" \
-    --psbot-training "$app" --search-iters "$iterations" --search-trace "$out/search.jsonl" \
+    --psbot-training "$app" "${search[@]}" \
     --port "$port" --games "$((2*pairs))" --ready "$out/ready" > "$out/psbot.log" 2>&1 &
 peer=$!
 "$py" -u scripts/bench_psbot_match.py "$focal" --port "$port" --games "$((2*pairs))" \

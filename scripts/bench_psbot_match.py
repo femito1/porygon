@@ -28,7 +28,11 @@ async def play(args, resources):
 
         cfg = HybridConfig(checkpoint=str(args.checkpoint.resolve()), device="cpu",
                            beta=0, veto_gap=None, policy_weight=1, greedy=True)
-        if args.search_iters is None:
+        if args.app_net:
+            from search_player import search_player
+
+            player = search_player()(hybrid=cfg, mode="net", **common)
+        elif args.search_iters is None:
             player = HybridPlayer(hybrid=cfg, **common)
         else:
             from foulplay_bridge import FoulPlayBridge
@@ -104,8 +108,9 @@ async def play(args, resources):
               "invalid_choices": invalid_choices, "unavailable_choices": unavailable_choices}
     if args.psbot_training:
         record["random_fallbacks"] = player.counts["fallbacks"]
-        if args.search_iters is not None:
+        if args.app_net or args.search_iters is not None:
             record["random_fallbacks"] += player.search_totals["exceptions"]
+        if args.search_iters is not None:
             record["search"] = dict(search)
     print(json.dumps(record))
 
@@ -120,11 +125,14 @@ def main():
     parser.add_argument("--seed", type=int)
     parser.add_argument("--search-iters", type=int, help="PSBot mix-veto iterations per world")
     parser.add_argument("--search-trace", type=Path)
+    parser.add_argument("--app-net", action="store_true", help="use the PSBot app policy without search")
     args = parser.parse_args()
     if args.games < 2 or args.games % 2 or (args.psbot_training is None and args.seed is None):
         parser.error("use a positive even game count and supply the focal policy seed")
     if (args.search_iters is None) != (args.search_trace is None):
         parser.error("provide --search-iters and --search-trace together")
+    if args.app_net and (args.psbot_training is None or args.search_iters is not None):
+        parser.error("app net mode requires its upstream app directory and no search options")
     if args.search_iters is not None and (args.search_iters < 1 or args.psbot_training is None):
         parser.error("PSBot search requires positive iterations and its upstream app directory")
     with ExitStack() as resources:

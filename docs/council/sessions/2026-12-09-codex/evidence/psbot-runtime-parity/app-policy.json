@@ -1,0 +1,43 @@
+{
+  "games": 9,
+  "legal_decisions": 359,
+  "random_fallbacks": 0,
+  "results": [
+    {
+      "battle": "foulplay_ce001e_s00_r0_battle-gen9randombattle-1195",
+      "legal_decisions": 20
+    },
+    {
+      "battle": "foulplay_ce001e_s01_r0_battle-gen9randombattle-1201",
+      "legal_decisions": 26
+    },
+    {
+      "battle": "foulplay_ce001e_s01_r0_battle-gen9randombattle-1208",
+      "legal_decisions": 14
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3682",
+      "legal_decisions": 73
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3780",
+      "legal_decisions": 53
+    },
+    {
+      "battle": "recB3498_battle-gen9randombattle-3642",
+      "legal_decisions": 89
+    },
+    {
+      "battle": "recA3498_battle-gen9randombattle-3762",
+      "legal_decisions": 31
+    },
+    {
+      "battle": "recB3498_battle-gen9randombattle-3742",
+      "legal_decisions": 32
+    },
+    {
+      "battle": "recA3ace_battle-gen9randombattle-884",
+      "legal_decisions": 21
+    }
+  ]
+}
