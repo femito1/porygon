@@ -2,7 +2,7 @@
 #SBATCH --job-name=ws-a40-bf16
 #SBATCH --partition=a40
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=2
 #SBATCH --mem=24G
 #SBATCH --time=01:00:00
 #SBATCH --output=/vol/bitbucket/fr1226/porygon-ws-netv2/council/resume-20261214/a40time/job.out
