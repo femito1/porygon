@@ -35,8 +35,9 @@ the 64 snapshots. [Timings](evidence/snapshot-load-time/RESULT.json)
 The 1,579 oldest of 1,707 snapshots in G9q's live pool were converted in
 place. The tool is `scripts/compact_snapshot_pool.py`. This freed 18.4 GB.
 The job's process memory plus files held in memory fell from 89.5 to 70.0 GB,
-with a limit of 103 GB. The trainer kept running. Every original is kept, matched by
-name, size and time but not yet compared byte for byte, in
+with a limit of 103 GB. The trainer kept running. Every original is kept, and all 1,579 compact
+files were later checked to hold exactly the FP16 rounding of their original
+weights, with buffers and metadata unchanged ([check](evidence/snapshot-battle-parity/COMPACT-VERIFY.json)). The originals are in
 `council/resume-20261214/compact/g9q-originals` on shared storage. The next
 G9q job starts from the compact pool. Snapshots saved after this date are
 full size, so the tool needs to run again every few weeks.
