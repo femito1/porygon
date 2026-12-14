@@ -45,7 +45,8 @@ function handle(op, {id, seed, teamSeeds, root, choices}) {
     roots.set(root, run.snapshot());
     return {id};
   }
-  if (op === 'drop') return {id, dropped: op === 'drop' && (games.delete(id), true)};
+  if (op === 'drop') return {id, dropped: games.delete(id)};
+  if (op === 'forget') return {id, forgotten: roots.delete(root)};
   if (op === 'new') {
     const run = new TrackedBattle(FORMAT, seed, teamSeeds.map(words => Teams.generate(FORMAT, {seed: words})));
     games.set(id, {run, rounds: 0, retries: [0, 0]});
