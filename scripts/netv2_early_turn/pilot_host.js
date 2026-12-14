@@ -33,7 +33,9 @@ function observe(id, game) {
   const {sim} = run;
   if (sim.ended || game.rounds >= MAX_ROUNDS) {
     games.delete(id);
-    return {id, turn: sim.turn, terminal: sim.ended, truncated: !sim.ended, winner: sim.ended ? sim.winner : null};
+    return {id, turn: sim.turn, terminal: sim.ended, truncated: !sim.ended, winner: sim.ended ? sim.winner : null,
+      ...(game.entry && {replacement_status: game.entry.status === 'pending'
+        ? 'terminal_before_replacement' : game.entry.status})};
   }
   const sides = sim.pendingSides();
   assert(sides.length > 0, 'waiting without a pending choice');
@@ -59,6 +61,24 @@ function submit(game, choices, forced) {
   const {run} = game;
   const sides = run.sim.pendingSides();
   assert.deepEqual(choices.map(choice => choice.side), sides);
+  const entry = game.entry;
+  if (entry?.status === 'pending' && !forced) {
+    const side = run.sim.battle.sides[0];
+    if (run.sim.turn > entry.turn || side.active[0] !== entry.active) {
+      entry.status = 'no_faint';
+    } else if (sides.includes(0) && side.active[0].fainted && run.sim.request(0).forceSwitch?.[0]) {
+      const tracker = run.trackers[0];
+      const mask = new Uint8Array(E.nActions(9));
+      E.actionMask(tracker, mask);
+      const slot = Array.from(tracker.team.keys()).indexOf(entry.target);
+      if (slot >= 0 && slot < 6 && mask[slot]) {
+        choices = choices.map(choice => choice.side === 0 ? {side: 0, action: slot} : choice);
+        entry.status = 'submitted';
+      } else {
+        entry.status = 'unavailable';
+      }
+    }
+  }
   // Convert both actions before either is submitted.
   const commands = choices.map(({side, action}) => {
     const mask = new Uint8Array(E.nActions(9));
@@ -106,6 +126,9 @@ function submit(game, choices, forced) {
     }
   });
   game.rounds++;
+  if (entry?.status === 'submitted') {
+    entry.status = rejected.includes(0) ? 'rejected' : 'used';
+  }
   return rejected;
 }
 
@@ -125,7 +148,7 @@ function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal,
       run.sim.request(0), attacks, seeds);
   }
   return batch.map(message => {
-    const {id, seed, teamSeeds, root, choices} = message;
+    const {id, seed, teamSeeds, root, choices, replacement} = message;
     try {
       if (op === 'new' || op === 'fork') {
         assert(!games.has(id));
@@ -136,6 +159,11 @@ function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal,
         games.set(id, game);
         if (op === 'fork') {
           run.sim.battle.resetRNG(seed);
+          if (replacement !== undefined) {
+            const target = Array.from(run.trackers[0].team.keys())[replacement];
+            assert(Number.isInteger(replacement) && replacement >= 0 && replacement < 6 && target);
+            game.entry = {target, active: run.sim.battle.sides[0].active[0], turn: run.sim.turn, status: 'pending'};
+          }
           const rejected = submit(game, choices, true);
           return {...observe(id, game), rejected, root_traps: rejected};
         }
