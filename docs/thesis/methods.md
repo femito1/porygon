@@ -221,3 +221,31 @@ pairs ⇒ replay with the same seeds) [M] ORCHESTRATOR.md, fastenv HANDOFF. md5s
 - Raw networks are always evaluated at temperature 0.5 (cooler gained nothing for v1; v1-19).
 - General strength only: never model Foul Play's decision rule; confirm Foul Play gains against our own bots too
   [M] PLAN.md "Experiment discipline".
+
+### 6.5 First-person paired continuations
+
+Early tactical tests choose the first qualifying request from Porygon's
+own observation, before either player submits an order. At each selected
+root, the simulator runs the sampled action and its alternative with
+matched opponent orders and simulator seeds. Frozen policies play the
+rest of each battle. The test averages terminal differences within an
+original game and uses the original game as the uncertainty unit.
+Unchanged originals contribute zero. This estimates the effect of the
+defined intervention under the frozen opponent policy and the sample of
+initial teams. [Free-entry protocol](../council/sessions/2026-12-06-codex/evidence/free-entry-terminal/)
+· [Adaptive switch test](../council/sessions/2026-12-06-codex/TACTICAL-FREE-ENTRY-20261214.md)
+
+The early-loss endpoint is a loss before turn 25 divided by all games.
+Whether the tested action prevents a root knockout is a separate
+mechanism measurement. In the priority-or-Tera experiment, the change
+reduced direct knockouts before a move attempt but missed its terminal
+score threshold. This shows why decisions about the policy use a
+terminal outcome even when the intervention clearly changes the early
+event it targets. [Priority and Tera intervention](../council/sessions/2026-12-06-codex/TEMPO-RESCUE-20261214.md)
+
+An external opponent comparison also pins the inference runtime and
+search budget. Two released PSBot entry points differed on the offline
+replay fixture despite using the same weights, so the benchmark adds
+a net-only control using the searched player's runtime. The paired
+team design then measures the search mode at a fixed budget.
+[PSBot runtime control](../council/sessions/2026-12-09-codex/PSBOT-APP-CONTROL-PREREG.md)
