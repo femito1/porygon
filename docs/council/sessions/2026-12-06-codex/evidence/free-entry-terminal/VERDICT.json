@@ -1,0 +1,31 @@
+{
+  "decision": "UNRESOLVED",
+  "audit": {
+    "originals": 240,
+    "selected_roots": 82,
+    "continuations": 1312,
+    "replacement": {
+      "used": 333,
+      "no_faint": 323
+    },
+    "terminal_scores_on_changed_roots": {
+      "stay": 304,
+      "switch": 282
+    },
+    "root_traps": 0,
+    "stay_minus_switch": {
+      "estimate": 0.011458333333333333,
+      "ci95": [
+        -0.005350206610729,
+        0.028266873277395667
+      ]
+    },
+    "selected_roots_only": {
+      "estimate": 0.03353658536585366,
+      "ci95": [
+        -0.01550190540281253,
+        0.08257507613451985
+      ]
+    }
+  }
+}
