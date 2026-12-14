@@ -1,0 +1,32 @@
+{
+  "counts": {
+    "ordinary_selected_moves": 1464
+  },
+  "pairs": 64,
+  "all": {
+    "decisions": 1464,
+    "knockouts": 111,
+    "flagged": 149,
+    "knockouts_flagged": 78,
+    "threat_auc": 0.8642489496148033,
+    "hp_auc": 0.7332454405625137,
+    "auc_difference": 0.13100350905228952,
+    "auc_difference_ci95": [
+      0.0658982036328604,
+      0.18973343235305823
+    ]
+  },
+  "low_hp": {
+    "decisions": 227,
+    "knockouts": 47,
+    "flagged": 75,
+    "knockouts_flagged": 42,
+    "threat_auc": 0.8642434988179669,
+    "hp_auc": 0.5785460992907802,
+    "auc_difference": 0.28569739952718676,
+    "auc_difference_ci95": [
+      0.17125397194450906,
+      0.4108105125330151
+    ]
+  }
+}

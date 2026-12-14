@@ -582,3 +582,27 @@ baseline score difference was **−0.32 percentage points**, 95% interval
 direction of the effect in this matchup. The exploratory and replication
 draws remain separate. Descriptive turn-10 and turn-15 intervals also
 include zero. [Audit and provenance](../council/sessions/2026-12-06-codex/OVERNIGHT-20261207.md).
+
+## External opponent, checkpoint screen and knockout forecast, 2026-12-14
+
+**PSBot app** [M]. Raw cooled G9q 2.035B scored 50.78% (43.38 to 58.18) against
+PSBot's released app with search and 48.44% (41.21 to 55.67) against the same
+app without search, 64 mirror pairs each. The earlier 57.81% (51.82 to 63.81,
+128 pairs, 2026-12-10) used PSBot's training runner, which chooses different
+orders from the app in some positions. On the shared 64 pairs the app scored
+8.59 points better than the runner (interval −2.00 to +19.19). Superiority over
+released PSBot is therefore not established.
+[Result](../council/sessions/2026-12-09-codex/PSBOT-SEARCH-RESULT.md)
+
+**Uncooled live snapshots** [M]. G9q 4.920B scored 49.27% (47.28 to 51.26) and
+G9P4 2.800B 48.83% (46.83 to 50.83) against cooled G9q 2.035B, 1,024 pairs each.
+Neither passed the screen. Cooled and uncooled networks are not comparable, so
+this is not evidence of a plateau.
+[Result](../council/sessions/2026-12-06-codex/CURRENT-CHECKPOINT-SCREEN-RESULT.md)
+
+**Knockout forecast** [M]. On 128 fresh Foul Play games the first-person threat
+score ranked knockouts before a move better than HP (AUC 0.864 vs 0.733,
+difference +0.131, 0.066 to 0.190). Weighting by predicted replies and Tera
+added +0.050 (0.022 to 0.083). Interventions built on it have not raised
+terminal score.
+[Result](../council/sessions/2026-12-06-codex/FOUL-PLAY-THREAT-REPLICATION.md)

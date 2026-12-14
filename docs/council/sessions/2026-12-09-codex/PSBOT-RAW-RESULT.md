@@ -15,6 +15,10 @@ frozen opponent for measuring changes to Porygon. It measures raw policies
 on the pinned simulator. PSBot with search and Jaxcalibur head-to-head
 performance remain unmeasured.
 
+**Later check (2026-12-14):** this opponent was PSBot's training runner. PSBot's
+released app scored even with Porygon on 64 of these pairs.
+[App results](PSBOT-SEARCH-RESULT.md)
+
 [Protocol](PSBOT-RAW-PREREG.md) · [Evidence and hashes](evidence/psbot-raw)
 
 To re-run the audit from the repository root:

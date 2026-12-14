@@ -1,0 +1,56 @@
+{
+  "g9q_4920": {
+    "pairs": 1024,
+    "candidate_score_97_5": {
+      "estimate": 0.49267578125,
+      "interval": [
+        0.4698967194030491,
+        0.5154548430969509
+      ]
+    },
+    "candidate_score_95": {
+      "estimate": 0.49267578125,
+      "interval": [
+        0.4727569419125727,
+        0.5125946205874272
+      ]
+    },
+    "candidate_score_above_gate": false,
+    "candidate_early_losses": 0.18701171875,
+    "incumbent_early_losses": 0.17919921875,
+    "early_loss_reduction_95": {
+      "estimate": -0.0078125,
+      "interval": [
+        -0.03295891941019399,
+        0.017333919410193997
+      ]
+    }
+  },
+  "g9p4_2800": {
+    "pairs": 1024,
+    "candidate_score_97_5": {
+      "estimate": 0.48828125,
+      "interval": [
+        0.4653799513301323,
+        0.5111825486698677
+      ]
+    },
+    "candidate_score_95": {
+      "estimate": 0.48828125,
+      "interval": [
+        0.46825552234324,
+        0.50830697765676
+      ]
+    },
+    "candidate_score_above_gate": false,
+    "candidate_early_losses": 0.1845703125,
+    "incumbent_early_losses": 0.1884765625,
+    "early_loss_reduction_95": {
+      "estimate": 0.00390625,
+      "interval": [
+        -0.02142519306950859,
+        0.02923769306950859
+      ]
+    }
+  }
+}

@@ -156,3 +156,8 @@ verified the upstream bridge independently.
 [Switch evidence](../council/sessions/2026-12-06-codex/TACTICAL-FREE-ENTRY-20261214.md)
 · [PPO benchmark](../council/sessions/2026-12-06-codex/DEFERRED-PPO-METRICS.md)
 · [Searched PSBot protocol](../council/sessions/2026-12-09-codex/PSBOT-SEARCH-PREREG.md)
+
+Later on December 14, after Codex reached its usage limit, Claude Code (Opus 5.5)
+continued the session. It read the Codex transcript, repaired the G9q checkpoint mirror,
+relaunched the failed and pending cluster tests, and wrote up the PSBot app,
+checkpoint-screen and knockout-forecast results.

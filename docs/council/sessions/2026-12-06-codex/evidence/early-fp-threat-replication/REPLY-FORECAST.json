@@ -1,0 +1,65 @@
+{
+  "model_sha256": "de82e0dd75b0ca79e35938d4085599ffc37c881cb60ea8985ddea198db5df7a6",
+  "counts": {
+    "ordinary_selected_moves": 1464
+  },
+  "pairs": 64,
+  "all": {
+    "decisions": 1464,
+    "knockouts": 111,
+    "auc": {
+      "max_threat": 0.8642489496148033,
+      "reply_weighted": 0.8897145482511336,
+      "reply_with_tera": 0.9138351211521943
+    },
+    "brier": {
+      "max_threat": 0.069842142589702,
+      "reply_weighted": 0.04419446963136686,
+      "reply_with_tera": 0.042478005870902745
+    },
+    "brier_gain_vs_reply_only": 0.001716463760464119,
+    "brier_gain_ci95": [
+      1.6837711245974353e-05,
+      0.003985752527993172
+    ],
+    "auc_difference_vs_max_ci95": {
+      "reply_weighted": [
+        0.009402703312709348,
+        0.044474616061304595
+      ],
+      "reply_with_tera": [
+        0.02196143246739734,
+        0.08308866260295303
+      ]
+    }
+  },
+  "low_hp": {
+    "decisions": 227,
+    "knockouts": 47,
+    "auc": {
+      "max_threat": 0.8642434988179669,
+      "reply_weighted": 0.909692671394799,
+      "reply_with_tera": 0.9209219858156028
+    },
+    "brier": {
+      "max_threat": 0.1668603482158071,
+      "reply_weighted": 0.100338563760444,
+      "reply_with_tera": 0.09637489947082074
+    },
+    "brier_gain_vs_reply_only": 0.003963664289623254,
+    "brier_gain_ci95": [
+      -5.638232849674124e-06,
+      0.013891905716024578
+    ],
+    "auc_difference_vs_max_ci95": {
+      "reply_weighted": [
+        0.01136905342388028,
+        0.08260197153873655
+      ],
+      "reply_with_tera": [
+        0.018507616325771727,
+        0.10011304970008889
+      ]
+    }
+  }
+}
