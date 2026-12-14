@@ -152,9 +152,11 @@ def headroom_root(host, nets, args, state, raw):
     return candidates, opponent_orders(host, nets[1], args, state), features
 
 
-def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=None, observe=None):
+def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=None, observe=None,
+         lock_tera=()):
     states = initial
     rejects = {state["id"]: 0 for state in states}
+    restricted = dict.fromkeys(lock_tera, 0)
     root_traps = {state["id"]: state.get("root_traps", []) for state in states}
     while states:
         active = {}
@@ -164,7 +166,8 @@ def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=
                 observe(state)
             rejects[game_id] += len(state.get("rejected", []))
             if "decisions" not in state:
-                finish({**state, "rejections": rejects[game_id], "root_traps": root_traps[game_id]})
+                metadata = {"restricted_tera_requests": restricted[game_id]} if game_id in restricted else {}
+                finish({**state, **metadata, "rejections": rejects[game_id], "root_traps": root_traps[game_id]})
             else:
                 active[game_id] = state
         actions = {game_id: [] for game_id in active}
@@ -174,6 +177,14 @@ def play(host, nets, device, initial, pick_rng, on_root, finish, *, request_rng=
             entries = [(game_id, side, decision["obs"])
                        for game_id, state in active.items() for decision in state["decisions"]
                        if decision["side"] == side]
+            if side == 0 and lock_tera:
+                for index, (game_id, _, obs) in enumerate(entries):
+                    if game_id in restricted and any(obs["action_mask"][22:26]):
+                        mask = obs["action_mask"][:22] + [0] * 4
+                        if not any(mask):
+                            raise ValueError("Tera lock removed every legal focal action")
+                        entries[index] = (game_id, side, {**obs, "action_mask": mask})
+                        restricted[game_id] += 1
             if entries:
                 streams = pick_rng if request_rng is None else {
                     (game_id, side): request_rng(game_id, side, active[game_id]["turn"], obs)

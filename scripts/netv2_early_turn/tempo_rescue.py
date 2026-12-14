@@ -21,7 +21,7 @@ MOVE_REPLY_RISK = 0.20
 TERA_REPLY_RISK = 0.45
 
 
-def select_action(obs, sampled, model, layer, move, device):
+def select_action(obs, sampled, model, layer, move, device, *, tera_only=False):
     import numpy as np
     import torch
 
@@ -70,11 +70,13 @@ def select_action(obs, sampled, model, layer, move, device):
                 candidates.append((risk, -damage, int(action)))
         return candidates
 
-    choices = qualified(regular, 6)
+    choices = [] if tera_only else qualified(regular, 6)
     if not choices and obs["tera"][active] and any(22 <= a < 26 for a in legal):
         transformed = arrays["mon_num"].copy()
         transformed[0, active, MON_NUM.index("terastallized")] = 1
         choices = qualified(evaluate({**arrays, "mon_num": transformed}), 22)
+        if tera_only:
+            choices = [candidate for candidate in choices if candidate[2] == sampled + 16]
     if not choices:
         return None
     risk, neg_damage, action = min(choices)
@@ -117,14 +119,15 @@ def collect(args, host, nets, emit):
         arrays = {key: np.asarray(obs[key], dtype=dtype).reshape(shape)
                   for key, (dtype, shape) in host.fields.items()}
         sampled = choices[0]["action"]
-        rescue = select_action(arrays, sampled, nets[0], layer, move, args.device)
+        rescue = select_action(arrays, sampled, nets[0], layer, move, args.device, tera_only=args.tera_option)
         if rescue is None:
             return
         assert host.call("save-root", batch=[{"id": game, "root": state["root"]}]) == [{"id": game, "saved": True}]
         foes = opponent_orders(host, nets[1], args, state)
         emit({"kind": "root", "game": game, "turn": turn, "sampled": sampled, "rescue": rescue, "opponent": foes})
+        orders = (sampled, rescue["action"], sampled) if args.tera_option else (sampled, rescue["action"])
         for rep, foe in enumerate(foes):
-            for arm, action in enumerate((sampled, rescue["action"])):
+            for arm, action in enumerate(orders):
                 branches.append({"id": f"{game}:{turn}:{rep}:{arm}", "root": state["root"],
                                  "seed": words(args.seed, 2, game, turn, rep),
                                  "choices": [{"side": 0, "action": action}, {"side": 1, "action": foe}]})
@@ -148,7 +151,9 @@ def collect(args, host, nets, emit):
             case = inputs[outcome["id"]]
             emit({"kind": "continuation", **outcome, "seed": case["seed"], "choices": case["choices"]})
 
-        play(host, nets, args.device, host.call("fork", batch=panel), policy, unexpected_root, finish)
+        restricted = {key for key in inputs if key.endswith(":2")} if args.tera_option else ()
+        play(host, nets, args.device, host.call("fork", batch=panel), policy, unexpected_root, finish,
+             lock_tera=restricted)
     emit({"kind": "end", "games": args.games, "continuations": len(branches)})
 
 
@@ -232,11 +237,18 @@ def main():
     cli.add_argument("--replicates", type=int, default=8)
     cli.add_argument("--batch", type=int, default=32)
     cli.add_argument("--device", default="cpu")
+    cli.add_argument("--tera-option", action="store_true")
     args = cli.parse_args()
     if args.audit:
         opener = gzip.open if args.audit.suffix == ".gz" else open
         with opener(args.audit, "rt") as stream:
-            print(json.dumps(audit(list(map(json.loads, stream))), indent=2))
+            rows = list(map(json.loads, stream))
+        if rows[0].get("tera_option"):
+            from scripts.netv2_early_turn.tera_option import audit_option
+
+            print(json.dumps(audit_option(rows), indent=2))
+        else:
+            print(json.dumps(audit(rows), indent=2))
         return
     if None in (args.focal, args.opponent, args.out, args.seed, args.games):
         cli.error("Collection requires both checkpoints, an output path, seed, and game count")
@@ -255,7 +267,7 @@ def main():
         def emit(row):
             print(json.dumps(row, allow_nan=False), file=output, flush=True)
         emit({"kind": "config", "games": args.games, "replicates": args.replicates,
-              "seed": args.seed, "sha256": hashes})
+              "seed": args.seed, "sha256": hashes, "tera_option": args.tera_option})
         with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(HOST)],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
             try:

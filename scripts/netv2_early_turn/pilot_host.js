@@ -49,13 +49,24 @@ function rootEvents(game) {
   return events;
 }
 
+function focalTeraTurn(game) {
+  let turn = game.rootTurn;
+  for (const chunk of game.run.streams[0].slice(game.rootLogStart)) {
+    for (const line of chunk.split('\n')) {
+      if (line.startsWith('|turn|')) turn = Number(line.slice(6));
+      if (line.startsWith('|-terastallize|p1a: ')) return turn;
+    }
+  }
+  return null;
+}
+
 function observe(id, game) {
   const {run} = game;
   const {sim} = run;
   if (sim.ended || game.rounds >= MAX_ROUNDS) {
     games.delete(id);
     return {id, turn: sim.turn, terminal: sim.ended, truncated: !sim.ended, winner: sim.ended ? sim.winner : null,
-      ...(game.rootLogStart !== undefined && {root_events: rootEvents(game)}),
+      ...(game.rootLogStart !== undefined && {root_events: rootEvents(game), focal_tera_turn: focalTeraTurn(game)}),
       ...(game.entry && {replacement_status: game.entry.status === 'pending'
         ? 'terminal_before_replacement' : game.entry.status})};
   }
@@ -197,7 +208,10 @@ function dispatch({op, ownTera, batch, searchProposals, turn5Only, openingModal,
         games.set(id, game);
         if (op === 'fork') {
           run.sim.battle.resetRNG(seed);
-          if (earlyJointRoots) game.rootLogStart = run.streams[0].length;
+          if (earlyJointRoots) {
+            game.rootLogStart = run.streams[0].length;
+            game.rootTurn = run.sim.turn;
+          }
           if (replacement !== undefined) {
             const target = Array.from(run.trackers[0].team.keys())[replacement];
             assert(Number.isInteger(replacement) && replacement >= 0 && replacement < 6 && target);

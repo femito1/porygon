@@ -140,3 +140,19 @@ and verified the revised handling on the exact battle from the incident before s
 a fresh seed. Codex also recounted archived Lookahead2 search cost by public turn, added
 a tested optional cutoff and designed its fixed-budget comparison with Foul Play.
 [Cost analysis and proposed comparison](../council/sessions/2026-12-06-codex/FOUL-PLAY-EARLY-SEARCH.md).
+
+## 2026-12-14 experiment assistance
+
+Codex implemented and audited the paired terminal continuation
+experiments and the searched PSBot benchmark. Gemini Hydrogen Low
+reviewed the tactical-switch comparison and independently identified
+PPO metric transfers that could be deferred. Codex incorporated a
+switch-frequency control and verified that the GPU metric prototype
+preserved CPU update outputs before starting GPU timing. A later
+Hydrogen request to locate archived PSBot assets reached a headless
+tool-permission limit. Codex recovered the pinned assets and
+verified the upstream bridge independently.
+
+[Switch evidence](../council/sessions/2026-12-06-codex/TACTICAL-FREE-ENTRY-20261214.md)
+· [PPO benchmark](../council/sessions/2026-12-06-codex/DEFERRED-PPO-METRICS.md)
+· [Searched PSBot protocol](../council/sessions/2026-12-09-codex/PSBOT-SEARCH-PREREG.md)
