@@ -1,0 +1,74 @@
+{
+  "pool_entries": 287,
+  "measurements": [
+    {
+      "id": "04285040656.pt",
+      "file_bytes": 24146349,
+      "sha256": "e909617ac6f93c10626171011d333eb53e614eec9986120f2fee236ea378185b",
+      "first_nfs_seconds": 39.39774259366095,
+      "repeat_nfs_seconds": 0.036081976257264614,
+      "tmpfs_seconds": 0.028975918889045715
+    },
+    {
+      "id": "04365031109.pt",
+      "file_bytes": 24146349,
+      "sha256": "862e23400139819b956ca42341d51070cff9e2f8d0e24da6a37e707495b56a71",
+      "first_nfs_seconds": 17.655511297751218,
+      "repeat_nfs_seconds": 0.028356130234897137,
+      "tmpfs_seconds": 0.03176302928477526
+    },
+    {
+      "id": "04445000486.pt",
+      "file_bytes": 24146349,
+      "sha256": "89d1904cd59692bf9bb8df1b178ce5d17471800d0a48aae866402438c7a49626",
+      "first_nfs_seconds": 73.00944494502619,
+      "repeat_nfs_seconds": 0.03931476594880223,
+      "tmpfs_seconds": 0.04005527310073376
+    },
+    {
+      "id": "04525007148.pt",
+      "file_bytes": 24146349,
+      "sha256": "26cb226e3acdd64c5e6311ee9bbf0d3f79839887757f335ebfe0e93a8c69ae0d",
+      "first_nfs_seconds": 57.85001117689535,
+      "repeat_nfs_seconds": 0.02999445516616106,
+      "tmpfs_seconds": 0.029264706652611494
+    },
+    {
+      "id": "04602534515.pt",
+      "file_bytes": 24146349,
+      "sha256": "ef781677bbee25bb0fc3cb57fe17ce383a5ad1c470b5f6536b7eb01b02c492a0",
+      "first_nfs_seconds": 19.913048524875194,
+      "repeat_nfs_seconds": 0.047110690735280514,
+      "tmpfs_seconds": 0.04659672174602747
+    },
+    {
+      "id": "04682533708.pt",
+      "file_bytes": 24146349,
+      "sha256": "a9e180c106f1f4231b4ae318a625e105409a4d0d03d7ebf7e7192d307bf98816",
+      "first_nfs_seconds": 34.84244814980775,
+      "repeat_nfs_seconds": 0.04582434520125389,
+      "tmpfs_seconds": 0.03843664797022939
+    },
+    {
+      "id": "04762533639.pt",
+      "file_bytes": 24146349,
+      "sha256": "9e3829b1c2d3a7f9e16157309701c044322b3cc44750ad44dc3517f85b2c12b5",
+      "first_nfs_seconds": 14.452759640756994,
+      "repeat_nfs_seconds": 0.0395461437292397,
+      "tmpfs_seconds": 0.04729177011176944
+    },
+    {
+      "id": "04842541149.pt",
+      "file_bytes": 24146349,
+      "sha256": "c3c86795bcaacee10ce8ec1e8def6e779e0a94a1ba1ed8b7d17af03b609310ea",
+      "first_nfs_seconds": 4.056143932044506,
+      "repeat_nfs_seconds": 0.04994751140475273,
+      "tmpfs_seconds": 0.042222365736961365
+    }
+  ],
+  "median_seconds": {
+    "first_nfs_seconds": 27.377748337341473,
+    "repeat_nfs_seconds": 0.03943045483902097,
+    "tmpfs_seconds": 0.03924596053548157
+  }
+}

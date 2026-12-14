@@ -1,0 +1,116 @@
+{
+  "method": "zlib level 1, regular zip checkpoints, bytewise XOR against group anchor",
+  "records": [
+    {
+      "anchor": "01137522077.pt",
+      "target": "01140027630.pt",
+      "sha256": "9684048049bc4615ee7d2dac93e147f295c083f1d5727f53adab16346b368cd9",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.900331018987591,
+      "delta_zlib_ratio": 0.7901941200303201,
+      "median_decode_seconds": 0.23822087375447154
+    },
+    {
+      "anchor": "01137522077.pt",
+      "target": "01142529149.pt",
+      "sha256": "788c2bffbeb8571c2653cb942e2cb0cc7b3fdfad12ee398b5b8129499c9ff76c",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9003407927219141,
+      "delta_zlib_ratio": 0.7989649284038759,
+      "median_decode_seconds": 0.1913286428898573
+    },
+    {
+      "anchor": "01137522077.pt",
+      "target": "01147535404.pt",
+      "sha256": "564223c0b742c6fb3849a73771972b7d799c75ff7ae0fa887e0baabf79514d96",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9003495725171536,
+      "delta_zlib_ratio": 0.8073169571101618,
+      "median_decode_seconds": 0.22764844726771116
+    },
+    {
+      "group": [
+        "01137522077.pt",
+        "01140027630.pt",
+        "01142529149.pt",
+        "01147535404.pt"
+      ],
+      "independent_archive_ratio": 0.9003449030741666,
+      "delta_archive_ratio": 0.8242085584035914
+    },
+    {
+      "anchor": "02837535237.pt",
+      "target": "02840027400.pt",
+      "sha256": "e480c8af761c1bfd114a8252cda5a49133252ce87a115c1509b4deb3a3dc4641",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9012408873904705,
+      "delta_zlib_ratio": 0.7913867226883865,
+      "median_decode_seconds": 0.26772384997457266
+    },
+    {
+      "anchor": "02837535237.pt",
+      "target": "02842514834.pt",
+      "sha256": "c7c88100f701902280c1eebddb4be0c58360d0596188a68310edae27ff215b2c",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.901251116680207,
+      "delta_zlib_ratio": 0.8003169340424923,
+      "median_decode_seconds": 0.22441139677539468
+    },
+    {
+      "anchor": "02837535237.pt",
+      "target": "02847539867.pt",
+      "sha256": "e89d19bf6eb018ce2e4210e36e395a783f375f38b51130bd78b5ec30d92c7b7e",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9012462712271739,
+      "delta_zlib_ratio": 0.8089633757881989,
+      "median_decode_seconds": 0.2290458041243255
+    },
+    {
+      "group": [
+        "02837535237.pt",
+        "02840027400.pt",
+        "02842514834.pt",
+        "02847539867.pt"
+      ],
+      "independent_archive_ratio": 0.9012454636516685,
+      "delta_archive_ratio": 0.825477652956975
+    },
+    {
+      "anchor": "04512504092.pt",
+      "target": "04515039238.pt",
+      "sha256": "a904b22f815ef32be48b4b3cad56f7c9b513b2091caae48b1c18f0cde6174c88",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9018196084219606,
+      "delta_zlib_ratio": 0.792839654558128,
+      "median_decode_seconds": 0.25889636809006333
+    },
+    {
+      "anchor": "04512504092.pt",
+      "target": "04517532738.pt",
+      "sha256": "2d232e2f2c611e6eba5eeb9bee3d1ec99ae690be723d9a8d3d85e3ad8c854517",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9017989427718451,
+      "delta_zlib_ratio": 0.8016490194853061,
+      "median_decode_seconds": 0.21971233328804374
+    },
+    {
+      "anchor": "04512504092.pt",
+      "target": "04522518372.pt",
+      "sha256": "1a12b5d1f0a01c5d2200d061838a2412edceff4d41173e03498bfd8ee531f34a",
+      "bytes": 24146349,
+      "independent_zlib_ratio": 0.9018300861964681,
+      "delta_zlib_ratio": 0.8101530794572711,
+      "median_decode_seconds": 0.2185961571522057
+    },
+    {
+      "group": [
+        "04512504092.pt",
+        "04515039238.pt",
+        "04517532738.pt",
+        "04522518372.pt"
+      ],
+      "independent_archive_ratio": 0.9018182417557205,
+      "delta_archive_ratio": 0.8266165207833284
+    }
+  ]
+}

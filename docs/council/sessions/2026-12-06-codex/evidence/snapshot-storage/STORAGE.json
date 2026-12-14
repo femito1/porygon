@@ -1,0 +1,37 @@
+{
+  "device": "cpu",
+  "temperature": 0.5,
+  "observations": 512,
+  "checkpoints": [
+    {
+      "checkpoint": "01137522077.pt",
+      "original_bytes": 24146349,
+      "fp16_bytes": 12516671,
+      "converted_parameters": 176,
+      "mean_kl": 1.0442208804306574e-06,
+      "max_kl": 3.421632573008537e-05,
+      "mean_total_variation": 0.0002700530458241701,
+      "greedy_disagreements": 0
+    },
+    {
+      "checkpoint": "02837535237.pt",
+      "original_bytes": 24146349,
+      "fp16_bytes": 12516671,
+      "converted_parameters": 176,
+      "mean_kl": 2.2781191546528134e-06,
+      "max_kl": 8.839694783091545e-05,
+      "mean_total_variation": 0.00040423095924779773,
+      "greedy_disagreements": 0
+    },
+    {
+      "checkpoint": "04512504092.pt",
+      "original_bytes": 24146349,
+      "fp16_bytes": 12516671,
+      "converted_parameters": 176,
+      "mean_kl": 2.798800778691657e-06,
+      "max_kl": 9.169000259134918e-05,
+      "mean_total_variation": 0.000429057574365288,
+      "greedy_disagreements": 0
+    }
+  ]
+}
