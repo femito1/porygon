@@ -1,0 +1,8 @@
+{"id":"battle-gen9randombattle-1","side":"p1","turn":15,"status":"compared","entry_hp":249,"switch_hp":117,"max_hp":249,"replacement_fainted_on_switch":false}
+{"id":"battle-gen9randombattle-1","side":"p2","turn":2,"status":"compared","entry_hp":302,"switch_hp":225,"max_hp":302,"replacement_fainted_on_switch":false}
+{"id":"battle-gen9randombattle-1","side":"p2","turn":6,"status":"compared","entry_hp":270,"switch_hp":44,"max_hp":270,"replacement_fainted_on_switch":false}
+{"id":"battle-gen9randombattle-2","side":"p1","turn":3,"status":"compared","entry_hp":270,"switch_hp":72,"max_hp":270,"replacement_fainted_on_switch":false}
+{"id":"battle-gen9randombattle-2","side":"p1","turn":10,"status":"compared","entry_hp":246,"switch_hp":84,"max_hp":246,"replacement_fainted_on_switch":false}
+{"id":"battle-gen9randombattle-2","side":"p1","turn":12,"status":"compared","entry_hp":61,"switch_hp":0,"max_hp":350,"replacement_fainted_on_switch":true}
+{"id":"battle-gen9randombattle-2","side":"p1","turn":13,"status":"compared","entry_hp":254,"switch_hp":0,"max_hp":254,"replacement_fainted_on_switch":true}
+{"id":"battle-gen9randombattle-2","side":"p2","turn":14,"status":"switch_rejected"}

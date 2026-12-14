@@ -1,0 +1,46 @@
+{
+  "games": 4,
+  "pairs": 2,
+  "through_turn": 15,
+  "counts": {
+    "focal": {
+      "games_without_selected_move": 0,
+      "selected_attacks_or_status_moves": 48,
+      "direct_ko_before_attempt": 5,
+      "games_with_direct_ko_before_attempt": 2,
+      "games_with_first_faint": 1,
+      "early_ko_games_won": 0,
+      "early_ko_games_lost": 2
+    },
+    "foul_play": {
+      "games_without_selected_move": 0,
+      "selected_attacks_or_status_moves": 47,
+      "direct_ko_before_attempt": 3,
+      "games_with_direct_ko_before_attempt": 2,
+      "games_with_first_faint": 1,
+      "early_ko_games_won": 2,
+      "early_ko_games_lost": 0
+    }
+  },
+  "event_turns": {
+    "focal": {
+      "15": 1,
+      "3": 1,
+      "10": 1,
+      "12": 1,
+      "13": 1
+    },
+    "foul_play": {
+      "2": 1,
+      "6": 1,
+      "14": 1
+    }
+  },
+  "game_incidence_focal_minus_foul_play": {
+    "estimate": 0,
+    "ci95": [
+      0.0,
+      0.0
+    ]
+  }
+}
