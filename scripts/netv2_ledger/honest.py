@@ -55,6 +55,8 @@ def main():
     ap.add_argument("--true-worlds", action="store_true")
     ap.add_argument("--import", dest="imported", action="store_true", help="rebuild each fork from the focal player's stream only")
     ap.add_argument("--minrep", action="store_true", help="opponent replacements: the worst for us by our critic")
+    ap.add_argument("--no-search", action="store_true", help="the focal side plays the raw network too (a control)")
+    ap.add_argument("--dump", type=Path, help="save the focal side's observation at every joint decision, with the game's final score")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
@@ -66,6 +68,8 @@ def main():
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
         host = Host(proc, bool(getattr(net, "own_tera_visible", False)))
         errors, true_worlds, forks_made = 0, 0, 0
+        dump = {"obs": {n: [] for n in host.fields}, "z": [], "pair": [], "seat": [], "turn": []}
+        pending = {}  # game id -> row indices waiting for its final score
 
         def emit(r):
             print(json.dumps(r, allow_nan=False), file=out, flush=True)
@@ -90,6 +94,8 @@ def main():
                     elif "terminal" in s:
                         seat = focal[s["id"]]
                         z = .5 if not s["terminal"] or s["winner"] not in SEATS else float(s["winner"] == SEATS[seat])
+                        for r in pending.pop(s["id"], []):
+                            dump["z"][r] = z
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"], "score": z, "searched": stats[s["id"]][0],
                               "changed": stats[s["id"]][1], "claimed": round(stats[s["id"]][2], 4),
                               "branched": stats[s["id"]][3], "minflip": stats[s["id"]][4]})
@@ -101,10 +107,20 @@ def main():
                 for (i, side, _), ev in zip(flat, evaluate(net, host, [o for *_, o in flat], a.device, a.temperature, aux=True), strict=True):
                     evs.setdefault(i, {})[side] = ev
                 chosen = {i: {d: int(gens[i].choice(e[0], p=e[1])) for d, e in sorted(v.items())} for i, v in evs.items()}
+                if a.dump:
+                    for i, side, o in flat:
+                        if side == focal[i] and next(s for s in states if s["id"] == i)["joint"]:
+                            for n, (d, shape) in host.fields.items():
+                                dump["obs"][n].append(np.asarray(o[n], dtype=d).reshape(shape))
+                            pending.setdefault(i, []).append(len(dump["z"]))
+                            dump["z"].append(np.nan)
+                            dump["pair"].append(int(i.split(":")[0]))
+                            dump["seat"].append(focal[i])
+                            dump["turn"].append(step)
                 forks, menus = [], {}
                 for s in states:
                     i, seat = s["id"], focal[s["id"]]
-                    if not s["joint"]:
+                    if not s["joint"] or a.no_search:
                         continue
                     legal, p, _, opp = evs[i][seat]
                     menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= a.min_prob]
@@ -204,6 +220,9 @@ def main():
                                                   for i, c in chosen.items()])
                 step += 1
         emit({"kind": "end", "errors": errors, "forks": forks_made, "unsampled_worlds": true_worlds})
+        if a.dump:  # rows of games that ended in an error keep z = nan and are left out by the fitter
+            np.savez_compressed(a.dump, **{f"obs_{n}": np.stack(v) for n, v in dump["obs"].items()},
+                                **{k: np.asarray(v) for k, v in dump.items() if k != "obs"})
         proc.stdin.close()
 
 

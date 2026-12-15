@@ -20,6 +20,12 @@ from scripts.netv2_ledger.ledger import Host, rng, words
 MENU = 6
 
 
+def stream(a, n):
+    """Random stream n of the search (worlds, replies, dice, continuations). Salt 0 is the original labelling; another salt
+    redraws all of them while the games (streams 0 and 1) stay the same."""
+    return n if a.salt == 0 else 1000 * a.salt + n
+
+
 def search(net, host, a, roots, step):
     """roots: list of (id, side, ev). Returns {(id, side): {action: mean value}} for complete menus."""
     forks, menus = [], {}
@@ -33,8 +39,8 @@ def search(net, host, a, roots, step):
         host.call("save", batch=[{"id": i, "root": r}])
         key = [*map(int, i.split(":")), side, step]
         for k in range(a.universes):
-            common = {"root": r, "focal": side, "probs": opp, "resample": True, "seed": words(a.seed, 3, *key, k),
-                      "worldSeed": words(a.seed, 5, *key, k), "replySeed": words(a.seed, 6, *key, k)}
+            common = {"root": r, "focal": side, "probs": opp, "resample": True, "seed": words(a.seed, stream(a, 3), *key, k),
+                      "worldSeed": words(a.seed, stream(a, 5), *key, k), "replySeed": words(a.seed, stream(a, 6), *key, k)}
             forks += [{"id": f"{r}:{x}:{k}", "action": x, **common} for x in menu]
     values, errors, bad = {}, 0, set()
     for b in range(0, len(forks), 512):
@@ -44,7 +50,7 @@ def search(net, host, a, roots, step):
         for f in part:
             r, x, k = f["id"].rsplit(":", 2)
             g = int(r.split(":")[0])
-            fgen[f["id"]] = rng(a.seed, 4, g, menus[r][1], step, int(k))
+            fgen[f["id"]] = rng(a.seed, stream(a, 4), g, menus[r][1], step, int(k))
         kids = host.call("hfork", batch=part)
         for c in kids:
             if c.get("sampled") is False:
@@ -95,6 +101,7 @@ def main():
     ap.add_argument("--games", type=int, required=True)
     ap.add_argument("--universes", type=int, default=16)
     ap.add_argument("--min-prob", type=float, default=0.01)
+    ap.add_argument("--salt", type=int, default=0, help="redraw every search draw, same games (a label-noise check)")
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
@@ -102,7 +109,7 @@ def main():
     a.counts = {"unsampled": 0, "rejected": 0, "error": 0, "dropped_roots": 0}
     net = load(a.net, a.device)
     net.eval()
-    rows = {"obs": [], "prior": [], "value": [], "menu": [], "q": [], "game": [], "turn": []}
+    rows = {"obs": [], "prior": [], "value": [], "menu": [], "q": [], "game": [], "turn": [], "side": []}
     errors = 0
     with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -139,6 +146,7 @@ def main():
                         rows["q"].append(np.array(list(q.values()) + [np.nan] * (MENU - len(q)), np.float32))
                         rows["game"].append(int(i.split(":")[0]))
                         rows["turn"].append(step)
+                        rows["side"].append(side)
                 states = host.call("step", batch=[{"id": i, "choices": c} for i, c in choices.items()])
                 step += 1
             print(f"games {min(a.games, start + a.batch)} roots {len(rows['q'])} errors {errors} {a.counts}", flush=True)
