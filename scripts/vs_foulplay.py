@@ -299,7 +299,7 @@ async def series(player, opp: str, args, out) -> dict[str, int]:
 async def main():
     p = argparse.ArgumentParser()
     p.add_argument("model")
-    p.add_argument("--player", choices=["policy", "search", "spec"], default="policy",
+    p.add_argument("--player", choices=["policy", "search", "spec", "honest"], default="policy",
                    help="spec: MODEL is a scripts/fastenv/netsearch_h2h.py player spec (module docstring)")
     p.add_argument("--deterministic", action="store_true", help="policy: play the network's argmax (default: sample)")
     p.add_argument("--temperature", type=float, default=1.0, help="policy: sample from softmax(logits / T)")
@@ -334,6 +334,8 @@ async def main():
     p.add_argument("--results", default="foulplay_results.jsonl", help="per-battle JSONL (appended)")
     p.add_argument("--log-dir", help="search: record decisions and replays here (porygon.decisions)")
     p.add_argument("--format", default=inference.FORMAT)
+    p.add_argument("--universes", type=int, default=16, help="honest: worlds per decision")
+    p.add_argument("--honest-seed", type=int, default=0, help="honest: search seed")
     a = p.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
 
@@ -358,7 +360,13 @@ async def main():
         cfg = {k: getattr(a, k) for k in CONFIG}
         players = []
     raw = partial(NetPlayer if v2 else PolicyPlayer, deterministic=a.deterministic, temperature=a.temperature)
-    for i, _ in enumerate(a.opponents if a.player != "spec" else []):
+    if a.player == "honest":  # scripts/netv2_ledger/extplayer.py: exact one-turn search rebuilt from our own stream
+        from scripts.netv2_ledger.extplayer import HonestPlayer, HonestSearcher
+        assert v2, "--player honest needs a v2 net"
+        for i, _ in enumerate(a.opponents):
+            searcher = HonestSearcher(policy, universes=a.universes, temperature=a.temperature, seed=a.honest_seed * 1000 + i)
+            players.append(HonestPlayer(searcher, account_configuration=AccountConfiguration(f"{prefix}x{i}", None), **common))
+    for i, _ in enumerate(a.opponents if a.player not in ("spec", "honest") else []):
         acc = AccountConfiguration(f"{prefix}x{i}", None)
         search = (partial(LoggedSearchPlayer, out=a.log_dir) if a.log_dir else SearchPlayer)
         players.append(search(policy, **cfg, workers=a.workers, oracle=a.oracle, oracle_dir=a.oracle_dir,
@@ -390,6 +398,11 @@ async def main():
               f"challenge to battle start: mean {np.mean(acc) if acc else float('nan'):.2f} s; "
               f"retries {sum(t.get('retries', 0) for t in TIMINGS)}")
     s = None
+    if a.player == "honest":
+        hs = {k: sum(pl.stats[k] for pl in players) for k in players[0].stats}
+        print(f"honest search: {hs}")
+        if a.summary:
+            Path(a.summary).with_suffix(".honest.json").write_text(json.dumps(hs) + "\n")
     if a.player == "search" or (a.player == "spec" and hasattr(players[0], "stats")):
         s = {k: sum(pl.stats[k] for pl in players) for k in players[0].stats}
     if a.summary:
