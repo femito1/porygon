@@ -1,0 +1,4 @@
+Read-only audit, round 3, of DEEP (scripts/netv2_ledger/DEEP-PREREG.md). Your five R39 items were fixed: (1) importer.js pendingSlots rebuilds Wish, Healing Wish, Lunar Dance, Future Sight (flag `full`, only for op `world`; validate_import.js compares slot
+conditions now); (2) a transformed active is refused ('transformed active'); (3) deep_score.py needs every registered arm; (4) deep_tasks.task(name) derives module, seed, size and settings from the shard name and both the worker and the scorer check against it, including leaf network and
+universes of BASE; (5) refusal reasons, void moves and void replacements per arm are reported. validate_world.js: 1,435 roots, 1,411 worlds, 1,411 played to the end, none crashed.
+Verify by reading and, where you can, by running the validators. Only must-fix items that would bias or break the counted run. End with APPROVE or the list. Under 200 words.

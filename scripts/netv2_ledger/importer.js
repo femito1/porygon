@@ -1,7 +1,7 @@
 'use strict';
 // Build a Showdown battle from ONE player's message stream (logs + its requests): its exact team from the request, the
 // opponent's seen Pokemon with placeholder sets (worlds.resample redraws every hidden field), and the dynamic state at a
-// joint move request. Hidden counters (sleep, confusion, effect durations not shown) are drawn. Research code.
+// joint move request, or at the choice of a replacement for our fainted active Pokemon. Hidden counters (sleep, confusion, effect durations not shown) are drawn. Research code.
 const assert = require('node:assert/strict');
 const {TrackedBattle} = require('../netv2_early_turn/clone');
 const {Teams, toID} = require('../../fastenv/js/ps');
@@ -50,7 +50,8 @@ const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RA
 function parseStream(stream, dex) {
   const S = {turn: 0, afterUpkeep: false, uses: new Map(), last: new Map(), since: new Map(), starts: new Map(), weather: null,
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
-    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map()};
+    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
+    slots: new Map(), transformed: new Set()};  // slots: 'p1|wish' -> who set it and when
   const who = id => id.slice(0, 2) + ': ' + id.slice(id.indexOf(':') + 2);  // 'p1a: Name' -> 'p1: Name'
   const add = (m, k, v = 1) => m.set(k, (m.get(k) || 0) + v);
   for (const chunk of stream) {
@@ -60,10 +61,13 @@ function parseStream(stream, dex) {
       const at = {turn: S.turn, afterUpkeep: S.afterUpkeep};
       switch (e[1]) {
         case 'turn': S.turn = Number(e[2]); S.afterUpkeep = false; break;
-        case 'upkeep': S.afterUpkeep = true; break;
+        case 'upkeep':
+          S.afterUpkeep = true;  // a Wish at full HP and a Future Sight on an empty slot end without a message
+          for (const [k, v] of [...S.slots]) if ((k.endsWith('|wish') && S.turn > v.turn) || (k.endsWith('|futuremove') && S.turn > v.turn + 1)) S.slots.delete(k);
+          break;
         case 'switch': case 'drag': {
           const w = who(e[2]);
-          S.active.set(w.slice(0, 2), w);
+          S.active.set(w.slice(0, 2), w); S.transformed.delete(w);
           if (S.tox.has(w)) S.tox.set(w, 0);
           S.since.set(w, at); S.moved.set(w, 0); S.last.delete(w); S.lostItem.delete(w); S.types.delete(w);
           for (const k of [...S.starts.keys()]) if (k.startsWith(w + '|')) S.starts.delete(k);
@@ -77,6 +81,7 @@ function parseStream(stream, dex) {
             const mv = dex.moves.get(id);
             const pressured = foe && S.pressure.has(foe) && mv.exists && mv.target !== 'self' && !['allySide', 'allyTeam'].includes(mv.target);
             S.lastUser.set(w.slice(0, 2), w);
+            if (['wish', 'healingwish', 'lunardance'].includes(id) && !S.slots.has(w.slice(0, 2) + '|' + id)) S.slots.set(w.slice(0, 2) + '|' + id, {by: w, ...at});
             add(S.uses, w + '|' + id, pressured ? 2 : 1); S.last.set(w, id); add(S.moved, w); S.lastTurn.set(w, S.turn);
             if (id === 'sleeptalk' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
           }
@@ -87,6 +92,17 @@ function parseStream(stream, dex) {
           if (e[3] === 'slp' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
           break;
         }
+        case '-fail': {
+          const w = who(e[2]), id = S.last.get(w), slot = w.slice(0, 2) + '|' + id;
+          if (S.slots.has(slot) && S.slots.get(slot).by === w && S.slots.get(slot).turn === S.turn) S.slots.delete(slot);
+          break;
+        }
+        case '-heal': {
+          const from = e.find(x => x.startsWith('[from] move: '));
+          if (from) S.slots.delete(e[2].slice(0, 2) + '|' + toID(from.slice(13)));
+          break;
+        }
+        case '-transform': S.transformed.add(who(e[2])); break;
         case '-damage':
           if (e.includes('[from] psn') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
           break;
@@ -98,6 +114,7 @@ function parseStream(stream, dex) {
         case '-start': {
           const w = who(e[2]), eff = toID(e[3].replace(/^(move|ability|item): /, ''));
           S.starts.set(w + '|' + eff, at);
+          if (eff === 'futuresight' || eff === 'doomdesire') S.slots.set((w.startsWith('p1') ? 'p2' : 'p1') + '|futuremove', {by: w, move: eff, ...at});
           if (eff === 'confusion') S.conf.set(w, 0);
           if (eff === 'typechange' && e[4]) S.types.set(w, e[4]);
           if (eff.startsWith('perish')) S.perish.set(w, Number(eff.slice(6)));
@@ -112,6 +129,7 @@ function parseStream(stream, dex) {
           const w = who(e[2]), eff = toID((e[3] || '').replace(/^(move|ability|item): /, ''));
           S.starts.delete(w + '|' + eff);
           if (eff === 'confusion') S.conf.delete(w);
+          if (eff === 'futuresight' || eff === 'doomdesire') S.slots.delete(w.slice(0, 2) + '|futuremove');
           break;
         }
         case '-enditem': S.lostItem.add(who(e[2])); break;
@@ -234,7 +252,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
   const last = S.last.get(w);
   if (last) { p.lastMove = battle.dex.getActiveMove(last); p.lastMoveUsed = p.lastMove; }
   for (const [eff, count] of m.effects) {
-    if (IGNORE.has(eff)) continue;
+    if (IGNORE.has(eff) || (S.full && (eff === 'FUTURE_SIGHT' || eff === 'DOOM_DESIRE'))) continue;  // a slot condition: pendingSlots
     if (eff.startsWith('PERISH')) {
       p.addVolatile('perishsong');
       p.volatiles['perishsong'].duration = Number(eff.slice(6)) || 1;
@@ -326,16 +344,38 @@ function startOfTurn(battle) {
   }
 }
 
-/** A TrackedBattle-like object whose battle is rebuilt from player `focal`'s stream. Throws Unsupported. */
-function importRun(stream, focal, seed, prng, username = null) {
+/** Wish, Healing Wish, Lunar Dance and Future Sight still to come at the start of turn `turn`. */
+function pendingSlots(battle, S, turn) {
+  for (const [k, {by, turn: used, move}] of S.slots) {
+    const [pid, id] = k.split('|');
+    const side = battle.sides[pid === 'p1' ? 0 : 1], source = battle.sides[by.startsWith('p1') ? 0 : 1].pokemon.find(x => x.fullname === by);
+    if (!source) no('who set ' + id);
+    if ((id === 'wish' && turn > used + 1) || (id === 'futuremove' && turn > used + 2)) continue;  // over, with nobody there to show it
+    if ((id === 'healingwish' || id === 'lunardance') && !source.fainted) continue;  // it failed
+    const st = side.slotConditions[0][id] = battle.initEffectState({id, target: side, source, sourceSlot: source.getSlot(), isSlotCondition: true});
+    if (id === 'wish') Object.assign(st, {hp: source.maxhp / 2, startingTurn: used - 1});
+    if (id === 'futuremove') {
+      const mv = battle.dex.moves.get(move);
+      Object.assign(st, {targetSlot: side.active[0].getSlot(), endingTurn: used + 1, move, moveData: {id: move, name: mv.name, accuracy: 100,
+        basePower: mv.basePower, category: 'Special', priority: 0, flags: {...mv.flags}, ...(move === 'futuresight' && {ignoreImmunity: false}), effectType: 'Move', type: mv.type}});
+    }
+  }
+}
+
+/** A TrackedBattle-like object whose battle is rebuilt from player `focal`'s stream. Throws Unsupported. `full` (deep.py): also delayed
+ * effects, and a transformed active Pokemon is refused; off in the one-turn search that is already deployed. */
+function importRun(stream, focal, seed, prng, username = null, full = false) {
   const t = new SideTracker({format: FORMAT, side: focal, username});
   for (const message of stream) t.onLog(message);
   const req = t.lastRequest;
-  if (!req || !req.active || req.forceSwitch || req.wait) no('not a move request');
-  const turn = t.turn;
+  const faint = !!(req && req.forceSwitch && req.forceSwitch[0]);  // replacements come after the turn's residual effects (gen 5 on)
+  if (!req || req.wait || (!req.active && !faint)) no('not a move request');
+  if (faint && (!req.side.pokemon[0].condition.endsWith(' fnt') || req.side.pokemon.some(r => r.reviving))) no('a switch in mid-turn');
+  const turn = t.turn + (faint ? 1 : 0);  // the coming turn: every duration is counted from its start
   const probe = new TrackedBattle(FORMAT, seed, [[], []], false);
   const battle0 = probe.sim.battle;
   const S = parseStream(stream, battle0.dex);
+  S.full = full;
   const mine = ownSets(req, battle0.dex);
   const theirs = oppSets(battle0, t, prng);
   const teams = focal === 0 ? [mine, theirs] : [theirs, mine];
@@ -369,7 +409,7 @@ function importRun(stream, focal, seed, prng, username = null) {
     hydrate(battle, p, {...m, item: p.item, status: st && st !== 'fnt' ? st.toUpperCase() : null, fainted: st === 'fnt',
       hpFraction: m.hpFraction, boosts: m.boosts, effects: m.effects, statusCounter: m.statusCounter, tera: false, teraType: null,
       movesMap: () => m.movesMap()}, S, key, own, turn, prng, true);
-    if (i === 0) {
+    if (i === 0 && !faint) {
       const ms = req.active[0].moves;
       if (ms.length === 1 && ms[0].pp === undefined && ms[0].id !== 'struggle') no('locked move');
       for (const slot of p.moveSlots) slot.pp = Math.max(0, slot.maxpp - (S.uses.get(key + '|' + slot.id) || 0));
@@ -381,7 +421,7 @@ function importRun(stream, focal, seed, prng, username = null) {
       for (const slot of p.moveSlots) slot.pp = Math.max(0, slot.maxpp - (S.uses.get(key + '|' + slot.id) || 0));
     }
   });
-  if (req.side.pokemon.some(r => r.terastallized) || !req.active[0].canTerastallize) for (const p of own.pokemon) p.canTerastallize = null;
+  if (faint ? t.usedTera : req.side.pokemon.some(r => r.terastallized) || !req.active[0].canTerastallize) for (const p of own.pokemon) p.canTerastallize = null;
   // opponent: public state on the placeholders; worlds.resample redraws the hidden fields afterwards
   const side = battle.sides[opp];
   for (const [key, m] of t.oppTeam) {
@@ -436,9 +476,30 @@ function importRun(stream, focal, seed, prng, username = null) {
       field.pseudoWeather[id] = battle.initEffectState({id, duration: fieldDuration(5, at, turn, S, false)});
     }
   }
-  battle.turn = turn;
-  startOfTurn(battle);
-  battle.makeRequest('move');
+  battle.turn = t.turn;
+  if (full) {
+    for (const s of battle.sides) if (s.active[0].hp > 0 && S.transformed.has(s.active[0].fullname)) no('transformed active');
+    pendingSlots(battle, S, turn);
+  }
+  if (faint) {  // as at the end of Battle.runAction: the turn ends once the replacements are in
+    if (!S.afterUpkeep) no('a faint before the end of the turn');
+    battle.queue.clear();
+    battle.midTurn = true;
+    for (const s of battle.sides) {
+      const p = s.active[0];
+      if (p.hp > 0) p.activeTurns = Math.max(0, p.activeTurns - 1);
+      else {  // as in Battle.faintMessages and checkFainted
+        p.clearVolatile(false);
+        p.isActive = p.isStarted = false;
+        s.faintedThisTurn = p;
+        if (s.pokemonLeft) { p.status = 'fnt'; p.switchFlag = true; }
+      }
+    }
+    battle.makeRequest('switch');
+  } else {
+    startOfTurn(battle);
+    battle.makeRequest('move');
+  }
   // the player already holds its real request; nothing built here is delivered to it
   battle.sentLogPos = battle.log.length;
   battle.sentRequests = true;

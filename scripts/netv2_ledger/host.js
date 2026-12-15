@@ -9,15 +9,19 @@ const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
 const W = require('./worlds');
 const {importRun, startOfTurn} = require('./importer');
+const {mirror, maxima} = require('./mirror');
 
 const FORMAT = 'gen9randombattle';
 const MAX_ROUNDS = 2000;
 const games = new Map();
 const roots = new Map();
 
+let packed = false;  // deep.py: each observation as one base64 string of its fields' raw bytes, in the order of E.fields(9)
+
 function view(tracker) {
   const obs = E.allocate(E.fields(9), 1);
   E.encodeFields(tracker, obs, 0);
+  if (packed) return Buffer.concat(E.fields(9).map(([name]) => Buffer.from(obs[name].buffer, obs[name].byteOffset, obs[name].byteLength))).toString('base64');
   return Object.fromEntries(Object.entries(obs).map(([name, data]) => [name, Array.from(data)]));
 }
 
@@ -77,7 +81,7 @@ const extTrackers = new Map();
 function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
-    assert(joint(run, run.sim.pendingSides()));
+    assert(run.sim.pendingSides().includes(focal));
     roots.set(root, {kind: 'import', stream: run.streams[focal].slice(), focal});
     return {id};
   }
@@ -92,6 +96,32 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
   }
   if (op === 'echoice') return {id, choice: E.actionToChoice(extTrackers.get(id), action)};
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
+  // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
+  // players can be played by the network from their own point of view (ops fork and step)
+  if (op === 'world') {
+    const saved = roots.get(root), opp = 1 - saved.focal;
+    const run = importRun(saved.stream, saved.focal, seed, new PRNG(worldSeed.map((x, i) => (x + 7919 * (i + 1)) & 0xffff)), saved.username, true);
+    const battle = run.sim.battle, own = battle.sides[saved.focal].active[0];
+    battle.prng = new PRNG(seed);
+    assert(!own.hp || own.baseAbility !== 'illusion', 'own Illusion user is active');  // whether its disguise still holds is not rebuilt
+    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
+    if (battle.requestState === 'move') startOfTurn(battle);  // legality again for the drawn abilities and items
+    battle.makeRequest(battle.requestState);
+    battle.sentLogPos = battle.log.length;
+    battle.sentRequests = true;
+    const usernames = ['p1', 'p2'];
+    for (const line of saved.stream.join('\n').split('\n')) {
+      const m = /^\|player\|p([12])\|([^|]+)\|/.exec(line);
+      if (m) usernames[m[1] - 1] = m[2];
+    }
+    run.streams[opp] = mirror(saved.stream, saved.focal, battle.sides[opp].activeRequest, maxima(battle.sides[opp]));
+    const t = new SideTracker({format: FORMAT, side: opp, username: usernames[opp]});
+    for (const message of run.streams[opp]) t.onLog(message);
+    const waits = !run.sim.pendingSides().includes(opp);  // only we replace a fainted Pokemon: no reply to draw
+    const obs = waits ? null : view(t);
+    roots.set(id, {...run.snapshot(), usernames});
+    return {id, sampled: true, obs};
+  }
   if (op === 'hfork') {
     const saved = roots.get(root);
     const run = saved.kind === 'import'
@@ -163,10 +193,11 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
 async function main() {
   const input = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
   for await (const line of input) {
-    const {op, ownTera, batch} = JSON.parse(line);
+    const {op, ownTera, batch, pack} = JSON.parse(line);
     let reply;
     if (op === 'hello') {
       E.setOwnTeraVisible(ownTera);
+      packed = !!pack;
       reply = E.fields(9);
     } else if (op === 'clear') {
       roots.clear();
@@ -185,4 +216,5 @@ async function main() {
     process.stdout.write(JSON.stringify(reply) + '\n');
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = {handle, roots, games, submit};

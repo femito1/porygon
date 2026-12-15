@@ -65,6 +65,9 @@ function compare(tb, ib, focal, t) {
       const w = is.sideConditions[k];
       if (w) { chk(`side.${k}.duration`, v.duration, w.duration); chk(`side.${k}.layers`, v.layers, w.layers); }
     }
+    const slot = s => Object.entries(s.slotConditions[0]).map(([k, v]) => [k, v.startingTurn, v.endingTurn, v.move, v.source.fullname, own && v.hp]).sort();
+    chk(`side${own ? 'own' : 'opp'}.slots`, slot(ts), slot(is));
+    if (slot(ts).length) bump(tally, 'delayed effect present');
     chk(`side${own ? 'own' : 'opp'}.left`, ts.pokemonLeft, is.pokemonLeft);
   }
   chk('weather', tb.field.weather, ib.field.weather);
@@ -74,6 +77,7 @@ function compare(tb, ib, focal, t) {
   chk('pseudo', Object.keys(tb.field.pseudoWeather).sort(), Object.keys(ib.field.pseudoWeather).sort());
   chk('turn', tb.turn, ib.turn);
   const tr = tb.sides[focal].activeRequest, ir = ib.sides[focal].activeRequest;
+  if (!tr.active) { chk('request.switch', [tr.forceSwitch, tb.sides[1 - focal].activeRequest.forceSwitch || null], [ir.forceSwitch, ib.sides[1 - focal].activeRequest.forceSwitch || null]); return diff; }
   chk('request.moves', tr.active[0].moves.map(m => [m.id, m.pp, !!m.disabled]), ir.active[0].moves.map(m => [m.id, m.pp, !!m.disabled]));
   chk('request.trapped', !!(tr.active[0].trapped || tr.active[0].maybeTrapped), !!(ir.active[0].trapped || ir.active[0].maybeTrapped));
   chk('request.tera', tr.active[0].canTerastallize || null, ir.active[0].canTerastallize || null);
@@ -86,11 +90,13 @@ for (let g = 0; g < games; g++) {
   for (let step = 0; step < 300 && !run.sim.ended; step++) {
     const sides = run.sim.pendingSides();
     const joint = sides.length === 2 && sides.every(s => { const r = run.sim.request(s); return r.active && !r.forceSwitch && !r.wait; });
-    if (joint && prng.random() < 0.3) {
-      const focal = prng.random() < 0.5 ? 0 : 1;
+    // FAINT=1: the choice of a replacement instead of the move requests
+    const fnt = sides.filter(s => run.sim.request(s).forceSwitch && run.sim.request(s).side.pokemon[0].condition.endsWith(' fnt'));
+    if (process.env.FAINT ? fnt.length : joint && prng.random() < 0.3) {
+      const focal = process.env.FAINT ? fnt[0] : prng.random() < 0.5 ? 0 : 1;
       roots++;
       try {
-        const imp = importRun(run.streams[focal], focal, [g, step, 1, 1], new PRNG([g, step, 2, 2]));
+        const imp = importRun(run.streams[focal], focal, [g, step, 1, 1], new PRNG([g, step, 2, 2]), null, true);
         const d = compare(run.sim.battle, imp.sim.battle, focal, imp.trackers[focal]);
         bump(tally, d.length ? 'mismatch' : 'exact');
         for (const k of new Set(d)) bump(tally, k);

@@ -1,0 +1,51 @@
+# DEEP: does a search that plays both sides forward with the full network beat our one-turn search?
+
+Registered 2026-12-15, before any counted game. Code: `deep.py`, `host.js` (op `world`), `mirror.js`.
+
+**Why.** On pkmn.bot our bot (cooled 4.960B + one-turn search) is at 60-90 after 150 games, and 9-34 against the top bot. One-turn search trusts the critic after
+one turn, draws the opponent's reply from a small auxiliary head, and draws replacements for fainted opposing Pokemon at random. More worlds did not
+help (WORLDS), nor did a critic refit on search games (VALUEFIT2). Two earlier facts point at depth and at the opponent model: at a turn-5 decision, choosing by 12
+full playouts gained +2.7 points [0.5, 4.9] where one-turn search gained +0.2; and replacing the true opposing policy by the auxiliary head cost 6.6 points [1.1, 12.0].
+Both used the true hidden teams, so they are hints and not forecasts.
+
+**What is new.** Each sampled world is a complete battle. The opponent has its own view of it, rebuilt from our message stream and its sampled team, and is played
+by the same network. Both sides are played on for `depth` turns by the network at temperature 0.5. Our critic, or the end of the battle, scores the end point. Nothing the player
+has not seen enters: the world is built from its own stream (op `isave`, importer.js), as in the bot that plays online.
+
+**Network.** Cooled 4.960B (sha256 363404a1…), the one that plays on pkmn.bot, on both sides of every match. The opponent in all arms is this network without search.
+
+**Arms.** Same teams, seats swapped, same random numbers for the raw moves. All keep tau 0.01 and the menu of moves with at least 1% at temperature 0.5.
+| arm | search |
+|---|---|
+| BASE | `honest.py --import`: the one-turn search now online, 16 worlds |
+| D1 | `deep.py`, 64 worlds, 1 turn (only the opponent model and the number of worlds change) |
+| D4 | 64 worlds, 4 turns, critic at the last one |
+| D4R | as D4, and the replacement for a fainted Pokemon is searched too (after a pivot move the raw network still chooses) |
+| D8 | 64 worlds, 8 turns, mean of the critic over the 8 |
+
+**Screen.** 64 shards x 10 pairs = 640 pairs per arm, seeds 8268000 + k. It picks one arm: the highest score among D1, D4, D4R and D8, on the pairs complete in every arm. If none is above BASE, or the best is
+less than 1 point above it, DEEP stops and is reported as "no sign of a gain" with its interval. The screen's numbers are not evidence of strength: the winner is picked by
+them, so its own score is biased upward.
+
+**Confirmation.** The picked arm and BASE, 3,000 new pairs each, seeds 8268100 + k, one look at the end.
+- **ADOPT** if the paired difference to BASE has a 95% lower bound above 0. The bot online then gets it, after its own timing and parity tests.
+- **SHELVE** if the upper bound is below +1.5. **OPEN** otherwise.
+Expected half-width about 1.2 points. A win against our own raw network does not prove a gain against other bots: before any claim about strength, the picked arm also plays Foul
+Play (fixed 200k, the FPHONEST setting), and pkmn.bot gives the outside view.
+
+**What the arms are.** Whole packages: D1 also differs from BASE in how opposing replacements are chosen, in the number of worlds and in what happens when a world
+fails. So the screen says which package to take on, not why it is better. The 1-point rule is a compute gate (the screen's half-width is about 2.6).
+
+**Failed worlds.** A switch that a world forbids (a trap) is played as it would be: refused, then the network chooses again. Worlds that cannot be built (our own active
+Illusion user, an Illusion user seen and alive, effects the importer does not know) are counted by reason in each shard's end record; without half of the worlds the raw network chooses.
+
+**Completeness.** A shard counts if it has its own seed, network hash and registered settings, an end record and each game once per seat. Errors and roots without a search (under half of the worlds playable in every
+candidate) are reported. At least 98% of the pairs must be there in both arms, else no verdict. A shard that fails is repeated once with the same seed.
+
+**Smoke, excluded:** seeds 999001 to 999029 and 999101 to 999123.
+
+**Audit.** Codex R38 (before launch) found that a refused choice could count as an extra turn, that dropping trapped worlds favoured switches, and that the importer
+could give a broken Illusion its disguise back. All three were fixed before any counted game. R39 found that delayed effects (Healing Wish, Wish, Future Sight)
+were missing from rebuilt battles, that a transformed active crashed the fork, and three holes in the scorer. Fixed: delayed effects are rebuilt, transformed actives are refused, and
+every shard is checked against the settings registered for its name. BASE keeps the importer of the search that is online.
+The third look found a Wish that expired unseen and a replacement searched one turn short (it now gets 4 full turns after the replacement): both fixed.

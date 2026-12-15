@@ -33,6 +33,7 @@ class TrackedBattle {
     const out = new TrackedBattle(root.format, root.seed, root.teams, false);
     out.streams = root.streams.map(x => x.slice());
     for (const s of [0, 1]) {
+      if (root.usernames) out.trackers[s].username = root.usernames[s];  // streams of a real server carry the players' names
       for (const message of out.streams[s]) out.trackers[s].onLog(message);
     }
     out.sim.battle = Battle.fromJSON(root.state);

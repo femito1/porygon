@@ -55,8 +55,9 @@ function restat(battle, p) {
   p.speed = p.storedStats.spe;
 }
 
-/** Redraw side `opp`'s hidden information in `battle` from tracker `t` (the other side's view). */
-function resample(battle, t, opp, prng) {
+/** Redraw side `opp`'s hidden information in `battle` from tracker `t` (the other side's view). `keepFainted`: a fainted Illusion user no
+ * longer stands in the way (deep.py; off in the one-turn search that is already deployed). */
+function resample(battle, t, opp, prng, keepFainted = false) {
   const side = battle.sides[opp];
   const L = E.lib(9);
   const seen = new Set();
@@ -64,6 +65,7 @@ function resample(battle, t, opp, prng) {
     const p = side.pokemon.find(x => x.fullname === key);
     if (!p) return false;  // Illusion or a renamed key: leave this world true
     seen.add(p);
+    if (keepFainted && mon.fainted && p.baseAbility === 'illusion') continue;
     if (p.illusion || p.baseAbility === 'illusion') return false;
     const v = E.oppView(t, mon);
     const e = L.species.get(E.setSpecies(9, mon.species));
@@ -119,6 +121,18 @@ function resample(battle, t, opp, prng) {
   return true;
 }
 
+/** Why `resample` refused (asked afterwards, for the record). */
+function refusal(battle, t, opp) {
+  for (const [key, mon] of t.oppTeam) {
+    const p = battle.sides[opp].pokemon.find(x => x.fullname === key);
+    if (!p) return 'renamed Pokemon';
+    if (!mon.fainted && (p.illusion || p.baseAbility === 'illusion')) return 'living Illusion user seen';
+    const e = E.lib(9).species.get(E.setSpecies(9, mon.species));
+    if (!e || !e.sets.length) return 'no library sets for ' + mon.species;
+  }
+  return 'unknown';
+}
+
 /** Showdown choice for side `opp` drawn from opponent-action class probabilities, given in `t`'s frame. */
 function reply(battle, t, opp, probs, prng) {
   const side = battle.sides[opp];
@@ -156,4 +170,4 @@ function randomSwitch(battle, opp, prng) {
   return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
 }
 
-module.exports = {resample, reply, randomSwitch, hpInBucket};
+module.exports = {resample, refusal, reply, randomSwitch, hpInBucket};
