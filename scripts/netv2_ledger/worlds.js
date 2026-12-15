@@ -1,0 +1,139 @@
+'use strict';
+// Honest worlds: the opponent's hidden information redrawn from what one side has seen. Research only.
+const assert = require('node:assert/strict');
+const {Teams, Pokemon, toID} = require('../../fastenv/js/ps');
+const E = require('../../fastenv/js/encoder_v2');
+
+const FORMAT = 'gen9randombattle';
+const KM = 24;
+
+function draw(prng, weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  assert(total > 0, 'nothing to draw');
+  let r = prng.random() * total;
+  for (let i = 0; i < weights.length; i++) if ((r -= weights[i]) < 0) return i;
+  return weights.length - 1;
+}
+
+function rebuildMoves(battle, p, moves) {
+  const old = new Map(p.baseMoveSlots.map(slot => [slot.id, slot]));
+  p.set.moves = moves.slice();
+  p.baseMoveSlots = [];
+  for (const id of moves) {
+    let move = battle.dex.moves.get(id);
+    if (!move.id) continue;
+    if (move.id === 'hiddenpower' && move.type !== 'Normal') {
+      p.set.hpType = move.type;
+      p.hpType = move.type;
+      move = battle.dex.moves.get('hiddenpower');
+    }
+    if (old.has(move.id)) { p.baseMoveSlots.push(old.get(move.id)); continue; }
+    const pp = battle.calculatePP(move, move.noPPBoosts ? 0 : 3);
+    p.baseMoveSlots.push({move: move.name, id: move.id, pp, maxpp: pp, target: move.target, disabled: false,
+      disabledSource: '', used: false});
+  }
+  if (!p.transformed) p.moveSlots = p.baseMoveSlots.slice();
+}
+
+function restat(battle, p) {
+  if (p.transformed || p.species.maxHP) return;
+  const stats = battle.spreadModify(p.species.baseStats, p.set);
+  if (p.maxhp !== stats.hp && p.hp > 0) p.hp = Math.max(1, Math.min(stats.hp, Math.round(p.hp * stats.hp / p.maxhp)));
+  p.maxhp = p.baseMaxhp = stats.hp;
+  p.baseStoredStats = stats;
+  for (const k of ['atk', 'def', 'spa', 'spd', 'spe']) p.storedStats[k] = stats[k];
+  p.speed = p.storedStats.spe;
+}
+
+/** Redraw side `opp`'s hidden information in `battle` from tracker `t` (the other side's view). */
+function resample(battle, t, opp, prng) {
+  const side = battle.sides[opp];
+  const L = E.lib(9);
+  const seen = new Set();
+  for (const [key, mon] of t.oppTeam) {
+    const p = side.pokemon.find(x => x.fullname === key);
+    if (!p) return false;  // Illusion or a renamed key: leave this world true
+    seen.add(p);
+    if (p.illusion || p.baseAbility === 'illusion') return false;
+    const v = E.oppView(t, mon);
+    const e = L.species.get(E.setSpecies(9, mon.species));
+    if (!e || !e.sets.length) continue;
+    const sets = E.consistentRevealed(e.sets, v.revealed, v.ability, v.item, v.tera);
+    const s = sets[draw(prng, sets.map(x => x.n))];
+    rebuildMoves(battle, p, s.moves);
+    if (v.ability === null && p.ability === p.baseAbility) {
+      p.set.ability = s.ability;
+      p.baseAbility = p.ability = toID(s.ability);
+      p.abilityState = battle.initEffectState({id: p.ability, target: p});
+    }
+    if (v.item === null && p.item && mon.item === 'unknown_item') {
+      p.set.item = s.item;
+      p.item = toID(s.item);
+      p.itemState = battle.initEffectState({id: p.item, target: p});
+    }
+    if (!p.terastallized && s.tera) {
+      p.set.teraType = p.teraType = s.tera.charAt(0).toUpperCase() + s.tera.slice(1);
+      if (p.canTerastallize) p.canTerastallize = p.teraType;
+    }
+    p.set.evs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.evs[i]]));
+    p.set.ivs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.ivs[i]]));
+    restat(battle, p);
+  }
+  const hidden = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !seen.has(p));
+  const taken = new Set([...seen].map(p => p.species.baseSpecies));
+  const fresh = [];
+  for (let tries = 0; fresh.length < hidden.length; tries++) {
+    assert(tries < 50, 'could not draw hidden team members');
+    const seed = [0, 1, 2, 3].map(() => Math.floor(prng.random() * 0x10000));
+    for (const set of Teams.generate(FORMAT, {seed})) {
+      const base = battle.dex.species.get(set.species).baseSpecies;
+      if (fresh.length < hidden.length && !taken.has(base)) { taken.add(base); fresh.push(set); }
+    }
+  }
+  hidden.forEach(([old, i], k) => {
+    assert(!old.isActive && old.hp === old.maxhp && !old.status, 'an unseen Pokemon has changed');
+    const p = new Pokemon(fresh[k], side);
+    p.position = i;
+    side.pokemon[i] = p;
+  });
+  return true;
+}
+
+/** Showdown choice for side `opp` drawn from opponent-action class probabilities, given in `t`'s frame. */
+function reply(battle, t, opp, probs, prng) {
+  const side = battle.sides[opp];
+  const active = side.active[0];
+  const keys = [...t.oppTeam.keys()];
+  const act = [...t.oppTeam.values()].find(m => m.active) || null;
+  const mids = act ? E.oppView(t, act).mids : [];
+  const req = active.getMoveRequestData();
+  const usable = new Map(req.moves.filter(m => !m.disabled && m.pp !== 0).map(m => [m.id, m]));
+  const switchable = req.trapped || req.maybeTrapped ? [] : side.pokemon.map((p, i) => [p, i]).filter(([p]) => !p.fainted && !p.isActive);
+  const options = [], weights = [];
+  probs.forEach((w, c) => {
+    if (!(w > 0)) return;
+    if (c < 6) {
+      const hit = switchable.find(([p]) => p.fullname === keys[c]);
+      if (hit) { options.push(`switch ${hit[1] + 1}`); weights.push(w); }
+    } else if (c === 6) {
+      const unseen = switchable.filter(([p]) => !keys.includes(p.fullname));
+      for (const [, i] of unseen) { options.push(`switch ${i + 1}`); weights.push(w / unseen.length); }
+    } else {
+      const j = (c - 7) % KM, tera = c >= 7 + KM, id = mids[j];
+      const hp = id && id.startsWith('hiddenpower') ? 'hiddenpower' : id;
+      if (!hp || !usable.has(hp) || (tera && !req.canTerastallize)) return;
+      options.push(`move ${hp}${tera ? ' terastallize' : ''}`);
+      weights.push(w);
+    }
+  });
+  if (!options.length) return 'default';
+  return options[draw(prng, weights)];
+}
+
+function randomSwitch(battle, opp, prng) {
+  const side = battle.sides[opp];
+  const bench = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !p.fainted && !p.isActive);
+  return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
+}
+
+module.exports = {resample, reply, randomSwitch};

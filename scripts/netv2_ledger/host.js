@@ -6,6 +6,7 @@ const {TrackedBattle} = require('../netv2_early_turn/clone');
 const {submit} = require('../netv2_early_turn/pilot_host');
 const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
+const W = require('./worlds');
 
 const FORMAT = 'gen9randombattle';
 const MAX_ROUNDS = 2000;
@@ -38,7 +39,47 @@ function observe(id, game) {
     decisions: sides.map(side => ({side, obs: view(trackers[side])}))};
 }
 
-function handle(op, {id, seed, teamSeeds, root, choices}) {
+const MUTE = {onLog() {}, onRequest() {}, onError() {}, markChosen() {}};
+
+// Honest forks: only the focal side has a tracker; the opponent's forced switches are drawn at random here.
+function hobserve(id, game) {
+  const {run, honest: {focal, prng}} = game;
+  const opp = 1 - focal;
+  for (;;) {
+    const {sim} = run;
+    if (sim.ended || game.rounds >= MAX_ROUNDS) {
+      games.delete(id);
+      return {id, turn: sim.turn, terminal: sim.ended, winner: sim.ended ? sim.winner : null};
+    }
+    const sides = sim.pendingSides();
+    assert(sides.length > 0, 'waiting without a pending choice');
+    if (joint(run, sides)) return {id, turn: sim.turn, joint: true, decisions: [{side: focal, obs: view(run.trackers[focal])}]};
+    if (sides.includes(opp)) {
+      const req = sim.request(opp);
+      const choice = req.forceSwitch ? W.randomSwitch(sim.battle, opp, prng) : 'default';
+      if (!sim.choose(opp, choice)) assert(sim.choose(opp, 'default'), 'opponent default rejected');
+      game.rounds++;
+      continue;
+    }
+    return {id, turn: sim.turn, joint: false, decisions: [{side: focal, obs: view(run.trackers[focal])}]};
+  }
+}
+
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample}) {
+  if (op === 'hfork') {
+    const run = TrackedBattle.restore(roots.get(root));
+    const battle = run.sim.battle;
+    battle.prng = new PRNG(seed);
+    const opp = 1 - focal;
+    const sampled = resample ? W.resample(battle, run.trackers[focal], opp, new PRNG(worldSeed)) : false;
+    const game = {run, rounds: 0, retries: [0, 0], honest: {focal, prng: new PRNG(replySeed)}};
+    const choice = W.reply(battle, run.trackers[focal], opp, probs, game.honest.prng);
+    run.trackers[opp] = MUTE;
+    games.set(id, game);
+    if (!run.sim.choose(opp, choice)) assert(run.sim.choose(opp, 'default'), 'opponent default rejected');
+    const rejected = submit(game, [{side: focal, action}], false);
+    return {...hobserve(id, game), rejected, sampled, reply: choice};
+  }
   if (op === 'save') {
     const {run} = games.get(id);
     assert(joint(run, run.sim.pendingSides()));
@@ -59,7 +100,7 @@ function handle(op, {id, seed, teamSeeds, root, choices}) {
   }
   const game = games.get(id);
   const rejected = submit(game, choices, false);
-  return {...observe(id, game), rejected};
+  return {...(game.honest ? hobserve(id, game) : observe(id, game)), rejected};
 }
 
 async function main() {

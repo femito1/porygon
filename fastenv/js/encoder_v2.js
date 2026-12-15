@@ -339,7 +339,7 @@ function oppView(t, mon) {
   const post = posterior(gen, G, mon.species, level, revealed, ability, item, tera);
   const pm = post ? post.pm : [];
   // move slots: revealed (order of revelation) then candidates by marginal probability
-  const ids = [], probs = [], types = [], known = [], pp = [];
+  const ids = [], probs = [], types = [], known = [], pp = [], mids = [];
   const used = new Set();
   for (const mid of revealed.slice(0, KM)) {
     const mv = mm.get(mid);
@@ -349,14 +349,14 @@ function oppView(t, mon) {
       if (hp.length) { ty = moveTypeOf(gen, G, hp[0]); for (const h of hp) used.add(h); }
     }
     used.add(mid);
-    ids.push(idx('moves', mid)); probs.push(1); types.push(ty); known.push(1); pp.push(mid);
+    ids.push(idx('moves', mid)); probs.push(1); types.push(ty); known.push(1); pp.push(mid); mids.push(mid);
   }
   for (const [mid, p] of pm) {
     if (ids.length >= KM) break;
     if (used.has(mid)) continue;
-    ids.push(idx('moves', mid)); probs.push(p); types.push(moveTypeOf(gen, G, mid)); known.push(0); pp.push(null);
+    ids.push(idx('moves', mid)); probs.push(p); types.push(moveTypeOf(gen, G, mid)); known.push(0); pp.push(null); mids.push(mid);
   }
-  const view = {level, revealed, ability, item, tera, post, ids, probs, types, known, pp};
+  const view = {level, revealed, ability, item, tera, post, ids, probs, types, known, pp, mids};
   mon.v2key = key;
   mon.v2view = view;
   return view;
@@ -560,4 +560,4 @@ function allocate(fieldList, rows) {
 
 module.exports = {SPEC_VERSION: S.version, fields, auxFields, encodeFields, encodeAux, allocate, setOwnTeraVisible, ownTeraVisible, setDenseTeraTargets, denseTeraTargets, v21Fields,
   nActions: E1.nActions, actionMask: E1.actionMask, actionToChoice: E1.actionToChoice, validChoices: E1.validChoices,
-  stateValue: E1.stateValue, posterior};
+  stateValue: E1.stateValue, posterior, oppView, lib, setSpecies, consistentRevealed};
