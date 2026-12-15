@@ -1,0 +1,21 @@
+{
+ "critics": {
+  "head": {
+   "shards": 32,
+   "games": 1280,
+   "searched": 20762,
+   "flips": 390,
+   "share": 0.01878431750313072,
+   "select": 0.48494040966033936
+  },
+  "full": {
+   "shards": 32,
+   "games": 1280,
+   "searched": 20762,
+   "flips": 375,
+   "share": 0.018061843753010308,
+   "select": 0.48490434885025024
+  }
+ },
+ "recipe": null
+}

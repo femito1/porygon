@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import gzip
 import json
 import os
 import signal
@@ -100,13 +101,16 @@ class ArenaPlayer(HonestPlayer):
         self.refused: dict[tuple[str, int], int] = {}  # (battle, request) -> choices the arena called invalid
         self.slowest: dict[str, float] = {}
         self.foes: dict[str, str] = {}
+        self.record: dict[str, list] = {}  # (seconds, message) as received, and our answers: to replay a game offline
 
     async def _handle_battle_message(self, split_messages):
         tag = split_messages[0][0].lstrip(">").strip()
         if len(split_messages) > 1 and len(split_messages[1]) > 1 and split_messages[1][1] == "init":
             self.streams.pop(tag, None)  # the whole battle so far follows
+            self.record.pop(tag, None)
             say(f"{tag} starts")
             self.started(tag)
+        self.record.setdefault(tag, []).append((round(time.time(), 3), "\n".join("|".join(m) for m in split_messages)))
         keep = [split_messages[0]]
         for m in split_messages[1:]:
             if len(m) > 1 and m[1] == "title":
@@ -160,6 +164,7 @@ class ArenaPlayer(HonestPlayer):
         if message is None:
             message = "/choose default"
         self.slowest[tag] = max(self.slowest.get(tag, 0.0), time.monotonic() - t0)
+        self.record.setdefault(tag, []).append((round(time.time(), 3), f"ANSWER {message}|{rqid}"))
         return RawOrder(message.removeprefix("/choose ") + (f"|{rqid}" if rqid else ""))
 
     def _battle_finished_callback(self, battle):
@@ -170,10 +175,14 @@ class ArenaPlayer(HonestPlayer):
         say(f"{tag} {outcome} against {foe} in {battle.turn} turns, slowest decision {record['slowest_s']} s")
         self.streams.pop(tag, None)
         self._battles.pop(tag, None)  # a poke-env battle keeps every observation: hundreds of MB a day
-        WRITER.submit(self.write, json.dumps(record) + "\n")
+        WRITER.submit(self.write, json.dumps(record) + "\n", tag, self.record.pop(tag, []))
 
-    def write(self, line: str) -> None:
+    def write(self, line: str, tag: str, record: list) -> None:
         try:
+            folder = self.results.parent / "streams"
+            folder.mkdir(exist_ok=True)
+            with gzip.open(folder / f"{tag}.json.gz", "wt") as f:
+                json.dump(record, f)
             with self.results.open("a") as f:
                 f.write(line)
         except OSError as e:
