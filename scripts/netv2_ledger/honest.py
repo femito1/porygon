@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--min-prob", type=float, default=0.01)
     ap.add_argument("--temperature", type=float, default=0.5)
     ap.add_argument("--true-worlds", action="store_true")
+    ap.add_argument("--import", dest="imported", action="store_true", help="rebuild each fork from the focal player's stream only")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
@@ -105,7 +106,7 @@ def main():
                     if len(menu) < 2:
                         continue
                     menus[i] = menu
-                    host.call("save", batch=[{"id": i, "root": i}])
+                    host.call("isave" if a.imported else "save", batch=[{"id": i, "root": i, "focal": seat}])
                     key = [*map(int, i.split(":")), step]
                     for k in range(a.universes):
                         common = {"root": i, "focal": seat, "probs": opp, "resample": not a.true_worlds,
@@ -119,6 +120,11 @@ def main():
                     kids = host.call("hfork", batch=part)
                     forks_made += len(part)
                     true_worlds += sum(1 for c in kids if c.get("sampled") is False)
+                    if a.imported:  # a world that could not be drawn would keep placeholder sets: no value
+                        bad = [c["id"] for c in kids if c.get("sampled") is False and "decisions" in c]
+                        if bad:
+                            host.call("drop", batch=[{"id": x} for x in bad])
+                        kids = [c for c in kids if c.get("sampled") is not False]
                     while kids:
                         live = []
                         for c in kids:

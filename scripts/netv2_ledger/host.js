@@ -7,6 +7,7 @@ const {submit} = require('../netv2_early_turn/pilot_host');
 const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
 const W = require('./worlds');
+const {importRun} = require('./importer');
 
 const FORMAT = 'gen9randombattle';
 const MAX_ROUNDS = 2000;
@@ -66,8 +67,18 @@ function hobserve(id, game) {
 }
 
 function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample}) {
+  if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
+    const {run} = games.get(id);
+    assert(joint(run, run.sim.pendingSides()));
+    roots.set(root, {kind: 'import', stream: run.streams[focal].slice(), focal});
+    return {id};
+  }
   if (op === 'hfork') {
-    const run = TrackedBattle.restore(roots.get(root));
+    const saved = roots.get(root);
+    const run = saved.kind === 'import'
+      ? importRun(saved.stream, saved.focal, seed, new PRNG(worldSeed.map((x, i) => (x + 7919 * (i + 1)) & 0xffff)))
+      : TrackedBattle.restore(saved);
+    if (saved.kind === 'import') assert.equal(saved.focal, focal);
     const battle = run.sim.battle;
     battle.prng = new PRNG(seed);
     const opp = 1 - focal;
@@ -120,6 +131,7 @@ async function main() {
           return handle(op, message);
         } catch (error) {
           games.delete(message.id);
+          if (process.env.TRACE) console.error(error.stack);
           return {id: message.id, error: String(error)};
         }
       });

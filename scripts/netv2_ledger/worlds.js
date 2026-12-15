@@ -37,6 +37,14 @@ function rebuildMoves(battle, p, moves, revealed) {
   if (!p.transformed) p.moveSlots = p.baseMoveSlots.slice();
 }
 
+/** Exact HP consistent with a displayed percentage (Showdown rounds up: 1% means 1..max/100). */
+function hpInBucket(frac, maxhp, prng) {
+  const pct = Math.round(frac * 100);
+  if (pct >= 100) return maxhp;
+  const lo = Math.floor((pct - 1) * maxhp / 100) + 1, hi = Math.max(lo, Math.floor(pct * maxhp / 100));
+  return Math.max(1, Math.min(maxhp, lo + Math.floor(prng.random() * (hi - lo + 1))));
+}
+
 function restat(battle, p) {
   if (p.transformed || p.species.maxHP) return;
   const stats = battle.spreadModify(p.species.baseStats, p.set);
@@ -72,7 +80,10 @@ function resample(battle, t, opp, prng) {
       p.set.item = s.item;
       p.item = toID(s.item);
       p.itemState = battle.initEffectState({id: p.item, target: p});
-      if (p.volatiles['choicelock'] && !battle.dex.items.get(p.item).isChoice) p.removeVolatile('choicelock');
+      if (p.volatiles['choicelock'] && !battle.dex.items.get(p.item).isChoice) delete p.volatiles['choicelock'];
+      if (!p.volatiles['choicelock'] && battle.dex.items.get(p.item).isChoice && p.isActive && p.lastMove && p.activeMoveActions > 0) {
+        p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: p.lastMove.id});
+      }
     }
     if (!p.terastallized && s.tera) {
       p.set.teraType = p.teraType = s.tera.charAt(0).toUpperCase() + s.tera.slice(1);
@@ -83,7 +94,7 @@ function resample(battle, t, opp, prng) {
     restat(battle, p);
     // HP: what the player sees is a percentage, not the exact value behind it
     if (p.hp > 0 && mon.hpFraction !== undefined && mon.hpFraction !== null) {
-      p.hp = Math.max(1, Math.min(p.maxhp, Math.round(mon.hpFraction * p.maxhp)));
+      p.hp = hpInBucket(mon.hpFraction, p.maxhp, prng);
     }
   }
   const hidden = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !seen.has(p));
@@ -143,4 +154,4 @@ function randomSwitch(battle, opp, prng) {
   return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
 }
 
-module.exports = {resample, reply, randomSwitch};
+module.exports = {resample, reply, randomSwitch, hpInBucket};
