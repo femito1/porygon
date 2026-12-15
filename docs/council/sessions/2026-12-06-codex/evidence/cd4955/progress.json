@@ -1,0 +1,26 @@
+{
+  "pairs": 2048,
+  "candidate_score_97_5": {
+    "estimate": 0.498046875,
+    "interval": [
+      0.4818655546844976,
+      0.5142281953155023
+    ]
+  },
+  "candidate_score_95": {
+    "estimate": 0.498046875,
+    "interval": [
+      0.48389734058117656,
+      0.5121964094188235
+    ]
+  },
+  "candidate_early_losses": 0.1728515625,
+  "incumbent_early_losses": 0.161376953125,
+  "early_loss_reduction_95": {
+    "estimate": -0.011474609375,
+    "interval": [
+      -0.02827369699563267,
+      0.005324478245632671
+    ]
+  }
+}

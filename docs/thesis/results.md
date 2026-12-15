@@ -623,3 +623,14 @@ on an A16 (one timed run per arm, amended workload), and learner time per update
 fell 9.2%. The gain on the
 A30 and A40 is unmeasured, and no live run uses it.
 [Result](../council/sessions/2026-12-06-codex/ATTENTION-COLLECTOR-RESULT.md)
+
+## Cooled 4.960B panels and the luck measurements, 2026-12-14/15
+
+| id | date | measurement | result and interpretation | source |
+|---|---|---|---|---|
+| g9q-37 | 2026-12-15 | cooled 4.960B vs cooled 2.035B, raw T0.5, 2,048 mirrored pairs, seed 8264930 | **52.69 [51.27, 54.10]** [M]. Promoted to the Foul Play and PSBot lanes | `docs/council/sessions/2026-12-06-codex/CD4955-RESULT.md` |
+| g9q-38 | 2026-12-15 | cooled 4.960B vs cooled 3.920B, same design, seed 8264931 | **49.80 [48.39, 51.22]** [M]. Under two points per billion decisions: G9q has plateaued in this matchup | same |
+| luck-01 | 2026-12-14 | Luck ledger: 1,265 joint decisions forked 4 own × 4 opposing moves × 4 dice seeds, live G9q 4.970B | own move **5.9% [4.5, 7.7]** of a turn's value-change variance; **2.6% [1.9, 3.3]** of a GAE trace's second moment. Dice 34%, opposing move 11%, state-fixed drift 47% [M] | `docs/council/sessions/2026-12-14-codex-claude/evidence/ledger-verdict.json` |
+| luck-02 | 2026-12-15 | Whole-battle luck correction with 8 parallel universes per turn, both seats' critics, 156 roots × 8 playouts | variance ratio **1.68 [1.50, 1.90]**: STOP under the registered 3× rule. About 1.9× with unlimited universes [M/D] | `.../evidence/luck/VERDICT.json` |
+| luck-03 | 2026-12-15 | Does the critic's predictable one-turn drift (true state, 8 universes) predict the winner? | slope **1.06 [0.97, 1.14]** for seat one (1 = all real), Brier 0.1473 → 0.1432; reproduced independently by Codex. 64% of the drift is shared by both seats' critics; 5% of turns carry 59% of it [D] | `.../rounds/R5-claude.md`, `R5-codex.md` |
+| oracle-01 | 2026-12-15 | Bound, not a bot: raw network + one exact turn from the TRUE state (16 universes, critic leaf) vs the raw network, 160 seat-swapped pairs | **71.88 [67.14, 76.61]** [M]. Changed 38% of searched decisions. Registered PRIZE: build the honest version with sampled hidden teams | `.../evidence/oracle/own.json`, `scripts/netv2_ledger/ORACLE-PREREG.md` |
