@@ -41,8 +41,10 @@ echo FITTING > "$D/STATUS"
 # after a restart nothing is fitted or chosen again: shards already played must keep their critics. Each step's report is renamed into place last.
 for a in S R; do
   [ -e "$D/fit-$a.json" ] && continue
-  "$PY" -m scripts.netv2_ledger.critic_fit fit --net "$D/net.pt" --dumps "$D"/data-ok/data$a*.npz --out "$D/critic-$a" --report "$D/.fit-$a.json" > "$D/fit-$a.log" 2>&1
-  mv "$D/.fit-$a.json" "$D/fit-$a.json"
+  f=$(mktemp -d "$D/parts/fit-$a.XXXXXX")  # its own directory: a fit left over from a killed coordinator cannot touch this one's critics
+  "$PY" -m scripts.netv2_ledger.critic_fit fit --net "$D/net.pt" --dumps "$D"/data-ok/data$a*.npz --out "$f/critic-$a" --report "$f/fit.json" > "$f/fit.log" 2>&1
+  mv "$f/critic-$a-head.pt" "$f/critic-$a-full.pt" "$D/"; mv "$f/fit.log" "$D/fit-$a.log"
+  mv "$f/fit.json" "$D/fit-$a.json"
 done
 # diagnostic: every critic on the search games' gate pairs (the R critics never saw search games)
 "$PY" -m scripts.netv2_ledger.critic_fit score --net "$D/net.pt" --critics "$D"/critic-[SR]-*.pt --dumps "$D"/data-ok/dataS*.npz --report "$D/gate-on-S.json" > "$D/score.log" 2>&1

@@ -47,7 +47,7 @@ PER=$(( (N + K - 1) / K ))
 netv2_out foulplay-net
 netv2_manifest foulplay-net "$ALL (K=$K x $PER games, fp-parallelism $FP_PAR, Foul Play $(git -C "$FP" rev-parse --short HEAD 2>/dev/null || true), FIXED $FP_ITERS iterations per 1000 ms via $(md5sum < "$WRAP" | cut -c1-8))" "$NET"
 lscpu > "$OUT/cpu.txt" 2>&1 || true
-LOGS=${TMPDIR:-/tmp}/ws-netv2-fp-$SLURM_JOB_ID; mkdir -p "$LOGS"  # Foul Play logs are chatty: off the shared disk
+LOGS=$(mktemp -d "${TMPDIR:-/tmp}/ws-netv2-fp-$SLURM_JOB_ID.XXXXXX")  # Foul Play logs are chatty: off the shared disk
 PORT=$(( $(netv2_base_port) + 8 ))
 LOOPS=()
 trap 'kill "${LOOPS[@]}" 2>/dev/null || true; netv2_stop_servers

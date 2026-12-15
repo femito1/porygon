@@ -1,0 +1,10 @@
+**A1 closed.** The boundary fixture returns OPEN when the observed interval qualifies for SHELVE but the best-case lower bound is positive. A failed verdict command now exits before publication and sets `FAILED`. [vf2_decide.py:22](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/vf2_decide.py:22) · [vf2_run.sh:64](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/vf2_run.sh:64)
+
+**A2 closes the mid-match refit but leaves an earlier restart race.** Kill only the coordinator during S fitting and its Python child can survive. If a restart refits and finishes the probe before that child overwrites the selected checkpoint with different weights, the coordinator copies and hashes the replacement. The verdict then describes a critic that never passed the probe. [vf2_run.sh:42](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/vf2_run.sh:42) · [critic_fit.py:202](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/critic_fit.py:202)
+
+**B2 closes direct acceptance but leaves a retry leak.** A hard kill before the EXIT trap removes the Foul Play logs leaves them for the retry to append to. If Showdown reuses a room ID, an old `Winner:` can certify a retry game that ended on the board without a fresh Foul Play finish. The parser fixture accepted that stale finish, and one such pair can flip KEEP to PROMOTE. [fpdeploy_run.sh:20](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/fpdeploy_run.sh:20) · [fp9_deploy.sbatch:50](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/fp9_deploy.sbatch:50) · [fpdeploy_verdict.py:34](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/fpdeploy_verdict.py:34)
+
+Read-only local checks. Cluster configuration and end-to-end smokes remain unverified.
+
+**A** block  
+**B** block
