@@ -21,6 +21,7 @@ for j in "${jobs_list[@]}"; do
 done
 wait
 for arm in base minrep w64; do
+  "$PY" scripts/netv2_ledger/oracle_analyse.py "$S/$arm"{0..15}.jsonl > "$D/$arm.json"
   SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:$arm" "$D:base" > "$D/$arm-vs-base.json"
 done
 echo COMPLETE > "$D/STATUS"
