@@ -32,8 +32,13 @@ play() {  # ARM BLOCK TRY
   return $rc
 }
 for ((b = 0; b < BLOCKS; b++)); do
-  if mkdir "$D/claims/$b" 2>/dev/null; then echo "$LANE" > "$D/claims/$b/lane"; fi
-  [ "$(cat "$D/claims/$b/lane" 2>/dev/null)" = "$LANE" ] || continue  # another lane's block; a restarted lane keeps its own
+  if mkdir "$D/claims/$b" 2>/dev/null; then  # a block taken over from a dead lane starts again with both networks: never two machines in one block
+    for arm in new old; do
+      if [ -e "$D/blocks/$arm-$b.json" ]; then mv "$D/blocks/$arm-$b.json" "$D/logs/dropped-$arm-$b-$(date +%s).json"; echo "$(date -u +%FT%TZ) block $b $arm dropped unread: new lane $LANE" >> "$D/problems.txt"; fi
+    done
+    echo "$LANE $(hostname) K=$K" > "$D/claims/$b/lane"
+  fi
+  [ "$(cat "$D/claims/$b/lane" 2>/dev/null)" = "$LANE $(hostname) K=$K" ] || continue  # another lane's block; a restarted lane keeps its own
   if ((b % 2)); then order="old new"; else order="new old"; fi
   for arm in $order; do
     [ -s "$D/blocks/$arm-$b.json" ] && continue  # a restarted lane goes on where it stopped
@@ -41,6 +46,10 @@ for ((b = 0; b < BLOCKS; b++)); do
   done
 done
 "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" decide "$D" "$BLOCKS" "$PAIRS" > "$D/.decision.$LANE" || exit 1
-mv "$D/.decision.$LANE" "$D/DECISION.json" || exit 1
-rm -rf "$TMPDIR"
-if grep -q '"decision": "NONE YET' "$D/DECISION.json"; then echo "WAITING: some blocks have no valid result yet" > "$ST"; else echo COMPLETE | tee "$D/STATUS" > "$ST"; fi
+rm -rf "${TMPDIR:?}"
+if grep -q '"decision": "NONE YET' "$D/.decision.$LANE"; then  # only a final verdict is ever published
+  echo "WAITING: some blocks have no valid result yet, see .decision.$LANE" > "$ST"
+else
+  mv "$D/.decision.$LANE" "$D/DECISION.json" || exit 1
+  echo COMPLETE | tee "$D/STATUS" > "$ST"
+fi

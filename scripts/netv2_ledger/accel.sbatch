@@ -13,5 +13,6 @@ echo "$(hostname) cpus=$SLURM_CPUS_ON_NODE"
 grep -qs '^COMPLETE\|^FAILED\|^STOPPED' "$A/STATUS" || bash "$A/code/scripts/netv2_ledger/vf2_worker.sh" "$A" "$2"
 echo "$(date -u +%FT%TZ) value lane over: $(cat "$A/STATUS")"
 # then Foul Play blocks that no other lane has taken
-[ -e "$B/LANES" ] && LANE=$(hostname -s)-$SLURM_JOB_ID K=$3 bash "$B/code/scripts/netv2_ledger/fpdeploy_run.sh" "$B"
-echo "$(date -u +%FT%TZ) done"
+[ -e "$B/LANES" ] || exit 0
+LANE=$(hostname -s)-$SLURM_JOB_ID K=$3 bash "$B/code/scripts/netv2_ledger/fpdeploy_run.sh" "$B"; rc=$?
+echo "$(date -u +%FT%TZ) Foul Play lane ended with $rc"; exit $rc

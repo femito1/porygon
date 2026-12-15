@@ -7,7 +7,8 @@ beforehand: 4.960B beats 2.035B head to head, 52.69 [51.27, 54.10]; on the 463 p
 **Match.** new = cooled 4.960B (sha256 363404a1…), old = cooled 2.035B (sha256 de82e0dd…), both raw at temperature 0.5, against Gen 9 Foul Play at a fixed
 200,000 iterations per nominal second. 8 blocks × 252 team pairs = **2,016 pairs (4,032 games) per network**, seeds 8267300 + block. Both networks play the same teams in
 a block, one block after the other in alternating order. Several lanes may share the blocks (6 Foul Play instances on the data host, up to 24 on an extra allocation). Each block is played
-by one lane: both networks, all tries, same machine and number of instances. Foul Play's iterations are fixed, so its strength does not depend on the machine. The expected 95% interval on the paired difference is ±2 points,
+by one lane: both networks, all tries, same machine and number of instances. If a lane dies, its unfinished block is released by hand and
+played again from the start, both networks, without looking at any score. Foul Play's iterations are fixed, so its strength does not depend on the machine. The expected 95% interval on the paired difference is ±2 points,
 with about 98% power at a true +4.
 
 **Games that were not played** (`fp9_deploy.sbatch`). Foul Play's choices are unchanged. After a crash it now restarts, and the other instances play on from a shared

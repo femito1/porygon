@@ -1,0 +1,7 @@
+- **A stale result can erase the verdict.** Lane A computes `NONE YET` and pauses before `mv`. Lane B finishes the last block, publishes the verdict, and marks `COMPLETE`. A resumes and overwrites `DECISION.json` with `NONE YET`, leaving the run marked complete. Publish the verdict once all eight blocks are valid, and keep waiting results in lane status. [fpdeploy_run.sh](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/fpdeploy_run.sh:43)
+- **Releasing a claim can break the registered pairing.** If the dead lane finished one arm, a replacement on another host or K reuses that arm and plays the other. The verdict accepts the mixed block. Releasing a claim also does not make lanes that already passed it rescan. Recovery needs to preserve the original host and K and explicitly restart the work. [fpdeploy_run.sh](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/fpdeploy_run.sh:34)
+- **Slurm can report success after a B failure.** The trailing `echo done` masks the runner’s exit status. [accel.sbatch](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/accel.sbatch:16)
+
+Both scripts passed `bash -n`. Cluster execution remains unverified.
+
+block
