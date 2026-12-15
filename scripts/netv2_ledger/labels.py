@@ -36,17 +36,30 @@ def search(net, host, a, roots, step):
             common = {"root": r, "focal": side, "probs": opp, "resample": True, "seed": words(a.seed, 3, *key, k),
                       "worldSeed": words(a.seed, 5, *key, k), "replySeed": words(a.seed, 6, *key, k)}
             forks += [{"id": f"{r}:{x}:{k}", "action": x, **common} for x in menu]
-    values, errors = {}, 0
+    values, errors, bad = {}, 0, set()
     for b in range(0, len(forks), 512):
         part = forks[b:b + 512]
-        fgen = {f["id"]: rng(a.seed, 4, step, b, n) for n, f in enumerate(part)}
+        # continuation draws keyed by game, side, decision and world, shared by the sibling moves
+        fgen = {}
+        for f in part:
+            r, x, k = f["id"].rsplit(":", 2)
+            g = int(r.split(":")[0])
+            fgen[f["id"]] = rng(a.seed, 4, g, menus[r][1], step, int(k))
         kids = host.call("hfork", batch=part)
+        for c in kids:
+            if c.get("sampled") is False:
+                bad.add(c["id"])
+                a.counts["unsampled"] += 1
+            if c.get("rejected"):
+                bad.add(c["id"])
+                a.counts["rejected"] += 1
         while kids:
             live = []
             for c in kids:
                 side = menus[c["id"].rsplit(":", 2)[0]][1]
                 if "error" in c:
                     errors += 1
+                    a.counts["error"] += 1
                 elif "terminal" in c:
                     values[c["id"]] = .5 if not c["terminal"] or c["winner"] not in SEATS else float(c["winner"] == SEATS[side])
                 else:
@@ -67,9 +80,11 @@ def search(net, host, a, roots, step):
     out = {}
     for r, (i, side, menu) in menus.items():
         host.call("forget", batch=[{"id": i, "root": r}])
-        q = {x: [values.get(f"{r}:{x}:{k}") for k in range(a.universes)] for x in menu}
+        q = {x: [None if f"{r}:{x}:{k}" in bad else values.get(f"{r}:{x}:{k}") for k in range(a.universes)] for x in menu}
         if all(None not in v for v in q.values()):
             out[(i, side)] = {x: float(np.mean(v)) for x, v in q.items()}
+        else:
+            a.counts["dropped_roots"] += 1
     return out, errors
 
 
@@ -84,6 +99,7 @@ def main():
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    a.counts = {"unsampled": 0, "rejected": 0, "error": 0, "dropped_roots": 0}
     net = load(a.net, a.device)
     net.eval()
     rows = {"obs": [], "prior": [], "value": [], "menu": [], "q": [], "game": [], "turn": []}
@@ -125,10 +141,11 @@ def main():
                         rows["turn"].append(step)
                 states = host.call("step", batch=[{"id": i, "choices": c} for i, c in choices.items()])
                 step += 1
-            print(f"games {min(a.games, start + a.batch)} roots {len(rows['q'])} errors {errors}", flush=True)
+            print(f"games {min(a.games, start + a.batch)} roots {len(rows['q'])} errors {errors} {a.counts}", flush=True)
         proc.stdin.close()
     arrays = {f"obs_{n}": np.asarray([o[n] for o in rows["obs"]], dtype=d).reshape(len(rows["obs"]), *s) for n, (d, s) in host.fields.items()}
-    np.savez_compressed(a.out, **arrays, **{k: np.asarray(v) for k, v in rows.items() if k != "obs"}, errors=errors)
+    np.savez_compressed(a.out, **arrays, **{k: np.asarray(v) for k, v in rows.items() if k != "obs"}, errors=errors,
+                        **{f"count_{k}": v for k, v in a.counts.items()})
 
 
 if __name__ == "__main__":

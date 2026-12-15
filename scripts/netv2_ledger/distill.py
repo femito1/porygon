@@ -60,9 +60,10 @@ def main():
     parts = [dict(np.load(p)) for p in a.labels]
     for k, p in enumerate(parts):
         p["shard"] = np.full(len(p["value"]), k)
-    keys = [k for k in parts[0] if k != "errors"]
+    keys = [k for k in parts[0] if k != "errors" and not k.startswith("count_")]
     data = {k: np.concatenate([p[k] for p in parts]) for k in keys}
     data["target"] = targets(data["prior"], data["menu"], data["q"], a.beta)
+    assert a.labels[-1].name == "labels7.npz" and len({p.name for p in a.labels}) == len(a.labels)
     held = data["shard"] == len(parts) - 1
     tr, va = np.flatnonzero(~held), np.flatnonzero(held)
     net = load(a.net, a.device)

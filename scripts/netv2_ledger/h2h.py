@@ -29,7 +29,7 @@ def main():
         host = Host(proc, bool(getattr(nets[0], "own_tera_visible", False)))
         for start in range(0, a.pairs, a.batch):
             ids = [f"{p}:{c}" for p in range(start, min(a.pairs, start + a.batch)) for c in (0, 1)]  # c = candidate's seat
-            gens = {i: rng(a.seed, 1, *map(int, i.split(":"))) for i in ids}
+            step = 0
             states = host.call("new", batch=[{"id": i, "seed": words(a.seed, 0, int(i.split(":")[0]), 3),
                                               "teamSeeds": [words(a.seed, 0, int(i.split(":")[0]), 1), words(a.seed, 0, int(i.split(":")[0]), 2)]} for i in ids])
             while states:
@@ -49,8 +49,11 @@ def main():
                     rows = [(i, side, o) for i, side, o in flat if (side == int(i.split(":")[1])) == (which == 0)]
                     if rows:
                         for (i, side, _), ev in zip(rows, evaluate(nets[which], host, [o for *_, o in rows], "cpu", 0.5), strict=True):
-                            choices.setdefault(i, []).append({"side": side, "action": int(gens[i].choice(ev[0], p=ev[1]))})
+                            # the same uniform for a physical seat at the same request in both games of a pair
+                            u = rng(a.seed, 1, int(i.split(":")[0]), side, step).random()
+                            choices.setdefault(i, []).append({"side": side, "action": int(ev[0][min(np.searchsorted(np.cumsum(ev[1]), u), len(ev[0]) - 1)])})
                 states = host.call("step", batch=[{"id": i, "choices": sorted(c, key=lambda x: x["side"])} for i, c in choices.items()])
+                step += 1
 
 
 if __name__ == "__main__":

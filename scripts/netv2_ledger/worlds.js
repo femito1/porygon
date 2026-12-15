@@ -59,7 +59,7 @@ function resample(battle, t, opp, prng) {
     if (p.illusion || p.baseAbility === 'illusion') return false;
     const v = E.oppView(t, mon);
     const e = L.species.get(E.setSpecies(9, mon.species));
-    if (!e || !e.sets.length) continue;
+    if (!e || !e.sets.length) return false;  // no library entry: the draw would keep the true set
     const sets = E.consistentRevealed(e.sets, v.revealed, v.ability, v.item, v.tera);
     const s = sets[draw(prng, sets.map(x => x.n))];
     rebuildMoves(battle, p, s.moves, new Set(v.revealed));

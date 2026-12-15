@@ -18,3 +18,10 @@ and battle seeds: seed 8266500 (primary), 8266501 (beta 0.05), 8266502 (control)
 **Rule on the primary.** TRANSFERS if at least 52% with a 95% lower bound above 50%: the teacher is strong enough to drive training,
 and the next step is putting it inside the training loop. DEAD if the upper bound is below 51%. OPEN otherwise. The control must be inside
 [48, 52]; if not, the pipeline itself moves strength and the arms are read against the control.
+
+## Amendment, 2026-12-15, before any label was read
+
+After Codex's audit (rounds/R7-codex.md) the first collection was stopped after about 20 minutes, unread, and deleted. Changes: a fork whose
+candidate move the simulator rejected, or whose world kept part of the true team (Illusion, a name or species missing from the library), no longer
+yields a value, and its root is dropped (counted by reason). Continuation draws are keyed by game, side, decision and world and shared by sibling moves.
+h2h.py draws each physical seat's action from the same uniform at the same request in both games of a pair. Seeds and every rule are unchanged.
