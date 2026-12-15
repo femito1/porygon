@@ -1,6 +1,6 @@
 """Verdicts of the Foul Play deployment match (FPDEPLOY-PREREG.md).
     python fpdeploy_verdict.py block RUN PAIRS           one block of one arm -> JSON; exit 1 if it must be replayed (never looks at the score)
-    python fpdeploy_verdict.py decide DIR BLOCKS PAIRS   blocks/{new,old}-B.json -> the paired contrast and the decision"""
+    python fpdeploy_verdict.py decide DIR BLOCKS PAIRS   claims/B/{new,old}.json -> the paired contrast and the decision"""
 import json
 import math
 import statistics
@@ -67,7 +67,7 @@ def decide(root, blocks, pairs):
     for b in range(blocks):
         both = {}
         for arm in ("new", "old"):
-            p = root / "blocks" / f"{arm}-{b}.json"
+            p = root / "claims" / str(b) / f"{arm}.json"
             both[arm] = json.loads(p.read_text()) if p.exists() else {"valid": False}
         if all(x["valid"] for x in both.values()):
             data[b] = both
