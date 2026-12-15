@@ -107,6 +107,10 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
       battle.makeRequest('move');
       battle.sentLogPos = battle.log.length;
       battle.sentRequests = true;
+    } else if (sampled) {  // legality again for the drawn abilities and items; the trackers keep the real requests
+      startOfTurn(battle);
+      const requests = battle.getRequests('move');
+      battle.sides.forEach((side, i) => { side.activeRequest = requests[i]; });
     }
     const game = {run, rounds: 0, retries: [0, 0], honest: {focal, prng: new PRNG(replySeed), minrep: !!minrep}};
     const choice = W.reply(battle, run.trackers[focal], opp, probs, game.honest.prng);

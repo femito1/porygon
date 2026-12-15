@@ -67,7 +67,7 @@ def main():
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
         host = Host(proc, bool(getattr(net, "own_tera_visible", False)))
-        errors, true_worlds, forks_made = 0, 0, 0
+        errors, true_worlds, forks_made, rejected_forks = 0, 0, 0, 0
         dump = {"obs": {n: [] for n in host.fields}, "z": [], "pair": [], "seat": [], "turn": []}
         pending = {}  # game id -> row indices waiting for its final score
 
@@ -141,11 +141,14 @@ def main():
                     kids = host.call("hfork", batch=part)
                     forks_made += len(part)
                     true_worlds += sum(1 for c in kids if c.get("sampled") is False)
-                    if a.imported or not a.true_worlds:  # a world that could not be drawn keeps placeholder or TRUE sets: no value
-                        bad = [c["id"] for c in kids if c.get("sampled") is False and "decisions" in c]
-                        if bad:
-                            host.call("drop", batch=[{"id": x} for x in bad])
-                        kids = [c for c in kids if c.get("sampled") is not False]
+                    # no value from a world that could not be drawn (it keeps placeholder or TRUE sets), nor from a fork whose
+                    # focal action was rejected (a retry would be credited to the candidate)
+                    unsampled = (a.imported or not a.true_worlds)
+                    skip = {c["id"] for c in kids if (unsampled and c.get("sampled") is False) or c.get("rejected")}
+                    rejected_forks += sum(1 for c in kids if c.get("rejected"))
+                    if skip:
+                        host.call("drop", batch=[{"id": c["id"]} for c in kids if c["id"] in skip and "decisions" in c])
+                        kids = [c for c in kids if c["id"] not in skip]
                     while kids:
                         live, splits = [], []
                         for c in kids:
@@ -219,7 +222,7 @@ def main():
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]}
                                                   for i, c in chosen.items()])
                 step += 1
-        emit({"kind": "end", "errors": errors, "forks": forks_made, "unsampled_worlds": true_worlds})
+        emit({"kind": "end", "errors": errors, "forks": forks_made, "unsampled_worlds": true_worlds, "rejected_forks": rejected_forks})
         if a.dump:  # rows of games that ended in an error keep z = nan and are left out by the fitter
             np.savez_compressed(a.dump, **{f"obs_{n}": np.stack(v) for n, v in dump["obs"].items()},
                                 **{k: np.asarray(v) for k, v in dump.items() if k != "obs"})

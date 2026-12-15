@@ -1,5 +1,5 @@
-"""Label noise of the distillation targets: the same roots searched twice with independent worlds, replies and dice
-(labels.py --salt). python noise_check.py A.npz B.npz (NOISE-PREREG.md)."""
+"""Label noise of the distillation targets: the same roots of the same games searched twice with independent worlds, replies,
+dice and continuations (labels.py --salt 0 and --salt 1, same code). python noise_check.py A.npz B.npz (NOISE-VALUEFIT-PREREG.md)."""
 import json
 import sys
 
@@ -7,39 +7,55 @@ import numpy as np
 from scripts.netv2_ledger.distill import targets
 
 
-def rows(path):
-    d = np.load(path)
+def load(path):
+    d = dict(np.load(path))
+    obs = [k for k in d if k.startswith("obs_")]
     out = {}
     for r in range(len(d["game"])):
-        m = d["menu"][r][d["menu"][r] >= 0]
-        key = (int(d["game"][r]), int(d["turn"][r]), tuple(int(x) for x in m), tuple(np.round(d["prior"][r][m], 3)))
-        out.setdefault(key, []).append((d["prior"][r], d["menu"][r], d["q"][r]))
-    return {k: v[0] for k, v in out.items() if len(v) == 1}, len(d["game"])
+        key = (int(d["game"][r]), int(d["turn"][r]), int(d["side"][r]))
+        assert key not in out, f"duplicate root {key}"
+        m = d["menu"][r]
+        n = int((m >= 0).sum())
+        out[key] = {"obs": b"".join(d[k][r].tobytes() for k in obs), "prior": d["prior"][r],
+                    "q": dict(zip(m[:n].tolist(), d["q"][r][:n].astype(float).tolist())), "menu": m}
+    return out, len(d["game"])
 
 
-a, na = rows(sys.argv[1])
-b, nb = rows(sys.argv[2])
+a, na = load(sys.argv[1])
+b, nb = load(sys.argv[2])
 keys = sorted(set(a) & set(b))
-adv_a, adv_b, gap_a, gap_b, agree, agree_moved = [], [], [], [], [], []
-P, M, QA, QB = [], [], [], []
+diverged = [k for k in keys if a[k]["obs"] != b[k]["obs"] or set(a[k]["q"]) != set(b[k]["q"])]
+keys = [k for k in keys if k not in set(diverged)]
+rows = []  # (game, advantage in A, advantage in B) per (root, move), aligned by action id
+agree, agree_moved = [], []
 for k in keys:
-    (pa, ma, qa), (_, _, qb) = a[k], b[k]
-    n = int((ma >= 0).sum())
-    qa, qb = qa[:n].astype(float), qb[:n].astype(float)
-    adv_a += list(qa - qa.mean())
-    adv_b += list(qb - qb.mean())
-    gap_a.append(qa.max() - qa.min())
+    acts = sorted(a[k]["q"])
+    qa = np.array([a[k]["q"][x] for x in acts])
+    qb = np.array([b[k]["q"][x] for x in acts])
+    rows += [(k[0], x, y) for x, y in zip(qa - qa.mean(), qb - qb.mean())]
     agree.append(qa.argmax() == qb.argmax())
-    prior_best = int(np.argmax(pa[ma[:n]]))
-    if qa.argmax() != prior_best:
-        agree_moved.append(qb.argmax() == qa.argmax())
-    P.append(pa); M.append(ma); QA.append(np.pad(qa, (0, len(ma) - n), constant_values=np.nan)); QB.append(np.pad(qb, (0, len(ma) - n), constant_values=np.nan))
-P, M, QA, QB = map(np.stack, (P, M, QA, QB))
-r = float(np.corrcoef(adv_a, adv_b)[0, 1])
-out = {"roots_a": na, "roots_b": nb, "matched": len(keys), "advantage_corr": round(r, 4),
+    if acts[int(qa.argmax())] != acts[int(np.argmax(a[k]["prior"][acts]))]:
+        agree_moved.append(qa.argmax() == qb.argmax())
+g = np.array([r[0] for r in rows])
+x = np.array([r[1] for r in rows])
+y = np.array([r[2] for r in rows])
+r = float(np.corrcoef(x, y)[0, 1])
+games = np.unique(g)
+gen = np.random.default_rng(0)
+idx = {gg: np.flatnonzero(g == gg) for gg in games}
+boot = []
+for _ in range(1000):
+    j = np.concatenate([idx[gg] for gg in gen.choice(games, len(games))])
+    boot.append(np.corrcoef(x[j], y[j])[0, 1])
+out = {"roots_a": na, "roots_b": nb, "matched": len(keys), "diverged": len(diverged), "match_rate": round(len(keys) / max(na, nb), 4),
+       "advantage_corr": round(r, 4), "advantage_corr_ci95_by_game": [round(float(q), 4) for q in np.percentile(boot, [2.5, 97.5])],
        "argmax_agree": round(float(np.mean(agree)), 4), "argmax_agree_when_search_moves": round(float(np.mean(agree_moved)), 4),
-       "mean_q_gap": round(float(np.mean(gap_a)), 4), "match_rate": round(len(keys) / max(na, nb), 4),
-       "worlds_for_reliability_0.8": round(16 * 4 * (1 - r) / r, 1) if r > 0 else None}
+       "worlds_for_reliability_0.8": round(16 * 4 * (1 - r) / r, 1) if r > 0 else None,
+       "verdict": "VOID" if len(keys) < 0.8 * max(na, nb) else "NOISE-DOMINATED" if r < 0.5 else "RELIABLE" if r >= 0.8 else "MIXED"}
+P = np.stack([a[k]["prior"] for k in keys])
+M = np.stack([a[k]["menu"] for k in keys])
+QA = np.stack([[a[k]["q"].get(int(m), np.nan) for m in a[k]["menu"]] for k in keys])
+QB = np.stack([[b[k]["q"].get(int(m), np.nan) for m in a[k]["menu"]] for k in keys])
 for beta in (0.02, 0.05):
     ta, tb = targets(P, M, QA, beta), targets(P, M, QB, beta)
     moved = 0.5 * np.abs(ta - P / P.sum(1, keepdims=True)).sum(1).mean()

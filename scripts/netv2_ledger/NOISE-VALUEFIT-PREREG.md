@@ -5,11 +5,13 @@ G9 training allocation's spare CPUs, so that they slow nothing that is running.
 
 ## 1. NOISE: were the distillation labels mostly noise?
 
-The held-out label shard of DISTILL (labels7.npz, seed 8266417, 100 raw self-play games) is labelled again by `labels.py --salt 1`.
-The games and roots are the same, but the worlds, replies, battle dice and continuations are all redrawn. `noise_check.py` matches the roots
-(game, turn, menu, prior rounded to 1e-3) and reports the correlation of the two runs' move advantages (Q minus the menu mean): the
-split-half reliability of a 16-world label. It also reports, at β 0.02 and 0.05, how far the two runs' targets are apart compared with how far a target moves from the prior,
-plus argmax agreement.
+The games of DISTILL's held-out label shard (seed 8266417, 100 raw self-play games) are labelled twice with the current code:
+`labels.py --salt 0` and `--salt 1`. The games and roots are the same, and the worlds, replies, battle dice and continuations are independent. Both runs use the
+same code, so a sampler change since DISTILL cannot pass for noise (Codex R11). The current sampler is the one DISTILL used, plus the R10/R11 fixes. `noise_check.py` matches roots by (game, turn, seat), requires identical
+encoded observations and the same menu (others are counted as diverged and left out), and aligns moves by action id. It reports the
+correlation of the two runs' move advantages (Q minus the menu mean): the split-half reliability of a 16-world label. A 95% interval comes from resampling games.
+It also reports, at β 0.02 and 0.05, how far the two runs' targets are apart compared with how far a target moves from the prior, plus argmax
+agreement. Correlation is the verdict; target distances are read alongside it.
 
 Rule, on the advantage correlation r:
 - **NOISE-DOMINATED** if r < 0.5. DISTILL did not test the idea fairly: its labels were mostly noise. The next fair test would use labels
@@ -30,9 +32,15 @@ with `--no-search`: raw against raw on the same teams. Pairs 0–39 of each shar
 epochs, best held-out epoch kept, every other weight asserted unchanged (so policy, opponent head and the raw opponent are identical). FITS
 comes from the search games, FITR from the raw games. Held-out log loss of the original head and of each fit is reported on both held-out sets.
 
+**Code fixes before launch (Codex R11).** Each fork's legality (traps, disabled moves) is recomputed after the hidden team is drawn, and a fork whose
+focal action is rejected gives no value. A candidate missing any world is not scored, as for undrawable worlds. So ORIG is not bitwise the BASE
+arm of WORLDS. Held-out log loss of each fit is also reported on the other set's held-out pairs.
+
 **Test.** Identical honest search (16 worlds, current honest.py) with each network, against the raw network, 16 shards × 40 pairs,
 seeds **8266800 + k**: ORIG, FITS, FITR on the same 640 pairs. Contrasts, paired by (shard, pair): FITS − ORIG and FITS − FITR.
 
 **Rule (look 1, two-sided 95% = one-sided 97.5%).** ADOPT if both contrasts are at least +1.5 points and both lower bounds are above 0.
 SHELVE playouts-inside-training if both upper bounds are below +1.5. OPEN otherwise. A second look at 5,600 pairs per arm would run only if
-OPEN, under the same rule, and is not started by this registration. Forecasts: Codex +1 (R9); Claude +0.5.
+OPEN, under the same rule, and is not started by this registration. **Completeness:** every worker's exit status is checked, and every shard must carry
+its seed and an end record. A pair counts only with one game per seat (`check_complete.py`). If any arm has fewer than 98% of its pairs complete, no
+verdict is given. Paired contrasts use only pairs complete in both arms. Forecasts: Codex +1 (R9); Claude +0.5.

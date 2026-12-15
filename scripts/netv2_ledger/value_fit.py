@@ -38,6 +38,7 @@ def main():
     ap.add_argument("--net", type=Path, required=True)
     ap.add_argument("--dumps", type=Path, nargs="+", required=True)
     ap.add_argument("--val-from", type=int, default=40)
+    ap.add_argument("--score-dumps", type=Path, nargs="*", default=[], help="also report held-out log loss on these games")
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch", type=int, default=256)
@@ -46,10 +47,13 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     torch.manual_seed(a.seed)
-    parts = [dict(np.load(p)) for p in a.dumps]
-    data = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
-    keep = ~np.isnan(data["z"])
-    data = {k: v[keep] for k, v in data.items()}
+    def read(paths):
+        parts = [dict(np.load(p)) for p in paths]
+        d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+        keep = ~np.isnan(d["z"])
+        return {k: v[keep] for k, v in d.items()}, int((~keep).sum())
+
+    data, dropped = read(a.dumps)
     net = load(a.net, a.device).eval()
     before = {k: v.clone() for k, v in net.state_dict().items()}
     x = features(net, data, a.device)
@@ -61,7 +65,7 @@ def main():
     for p in head.parameters():
         p.requires_grad_(True)
     opt = torch.optim.Adam(head.parameters(), lr=a.lr)
-    report = {"rows_train": int(len(tr)), "rows_val": int(len(va)), "dropped_nan": int((~keep).sum()), "lr": a.lr,
+    report = {"rows_train": int(len(tr)), "rows_val": int(len(va)), "dropped_nan": dropped, "lr": a.lr,
               "val_logloss": [logloss(head, x[va], z[va])], "train_logloss": [logloss(head, x[tr], z[tr])]}
     best, best_state = report["val_logloss"][0], copy.deepcopy(head.state_dict())
     g = torch.Generator().manual_seed(a.seed)
@@ -76,6 +80,14 @@ def main():
         if report["val_logloss"][-1] < best:
             best, best_state = report["val_logloss"][-1], copy.deepcopy(head.state_dict())
     report["best_epoch"] = int(np.argmin(report["val_logloss"]))
+    if a.score_dumps:  # the other games' held-out pairs: original head, then the kept fit
+        other, _ = read(a.score_dumps)
+        held = torch.from_numpy(np.flatnonzero(other["pair"] >= a.val_from))
+        xo = features(net, other, a.device)[held]
+        zo = torch.from_numpy(other["z"].astype(np.float32))[held]
+        fitted = copy.deepcopy(head)
+        fitted.load_state_dict(best_state)
+        report["other_val_logloss"] = {"original": logloss(copy.deepcopy(net.value_head).float(), xo, zo), "fitted": logloss(fitted, xo, zo), "rows": int(len(held))}
     print(json.dumps(report), flush=True)
     sd = net.state_dict()
     for k, v in best_state.items():
