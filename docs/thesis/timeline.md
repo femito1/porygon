@@ -206,4 +206,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-14 23:41Z — Luck ledger: the player's own move is 5.9% of a turn's swing in win probability and 2.6% of what a PPO advantage carries.
 - 2026-12-15 00:00Z — Cooled 4.960B: 52.69% against the deployment network (promoted to external tests), 49.80% against cooled 3.920B (plateau).
 - 2026-12-15 00:05Z — Whole-battle luck correction with today's critic: 1.68×, STOP. The critic's predictable one-turn drift is real information (slope 1.06).
-- 2026-12-15 00:20Z — True-state one-turn search bound: 71.88% [67.14, 76.61] against the raw network. Next: the same with hidden teams sampled from the player's information.
+- 2026-12-15 00:01Z — True-state one-turn search bound: 71.88% [67.14, 76.61] against the raw network. Next: the same with hidden teams sampled from the player's information.
+- 2026-12-15 00:33Z — **Honest exact one-turn search scored 63.44% [58.62, 68.25] against the raw network (PRIZE).** The opponent's real policy is worth 6.6 points of the 72% bound; the hidden teams under 2.

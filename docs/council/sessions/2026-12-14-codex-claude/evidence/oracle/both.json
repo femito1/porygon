@@ -1,0 +1,13 @@
+{
+ "pairs": 160,
+ "unpaired": 0,
+ "score": 66.88,
+ "ci95": [
+  62.05,
+  71.7
+ ],
+ "searched_per_game": 16.371875,
+ "changed_share": 0.34701278870013363,
+ "claimed_points_per_game": 25.601343749999995,
+ "errors": 0
+}
