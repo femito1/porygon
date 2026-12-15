@@ -1,0 +1,2 @@
+Final check, read-only, short: scripts/pkmnbot/arena.py. Your two R34 points (docs/council/sessions/2026-12-14-codex-claude/rounds/R34-codex.md): 1 the login POST is gone, the token is sent as `/trn NAME,0,TOKEN` on the wss connection (the arena documents this; poke-env's logger is at WARNING, so sent messages are not logged);
+2 handshake timeout 6 s and a 1 s retry delay while a battle is on. Is the token safe now and is anything broken? Must-fix only, last line APPROVE or DO NOT RUN.

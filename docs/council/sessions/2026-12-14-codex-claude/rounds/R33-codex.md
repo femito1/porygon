@@ -1,0 +1,15 @@
+1. **One Ctrl-C can force-quit an active battle.** I reproduced a single foreground interrupt reaching Python as SIGINT and reaching it again as TERM from `run.sh`. Python counts the second delivery as a force-stop. [run.sh](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/run.sh:9) · [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:215)
+
+2. **A silent drop can still exhaust the turn clock.** WebSocket close can add 10 s after the 8 s ping interval and 8 s pong timeout. After the arena’s three clock resets are spent, another drop can consume 27 s before handshake and replay, then the bot budgets another 22 s plus 8 s. Use a fast fallback on replay. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:124) · [WebSocket defaults](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/websockets/asyncio/client.py:315) · [Arena protocol](https://pkmn.bot/docs/protocol.md)
+
+3. **A stuck replacement Node host survives abort.** The constructor waits for `hello` before publishing the new process. I reproduced `abort()` targeting the dead predecessor while the replacement held the search lock. Publish the child before waiting for its handshake. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:53) · [Host handshake](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/ledger.py:31)
+
+4. **Drain can abandon a known battle or keep taking games.** I reproduced exit 0 after three failed reconnects when battle init had been parsed but the game list was still empty. A failed `/cancelsearch` also gets no retry on a live socket. Track battle init through reconnects and retry cancellation until acknowledged. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:185) · [Reconnect exit](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:243)
+
+5. **A stuck results write can prevent exit.** The writer keeps disk I/O off the socket loop, but `WRITER.shutdown()` waits indefinitely after drain. Bound the final flush. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:269)
+
+6. **A leftover test override can disclose the production token.** `ARENA_LOGIN` can direct the credential POST to any URL, including plain HTTP, while `ARENA_ENV` still names the real credential file. Pin production authentication and require separate mock credentials. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:175) · [Credential POST](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/poke_env/ps_client/ps_client.py:282)
+
+Live rated play and Slurm signal delivery remain unverified.
+
+DO NOT RUN

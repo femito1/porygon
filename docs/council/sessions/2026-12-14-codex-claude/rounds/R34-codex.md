@@ -1,0 +1,7 @@
+1. **The login POST can forward the production token.** I verified offline that the installed Requests version resends the password field on HTTP 307 and 308 redirects, including to another host over plain HTTP. Disable redirects on the credential POST. [poke-env login](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/poke_env/ps_client/ps_client.py:282) · [Requests redirect handling](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/requests/sessions.py:245)
+
+2. **A silent drop followed by one failed reconnect can still burn the turn.** Once the three clock resets are spent, ping detection, socket close, and the first retry delay can take 27 s. One 10 s handshake timeout and the next 5 s retry delay leave 3 s of the 45 s clock before the next handshake. Shorten close and retry waits during an active battle. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:87) · [Retry delay](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:263) · [Arena rules](https://pkmn.bot/docs/rules.md)
+
+Live rated play and the current mock rerun remain unverified.
+
+DO NOT RUN

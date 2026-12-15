@@ -1,0 +1,1 @@
+Final check, read-only, two lines is enough: scripts/pkmnbot/arena.py now sets WEBSOCKETS_MAX_REDIRECTS=0 before websockets is imported (asserted) and wraps poke-env's ws.connect with close_timeout=3 (R35 points). Must-fix only, last line APPROVE or DO NOT RUN.

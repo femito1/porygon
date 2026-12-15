@@ -1,0 +1,6 @@
+- **Token exposure.** The documented `/trn` login removes the POST, and WARNING suppresses poke-env’s send log. But `websockets` follows cross-origin `wss` redirects, so `/trn` can still send the token to a different host. Reject cross-origin redirects before sending it. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:218) · [Redirect handling](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/websockets/asyncio/client.py:505)
+- **Reconnect timing.** The 6 s handshake and 1 s retry help, but the default 10 s close timeout remains. Once clock resets are spent, a silent drop and one failed handshake can leave just 5 s of the 45 s turn before login and replay. Shorten the close timeout. [arena.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/pkmnbot/arena.py:87) · [Close timeout](/home/nand/Documents/personal-projects/ShowdownAgent/.venv/lib/python3.12/site-packages/websockets/asyncio/client.py:318)
+
+Read-only review. Live login and reconnect were untested.
+
+DO NOT RUN

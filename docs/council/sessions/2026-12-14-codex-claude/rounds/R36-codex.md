@@ -1,0 +1,2 @@
+Set `WEBSOCKETS_MAX_REDIRECTS=1` and update the assertion. The installed client skips the initial handshake at `0`. A mocked check confirmed `1` permits the handshake attempt and blocks redirect follow-ups.  
+DO NOT RUN
