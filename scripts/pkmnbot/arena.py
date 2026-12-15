@@ -1,6 +1,7 @@
 """Porygon on pkmn.bot (https://pkmn.bot/llms.txt): stay online and play every Gen 9 random battle the arena starts.
 
-Our strongest player: the honest one-turn search (scripts/netv2_ledger/extplayer.py). If the search fails or is slow, the raw network moves.
+Player: the honest one-turn search (scripts/netv2_ledger/extplayer.py), or with --deep JSON the playout search (deepplayer.py) with those settings.
+If the search fails or is slow, the raw network moves.
 ARENA_ENV names a private file (mode 600, outside the repository) with ARENA_BOT_NAME=... and ARENA_BOT_TOKEN=...; the token is never
 printed nor put in the environment of a process. With a token that starts with pka_fake, ARENA_WS points
 a test at mock_arena.py.
@@ -33,6 +34,7 @@ from poke_env.player import Player
 from poke_env.ps_client import ps_client
 from porygon.v2.model import load
 from porygon.v2.player import policy_probs
+from scripts.netv2_ledger.deepplayer import DeepSearcher
 from scripts.netv2_ledger.extplayer import HonestPlayer, HonestSearcher, RawOrder
 
 from poke_env.environment import SinglesEnv
@@ -52,15 +54,16 @@ def say(text: str) -> None:
 class Search:
     """The searcher and its Node host, shared by the players of successive connections. One search at a time; a stuck one is killed."""
 
-    def __init__(self, net, seed: int):
-        self.net, self.seed, self.lock = net, seed, threading.Lock()
+    def __init__(self, net, seed: int, deep: dict | None = None):
+        self.net, self.seed, self.lock, self.deep = net, seed, threading.Lock(), deep
         self.stats, self.searcher = None, None
         self.start()
         self.stats = self.searcher.stats
 
     def start(self) -> None:
-        self.searcher = HonestSearcher.__new__(HonestSearcher)  # known before its host answers, so that abort() reaches a stuck start
-        self.searcher.__init__(self.net, seed=self.seed)
+        kind = HonestSearcher if self.deep is None else DeepSearcher
+        self.searcher = kind.__new__(kind)  # known before its host answers, so that abort() reaches a stuck start
+        self.searcher.__init__(self.net, seed=self.seed, **(self.deep or {}))
         if self.stats is not None:
             self.searcher.stats = self.stats
 
@@ -303,9 +306,10 @@ def main() -> int:
     ap.add_argument("net", type=Path)
     ap.add_argument("--check", action="store_true", help="log in, ask for no battles at once, and leave when none is being played")
     ap.add_argument("--results", type=Path, default=Path("arena-results.jsonl"))
+    ap.add_argument("--deep", type=json.loads, help='settings of DeepSearcher, for example {"weights": [0, 0, 0, 1], "worlds": 64}')
     a = ap.parse_args()
     name, token = credentials()
-    search = Search(load(a.net, "cpu"), seed=int.from_bytes(os.urandom(3), "big"))  # loaded before the first connection
+    search = Search(load(a.net, (a.deep or {}).get("device", "cpu")), int.from_bytes(os.urandom(3), "big"), a.deep)  # loaded before the first connection
     say("network and search ready")
     return asyncio.run(Session(search, name, token, a.results, a.check).run())
 
