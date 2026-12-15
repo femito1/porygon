@@ -7,7 +7,7 @@ const {submit} = require('../netv2_early_turn/pilot_host');
 const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
 const W = require('./worlds');
-const {importRun} = require('./importer');
+const {importRun, startOfTurn} = require('./importer');
 
 const FORMAT = 'gen9randombattle';
 const MAX_ROUNDS = 2000;
@@ -83,6 +83,12 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     battle.prng = new PRNG(seed);
     const opp = 1 - focal;
     const sampled = resample ? W.resample(battle, run.trackers[focal], opp, new PRNG(worldSeed)) : false;
+    if (saved.kind === 'import') {  // legality (disabled moves, traps) again for the drawn abilities and items
+      startOfTurn(battle);
+      battle.makeRequest('move');
+      battle.sentLogPos = battle.log.length;
+      battle.sentRequests = true;
+    }
     const game = {run, rounds: 0, retries: [0, 0], honest: {focal, prng: new PRNG(replySeed)}};
     const choice = W.reply(battle, run.trackers[focal], opp, probs, game.honest.prng);
     run.trackers[opp] = MUTE;

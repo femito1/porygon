@@ -50,7 +50,7 @@ const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RA
 function parseStream(stream, dex) {
   const S = {turn: 0, afterUpkeep: false, uses: new Map(), last: new Map(), since: new Map(), starts: new Map(), weather: null,
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
-    active: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map()};
+    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map()};
   const who = id => id.slice(0, 2) + ': ' + id.slice(id.indexOf(':') + 2);  // 'p1a: Name' -> 'p1: Name'
   const add = (m, k, v = 1) => m.set(k, (m.get(k) || 0) + v);
   for (const chunk of stream) {
@@ -64,6 +64,7 @@ function parseStream(stream, dex) {
         case 'switch': case 'drag': {
           const w = who(e[2]);
           S.active.set(w.slice(0, 2), w);
+          if (S.tox.has(w)) S.tox.set(w, 0);
           S.since.set(w, at); S.moved.set(w, 0); S.last.delete(w); S.lostItem.delete(w); S.types.delete(w);
           for (const k of [...S.starts.keys()]) if (k.startsWith(w + '|')) S.starts.delete(k);
           S.conf.delete(w);
@@ -77,19 +78,23 @@ function parseStream(stream, dex) {
             const pressured = foe && S.pressure.has(foe) && mv.exists && mv.target !== 'self' && !['allySide', 'allyTeam'].includes(mv.target);
             S.lastUser.set(w.slice(0, 2), w);
             add(S.uses, w + '|' + id, pressured ? 2 : 1); S.last.set(w, id); add(S.moved, w); S.lastTurn.set(w, S.turn);
-            if (id === 'sleeptalk' && S.sleep.has(w)) S.sleep.get(w).attempts++;
+            if (id === 'sleeptalk' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
           }
           break;
         }
         case 'cant': {
           const w = who(e[2]);
-          if (e[3] === 'slp' && S.sleep.has(w)) S.sleep.get(w).attempts++;
+          if (e[3] === 'slp' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
           break;
         }
+        case '-damage':
+          if (e.includes('[from] psn') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
+          break;
         case '-status':
+          if (e[3] === 'tox') S.tox.set(who(e[2]), 0); else S.tox.delete(who(e[2]));
           if (e[3] === 'slp') S.sleep.set(who(e[2]), {attempts: 0, rest: e.slice(4).some(x => x === '[from] move: Rest'), ...at});
           break;
-        case '-curestatus': if (e[3] === 'slp') S.sleep.delete(who(e[2])); break;
+        case '-curestatus': S.tox.delete(who(e[2])); if (e[3] === 'slp') S.sleep.delete(who(e[2])); break;
         case '-start': {
           const w = who(e[2]), eff = toID(e[3].replace(/^(move|ability|item): /, ''));
           S.starts.set(w + '|' + eff, at);
@@ -145,14 +150,31 @@ const elapsed = (at, turn) => Math.max(0, at.turn === 0 ? turn - 1 : turn - at.t
 
 function speciesName(battle, id) { return battle.dex.species.get(id).name; }
 
-function ownSets(req) {
+function spreadFor(dex, set, r) {
+  const sp = dex.species.get(set.species);
+  const max = Number(r.condition.split(' ')[0].split('/')[1]);
+  const want = r.stats;
+  for (const [atkEv, atk] of [[85, 31], [0, 0]]) for (const [speEv, spe] of [[85, 31], [0, 0]]) for (let hp = 85; hp >= 0; hp -= 4) {
+    const evs = {...flat(85), hp, atk: atkEv, spe: speEv}, ivs = {...flat(31), atk, spe};
+    const st = {};
+    for (const k of STATS) {
+      const b = sp.baseStats[k];
+      st[k] = k === 'hp' ? Math.floor((2 * b + ivs[k] + Math.floor(evs[k] / 4)) * set.level / 100) + set.level + 10
+        : Math.floor((2 * b + ivs[k] + Math.floor(evs[k] / 4)) * set.level / 100) + 5;
+    }
+    if (STATS.slice(1).every(k => st[k] === want[k]) && (!max || r.condition.endsWith('fnt') || st.hp === max || sp.maxHP)) return {evs, ivs};
+  }
+  return null;
+}
+
+function ownSets(req, dex) {
   return req.side.pokemon.map(r => {
     const d = r.details.split(', ');
     const level = Number((d.find(x => /^L\d+$/.test(x)) || 'L100').slice(1));
     const gender = d.find(x => x === 'M' || x === 'F') || '';
     return {name: r.ident.slice(r.ident.indexOf(':') + 2), species: d[0], level, gender, moves: r.moves.slice(),
       ability: r.baseAbility, item: r.item, teraType: r.teraType, evs: flat(84), ivs: flat(31)};
-  });
+  }).map((set, i) => Object.assign(set, spreadFor(dex, set, req.side.pokemon[i]) || {}));
 }
 
 function oppSets(battle, t, prng) {
@@ -198,7 +220,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
   }
   if (m.item === null || m.item === '') { p.item = ''; p.itemState = battle.initEffectState({id: '', target: p}); }
   setStatus(battle, p, m.fainted ? '' : (m.status || '').toLowerCase(), S, w, prng);
-  if (m.status === 'TOX') p.statusState.stage = Math.max(0, m.statusCounter);
+  if (m.status === 'TOX') p.statusState.stage = S.tox.has(w) ? S.tox.get(w) : Math.max(0, m.statusCounter);
   for (const mv of p.moveSlots) {
     const used = S.uses.get(w + '|' + mv.id) || 0;
     if (!own) mv.pp = Math.max(0, mv.maxpp - used);
@@ -314,7 +336,7 @@ function importRun(stream, focal, seed, prng) {
   const probe = new TrackedBattle(FORMAT, seed, [[], []], false);
   const battle0 = probe.sim.battle;
   const S = parseStream(stream, battle0.dex);
-  const mine = ownSets(req);
+  const mine = ownSets(req, battle0.dex);
   const theirs = oppSets(battle0, t, prng);
   const teams = focal === 0 ? [mine, theirs] : [theirs, mine];
   const run = new TrackedBattle(FORMAT, seed, teams, false);
@@ -425,4 +447,4 @@ function importRun(stream, focal, seed, prng) {
   return run;
 }
 
-module.exports = {importRun, parseStream, Unsupported};
+module.exports = {importRun, parseStream, Unsupported, startOfTurn, ownSets};
