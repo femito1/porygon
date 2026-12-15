@@ -14,6 +14,9 @@ def load(spec):
     out = {}
     for k in range(int(os.environ.get("SHARDS", "4"))):
         seats = {}
+        if not os.path.exists(f"{d}/{prefix}{k}.jsonl.gz"):  # check_complete.py reports it and holds the 98% line
+            print(f"{prefix}{k}: missing shard", file=sys.stderr)
+            continue
         with gzip.open(f"{d}/{prefix}{k}.jsonl.gz", "rt") as f:
             for line in f:
                 r = json.loads(line)

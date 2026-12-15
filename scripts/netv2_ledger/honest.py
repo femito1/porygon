@@ -57,12 +57,15 @@ def main():
     ap.add_argument("--minrep", action="store_true", help="opponent replacements: the worst for us by our critic")
     ap.add_argument("--no-search", action="store_true", help="the focal side plays the raw network too (a control)")
     ap.add_argument("--dump", type=Path, help="save the focal side's observation at every joint decision, with the game's final score")
+    ap.add_argument("--leaf-net", type=Path, help="score the search's leaves with this network's value head (default: --net)")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     net = load(a.net, a.device)
     net.eval()
+    leaf = load(a.leaf_net, a.device).eval() if a.leaf_net else net
+    assert bool(getattr(leaf, "own_tera_visible", False)) == bool(getattr(net, "own_tera_visible", False))
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -178,14 +181,15 @@ def main():
                         if not live:
                             kids = nxt
                             continue
-                        kev = evaluate(net, host, [c["decisions"][0]["obs"] for c in live], a.device, a.temperature)
-                        done = []
-                        go = []
-                        for c, ev in zip(live, kev, strict=True):
-                            if c["joint"]:
+                        # leaves by the leaf critic, our forced switches by the playing network
+                        leaves, inner = [c for c in live if c["joint"]], [c for c in live if not c["joint"]]
+                        done, go = [], []
+                        if leaves:
+                            for c, ev in zip(leaves, evaluate(leaf, host, [c["decisions"][0]["obs"] for c in leaves], a.device, a.temperature), strict=True):
                                 values[c["id"]] = ev[2]
                                 done.append(c["id"])
-                            else:
+                        if inner:
+                            for c, ev in zip(inner, evaluate(net, host, [c["decisions"][0]["obs"] for c in inner], a.device, a.temperature), strict=True):
                                 go.append({"id": c["id"], "choices": [{"side": c["decisions"][0]["side"],
                                                                        "action": int(fgen[c["id"]].choice(ev[0], p=ev[1]))}]})
                         if done:
