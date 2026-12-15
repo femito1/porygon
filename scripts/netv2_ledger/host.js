@@ -58,7 +58,7 @@ function hobserve(id, game) {
     if (joint(run, sides)) return {id, turn: sim.turn, joint: true, decisions: [{side: focal, obs: view(run.trackers[focal])}]};
     if (sides.includes(opp)) {
       const req = sim.request(opp);
-      if (game.honest.minrep && req.forceSwitch) {  // the caller copies this fork once per replacement (op branch)
+      if (game.honest.minrep && req.forceSwitch && !sim.battle.sides[opp].slotConditions.some(c => c.revivalblessing)) {  // Revival Blessing picks a fainted Pokemon: left to the default  // the caller copies this fork once per replacement (op branch)
         const side = sim.battle.sides[opp];
         const options = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !p.fainted && !p.isActive).map(([, i]) => `switch ${i + 1}`);
         if (options.length > 1) return {id, turn: sim.turn, joint: false, branch: options};

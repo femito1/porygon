@@ -129,7 +129,8 @@ class HonestPlayer(Player):
         stream = list(self.streams[battle.battle_tag])
         try:
             choice = await asyncio.to_thread(self.searcher.decide, stream, focal, self.username)
-        except Exception:  # noqa: BLE001 - never stall the battle timer
-            self.stats["fallbacks"] += 1
+        except Exception as e:  # noqa: BLE001 - never stall the battle timer
+            self.stats["crashes"] = self.stats.get("crashes", 0) + 1
+            print(f"honest search crashed in {battle.battle_tag}: {e!r}", flush=True)
             return self.choose_random_move(battle)
         return RawOrder(choice)

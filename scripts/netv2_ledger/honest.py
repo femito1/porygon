@@ -125,7 +125,7 @@ def main():
                     kids = host.call("hfork", batch=part)
                     forks_made += len(part)
                     true_worlds += sum(1 for c in kids if c.get("sampled") is False)
-                    if a.imported:  # a world that could not be drawn would keep placeholder sets: no value
+                    if a.imported or not a.true_worlds:  # a world that could not be drawn keeps placeholder or TRUE sets: no value
                         bad = [c["id"] for c in kids if c.get("sampled") is False and "decisions" in c]
                         if bad:
                             host.call("drop", batch=[{"id": x} for x in bad])
