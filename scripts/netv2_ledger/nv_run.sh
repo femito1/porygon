@@ -43,7 +43,8 @@ pids=("${relabels[@]}"); reap
 for arm in orig fits fitr; do
   for k in $(seq 0 15); do gzip -nc "$S/$arm$k.jsonl" > "$D/$arm$k.jsonl.gz"; done
   "$PY" scripts/netv2_ledger/check_complete.py "$D" $arm 16 40 8266800 > "$D/$arm.check"
-  "$PY" scripts/netv2_ledger/oracle_analyse.py "$S/$arm"{0..15}.jsonl > "$D/$arm.json"
+  "$PY" scripts/netv2_ledger/oracle_analyse.py "$S/$arm"{0..15}.jsonl > "$D/$arm-stats.json"
+  SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:$arm" > "$D/$arm.json"
 done
 SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:fits" "$D:orig" > "$D/fits-vs-orig.json"
 SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:fits" "$D:fitr" > "$D/fits-vs-fitr.json"

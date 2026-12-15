@@ -11,7 +11,10 @@ same code, so a sampler change since DISTILL cannot pass for noise (Codex R11). 
 encoded observations and the same menu (others are counted as diverged and left out), and aligns moves by action id. It reports the
 correlation of the two runs' move advantages (Q minus the menu mean): the split-half reliability of a 16-world label. A 95% interval comes from resampling games.
 It also reports, at β 0.02 and 0.05, how far the two runs' targets are apart compared with how far a target moves from the prior, plus argmax
-agreement. Correlation is the verdict; target distances are read alongside it.
+agreement. Correlation is the verdict; target distances are read alongside it. It is VOID if fewer than 80% of roots match or the correlation is
+undefined. What it measures is the reliability of 16-world labels under the current sampler, on the roots both runs kept. DISTILL's labels came from
+the same sampler before the R10/R11 fixes (dropped undrawable worlds and rejected forks, legality after the draw), so the verdict on DISTILL is by
+that close analogy, not a re-measurement of its exact labels.
 
 Rule, on the advantage correlation r:
 - **NOISE-DOMINATED** if r < 0.5. DISTILL did not test the idea fairly: its labels were mostly noise. The next fair test would use labels
@@ -43,4 +46,5 @@ seeds **8266800 + k**: ORIG, FITS, FITR on the same 640 pairs. Contrasts, paired
 SHELVE playouts-inside-training if both upper bounds are below +1.5. OPEN otherwise. A second look at 5,600 pairs per arm would run only if
 OPEN, under the same rule, and is not started by this registration. **Completeness:** every worker's exit status is checked, and every shard must carry
 its seed and an end record. A pair counts only with one game per seat (`check_complete.py`). If any arm has fewer than 98% of its pairs complete, no
-verdict is given. Paired contrasts use only pairs complete in both arms. Forecasts: Codex +1 (R9); Claude +0.5.
+verdict is given. Paired contrasts and each arm's score use only pairs with exactly one game per seat (compare.py), complete in both arms. Reported alongside: the share
+of searched decisions in which some candidate went unscored (`partial`, e.g. a switch rejected as trapped in some world). Forecasts: Codex +1 (R9); Claude +0.5.

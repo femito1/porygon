@@ -36,10 +36,13 @@ for k in keys:
     agree.append(qa.argmax() == qb.argmax())
     if acts[int(qa.argmax())] != acts[int(np.argmax(a[k]["prior"][acts]))]:
         agree_moved.append(qa.argmax() == qb.argmax())
+if len(keys) < 0.8 * max(na, nb, 1) or len(rows) < 3:
+    print(json.dumps({"roots_a": na, "roots_b": nb, "matched": len(keys), "diverged": len(diverged), "verdict": "VOID"}, indent=1))
+    sys.exit()
 g = np.array([r[0] for r in rows])
 x = np.array([r[1] for r in rows])
 y = np.array([r[2] for r in rows])
-r = float(np.corrcoef(x, y)[0, 1])
+r = float(np.corrcoef(x, y)[0, 1]) if x.std() > 0 and y.std() > 0 else float("nan")
 games = np.unique(g)
 gen = np.random.default_rng(0)
 idx = {gg: np.flatnonzero(g == gg) for gg in games}
@@ -48,10 +51,11 @@ for _ in range(1000):
     j = np.concatenate([idx[gg] for gg in gen.choice(games, len(games))])
     boot.append(np.corrcoef(x[j], y[j])[0, 1])
 out = {"roots_a": na, "roots_b": nb, "matched": len(keys), "diverged": len(diverged), "match_rate": round(len(keys) / max(na, nb), 4),
-       "advantage_corr": round(r, 4), "advantage_corr_ci95_by_game": [round(float(q), 4) for q in np.percentile(boot, [2.5, 97.5])],
+       "advantage_corr": None if np.isnan(r) else round(r, 4),
+       "advantage_corr_ci95_by_game": None if np.isnan(boot).any() else [round(float(q), 4) for q in np.percentile(boot, [2.5, 97.5])],
        "argmax_agree": round(float(np.mean(agree)), 4), "argmax_agree_when_search_moves": round(float(np.mean(agree_moved)), 4),
        "worlds_for_reliability_0.8": round(16 * 4 * (1 - r) / r, 1) if r > 0 else None,
-       "verdict": "VOID" if len(keys) < 0.8 * max(na, nb) else "NOISE-DOMINATED" if r < 0.5 else "RELIABLE" if r >= 0.8 else "MIXED"}
+       "verdict": "VOID" if np.isnan(r) else "NOISE-DOMINATED" if r < 0.5 else "RELIABLE" if r >= 0.8 else "MIXED"}
 P = np.stack([a[k]["prior"] for k in keys])
 M = np.stack([a[k]["menu"] for k in keys])
 QA = np.stack([[a[k]["q"].get(int(m), np.nan) for m in a[k]["menu"]] for k in keys])
@@ -61,5 +65,5 @@ for beta in (0.02, 0.05):
     moved = 0.5 * np.abs(ta - P / P.sum(1, keepdims=True)).sum(1).mean()
     between = 0.5 * np.abs(ta - tb).sum(1).mean()
     out[f"beta{beta}"] = {"tv_target_prior": round(float(moved), 4), "tv_between_runs": round(float(between), 4),
-                          "ratio": round(float(between / moved), 4)}
+                          "ratio": round(float(between / moved), 4) if moved > 0 else None}
 print(json.dumps(out, indent=1))
