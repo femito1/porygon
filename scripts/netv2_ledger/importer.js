@@ -327,8 +327,8 @@ function startOfTurn(battle) {
 }
 
 /** A TrackedBattle-like object whose battle is rebuilt from player `focal`'s stream. Throws Unsupported. */
-function importRun(stream, focal, seed, prng) {
-  const t = new SideTracker({format: FORMAT, side: focal});
+function importRun(stream, focal, seed, prng, username = null) {
+  const t = new SideTracker({format: FORMAT, side: focal, username});
   for (const message of stream) t.onLog(message);
   const req = t.lastRequest;
   if (!req || !req.active || req.forceSwitch || req.wait) no('not a move request');

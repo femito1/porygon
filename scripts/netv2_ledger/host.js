@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const readline = require('node:readline');
 const {TrackedBattle} = require('../netv2_early_turn/clone');
+const {SideTracker} = require('../../fastenv/js/tracker');
 const {submit} = require('../netv2_early_turn/pilot_host');
 const {Teams, PRNG} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
@@ -66,17 +67,30 @@ function hobserve(id, game) {
   }
 }
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample}) {
+const extTrackers = new Map();
+
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(joint(run, run.sim.pendingSides()));
     roots.set(root, {kind: 'import', stream: run.streams[focal].slice(), focal});
     return {id};
   }
+  // external play: a root from a client's own message stream (no simulator state behind it)
+  if (op === 'ext') {
+    const t = new SideTracker({format: FORMAT, side: focal, username});
+    for (const message of stream) t.onLog(message);
+    const req = t.lastRequest;
+    extTrackers.set(id, t);
+    roots.set(id, {kind: 'import', stream: stream.slice(), focal, username});
+    return {id, obs: view(t), move: !!(req && req.active && !req.forceSwitch && !req.wait), turn: t.turn};
+  }
+  if (op === 'echoice') return {id, choice: E.actionToChoice(extTrackers.get(id), action)};
+  if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   if (op === 'hfork') {
     const saved = roots.get(root);
     const run = saved.kind === 'import'
-      ? importRun(saved.stream, saved.focal, seed, new PRNG(worldSeed.map((x, i) => (x + 7919 * (i + 1)) & 0xffff)))
+      ? importRun(saved.stream, saved.focal, seed, new PRNG(worldSeed.map((x, i) => (x + 7919 * (i + 1)) & 0xffff)), saved.username)
       : TrackedBattle.restore(saved);
     if (saved.kind === 'import') assert.equal(saved.focal, focal);
     const battle = run.sim.battle;
