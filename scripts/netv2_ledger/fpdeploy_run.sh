@@ -20,6 +20,7 @@ play() {  # ARM BLOCK TRY
   if ((done_rc == 124 || done_rc == 137)); then  # over its time limit (a block takes about 1.6 hours): make sure that nothing of it is left
     echo "$(date -u +%FT%TZ) block $b $arm try $try killed at its time limit" >> "$D/problems.txt"
     pkill -KILL -u "$USER" -f "^node pokemon-showdown start --skip-build --no-security $PORT\$"; pkill -KILL -u "$USER" -f "run.py --websocket-uri ws://localhost:$PORT/"; sleep 5
+    return 1
   fi
   out=$(ls -d "$OUTROOT"/*/ 2>/dev/null | head -1)
   # what else the match runs on (Foul Play, server, engine) must not have changed under it

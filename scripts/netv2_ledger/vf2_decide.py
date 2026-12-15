@@ -21,7 +21,7 @@ def decide(arms, planned):
            "S-R": diff(s, arms["R"], planned), "S-R_worst": diff(s, arms["R"], planned, (0., 1.)), "R-orig": diff(arms["R"], o, planned)}
     if min(out[k]["ci95"][0] for k in ("S-orig", "S-orig_worst")) > 0:
         out["decision"] = "ADOPT"
-    elif max(out[k]["ci95"][1] for k in ("S-orig", "S-orig_best")) < 1.5 and out["S-orig"]["ci95"][0] <= 0:
+    elif all(out[k]["ci95"][0] <= 0 and out[k]["ci95"][1] < 1.5 for k in ("S-orig", "S-orig_best")):
         out["decision"] = "SHELVE"
     else:
         out["decision"] = "OPEN"
