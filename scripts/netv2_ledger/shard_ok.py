@@ -31,6 +31,7 @@ def main():
     assert recs[-1]["kind"] == "end", "no end record"
     games = {r["id"]: r["score"] for r in recs if r["kind"] == "game"}
     assert len(games) == sum(r["kind"] == "game" for r in recs), "a game twice"
+    assert set(games) <= {f"{p}:{s}" for p in range(pairs) for s in (0, 1)}, "a game that was not asked for"
     full = [p for p in range(pairs) if f"{p}:0" in games and f"{p}:1" in games]
     assert len(full) >= .95 * pairs, f"{len(full)} complete pairs"
     if "--no-search" not in args:
@@ -40,7 +41,8 @@ def main():
         rows = {}
         for p, s, v in zip(z["pair"], z["seat"], z["z"]):
             rows.setdefault(f"{p}:{s}", set()).add(float(v) if v == v else None)
-        assert all(rows.get(i) == {float(v)} for i, v in games.items()), "dump and scores disagree"
+        # every finished game is in the dump with its own score, and nothing else in the dump has a score
+        assert set(games) <= set(rows) and all(v == {float(games[i])} if i in games else v == {None} for i, v in rows.items()), "dump and scores disagree"
         assert len({len(z[k]) for k in z.files}) == 1, "dump columns differ in length"
 
 

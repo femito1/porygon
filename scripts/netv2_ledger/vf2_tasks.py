@@ -9,7 +9,7 @@ SIZES = [int(x) for x in os.environ.get("VF2_SIZES", "100 100 8267000 32 20 8267
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     ds, dp, d0, ps, pp, p0, ms, mp, m0 = SIZES
-    for x in ("tasks", "claims", "stale", "done", "failed", "data", "probe", "match"):
+    for x in ("tasks", "claims", "stale", "failed", "parts", "alive", "data", "probe", "match"):
         (d / x).mkdir(exist_ok=True)
     data = [f"data{a}{k} {d0 + k} {dp} DUMP{' --no-search' if a == 'R' else ''}" for k in range(ds) for a in "SR"]
     probe = [f"probe-{r}{k} {p0 + k} {pp} LEAF=orig PROBE=S-{r}" for k in range(ps) for r in ("head", "full")]

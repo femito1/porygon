@@ -27,9 +27,9 @@ for ((b = 0; b < BLOCKS; b++)); do
   if ((b % 2)); then order="old new"; else order="new old"; fi
   for arm in $order; do
     [ -s "$D/blocks/$arm-$b.json" ] && continue  # a restarted lane goes on where it stopped
-    play $arm $b 1 || play $arm $b 2 || true
+    play $arm $b 1 || play $arm $b 2 || play $arm $b 3 || true
   done
 done
-"$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" decide "$D" > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json" || exit 1
+"$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" decide "$D" "$BLOCKS" "$PAIRS" > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json" || exit 1
 rm -rf "$TMPDIR"
 echo COMPLETE > "$D/STATUS"

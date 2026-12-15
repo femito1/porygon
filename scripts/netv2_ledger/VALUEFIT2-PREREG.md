@@ -21,7 +21,7 @@ Codex's audit (R15): average log loss can miss better choices between sibling mo
 **Probe: is there anything to test?** 32 shards × 20 pairs for each S critic, seeds 8267100 + k, ORIG search. Every searched decision is also scored with the S critic on the
 same forks. A critic is able to play the match if it would change at least 5% of searched decisions. Of the able ones, the lower select loss plays, and the R critic of the same
 recipe is its control. The probe's game scores are not looked at for this. If neither S critic is able, no match is played: these recipes, on 20,000 games, leave
-the search's choices as they are. That is a statement about the recipes, not about strength.
+the search's choices nearly as they are. The 5% is a budget cut-off: it says nothing about strength, and can miss rare but decisive changes.
 
 **Match.** ORIG, S, R critics in identical search against the raw network, 64 shards × 80 pairs = **5,120 pairs per arm**, seeds 8267200 + k,
 all arms on the same teams. Last night's paired spread (0.32 per pair) gives a 95% interval of about ±0.9 points, and over 90% power at a true gain of
@@ -35,5 +35,7 @@ S − R, secondary: the gain is due to search games, rather than to any new outc
 
 **Completeness.** As in NOISE-VALUEFIT-PREREG.md: own seed, end record, one game per seat, at least 98% of pairs in every arm and data set, else no
 verdict. Each shard is checked before it counts (`shard_ok.py`): seed, networks by hash, mode, end record, one game per seat, at least 95% of its pairs, and a dump that
-agrees with its scores. A shard that fails is played once more with the same seed. A dead worker's shard is freed after 4 hours, once. Forecasts (Claude): 80% that a critic
+agrees with its scores. A shard that fails is played once more with the same seed. A dead worker's shard is freed after 4 hours, once. A
+shard's results and dump are committed together, by one rename, and every later step reads only the list of committed shards, fixed when the phase closes. The rule is applied
+to unrounded bounds (`vf2_decide.py`), on at least 96% of the planned pairs in common. Forecasts (Claude): 80% that a critic
 is able; then S − ORIG +0.5.

@@ -9,18 +9,18 @@ beforehand: 4.960B beats 2.035B head to head, 52.69 [51.27, 54.10]; on the 463 p
 a block, one block after the other in alternating order, 6 Foul Play instances, on the data host. The expected 95% interval on the paired difference is ±2 points,
 with about 98% power at a true +4.
 
-**Foul Play's crashes** (`fp9_deploy.sbatch`). Foul Play's choices are unchanged. After a crash it now restarts, and the other instances
-play on from a shared budget. A battle counts as finished only if Foul Play's own log says it played it to the end. A pair with an unfinished battle in either arm is left
-out of the primary result, because the win is then a gift, whatever the cause. Reported beside it: pairs left out by arm, and the same contrast and decision as
-played, with every gifted win turned into a loss in both arms, in the new arm only, and in the old arm only. If the decision is not the same in all of these, it is reported as fragile.
+**Games that were not played** (`fp9_deploy.sbatch`). Foul Play's choices are unchanged. After a crash it now restarts, and the other instances play on from a shared
+budget. A game counts as played only if the server ended it on the board (no forfeit, timer or crash message) and Foul Play's own log followed it to the end. The primary
+result has the pairs whose four games were all played. Beside it: the result as recorded, and the worst and best cases for the new network over **every planned
+pair**, where each game that was not played or never finished goes against it, or for it, in both arms.
 
-**Blocks.** A block is valid with at least 95% of its pairs complete, server and client agreeing on every battle, swapped teams and a passed iteration check. A
-crashed battle that the server's records do not confirm also makes it invalid. An invalid block is replayed once with the same seed. That is decided without looking at the score. A block still invalid in either arm is dropped
-from both. At least 1,700 pairs are needed for a decision.
+**Blocks.** A block is valid with at least 95% of its pairs complete, server and client agreeing on every battle, swapped teams, a passed iteration check, and every
+crash placed in a battle or between battles. An invalid block is replayed with the same seed, at most twice, and that is decided without looking at the score. All
+replays are reported. There is no decision until all 8 blocks are valid in both arms: if one still is not, the cause is found first and the lane goes on from there.
 
 **Decision** (`fpdeploy_verdict.py`), on the paired difference new − old, 95%:
-- **PROMOTE** if the lower bound is above 0: better against Foul Play.
-- **PROMOTE** if the lower bound is above −3: less than 3 points worse here, and already better head to head. If the two were exactly equal here, this has about 85% power.
-- **KEEP** the deployed network otherwise.
-Either promotion also needs the new network's own lower bound against Foul Play above 50%. The search bot is a separate question, already answered for 4.960B
+- **PROMOTE** if the lower bound is above −3 (less than 3 points worse here, and already better head to head) **and** it still is in the worst case for the new network.
+  Reported as "better against Foul Play" if the lower bound is above 0. If the two were exactly equal here, this has about 84% power.
+- **KEEP** the deployed network otherwise, saying so if games that were not played could have changed it.
+Promotion also needs the new network's own lower bound against Foul Play above 50%, in both. The search bot is a separate question, already answered for 4.960B
 (+5.56 [1.98, 9.13] over its raw play, OVERNIGHT-RESULT.md). Forecast (Claude): +3.

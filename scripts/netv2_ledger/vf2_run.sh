@@ -8,30 +8,40 @@ cd "$D"; sha256sum --check --quiet REGISTRATION.sha256 RUNTIME.sha256
 export PYTHONPATH="$D/code/src:$D/code" OMP_NUM_THREADS=2
 cd code
 read -r DS DP D0 PS PP P0 MS MP M0 <<< "${VF2_SIZES:-100 100 8267000 32 20 8267100 64 80 8267200}"  # as in vf2_tasks.py
-phase() {  # PHASE: open it and wait for every task
-  local n; n=$(wc -l < "$D/tasks/$1.txt"); touch "$D/GO-$1"
+phase() {  # PHASE: open it, wait for every task, close it, and link the committed shards into PHASE-ok/, the only place they are read from
+  local n last=-1 since=$SECONDS t; n=$(wc -l < "$D/tasks/$1.txt")
+  [ -e "$D/CLOSED-$1" ] && return
+  touch "$D/GO-$1"
   while :; do
-    local ok=0 bad=0 t
+    local ok=0 bad=0
     while read -r t _; do
-      if [ -e "$D/done/$t" ]; then ok=$((ok + 1)); elif [ -e "$D/failed/$t" ]; then bad=$((bad + 1))
+      if [ -d "$D/$1/$t" ]; then ok=$((ok + 1)); elif [ -e "$D/failed/$t" ]; then bad=$((bad + 1))
       elif [ -n "$(find "$D/claims/$t" -maxdepth 0 -mmin +240 2>/dev/null)" ]; then  # its worker is dead: free the claim once, then give up
         if [ -e "$D/stale/$t" ]; then touch "$D/failed/$t"; else mv "$D/claims/$t" "$D/stale/$t"; echo "freed the claim of $t" >> "$D/problems.txt"; fi
       fi
     done < "$D/tasks/$1.txt"
     echo "PLAYING $1: $ok of $n shards, $bad failed" > "$D/STATUS"
     ((ok + bad < n)) || break
+    if ((ok + bad != last)); then last=$((ok + bad)); since=$SECONDS; fi
+    if ((SECONDS - since > 28800)) || { ((SECONDS > 1800)) && [ -z "$(find "$D/alive" -type f -mmin -30)" ]; }; then
+      echo "FAILED: $1 stalled at $ok of $n shards: no progress for 8 hours, or no live worker for 30 minutes" | tee "$D/STATUS" >> "$D/problems.txt"; trap - EXIT; exit 3
+    fi
     sleep 60
   done
+  touch "$D/CLOSED-$1"; sleep 30  # a commit under way ends before the list is made
+  mkdir -p "$D/$1-ok"
+  while read -r t _; do if [ -d "$D/$1/$t" ] && [ ! -e "$D/failed/$t" ]; then ln -sf "$D/$1/$t/"* "$D/$1-ok/"; fi; done < "$D/tasks/$1.txt"
+  (cd "$D/$1-ok" && sha256sum *) > "$D/$1-ok.sha256"
 }
 phase data
-"$PY" $L/check_complete.py "$D/data" dataS "$DS" "$DP" "$D0" > "$D/data-S.check"
-"$PY" $L/check_complete.py "$D/data" dataR "$DS" "$DP" "$D0" > "$D/data-R.check"
+"$PY" $L/check_complete.py "$D/data-ok" dataS "$DS" "$DP" "$D0" > "$D/data-S.check"
+"$PY" $L/check_complete.py "$D/data-ok" dataR "$DS" "$DP" "$D0" > "$D/data-R.check"
 echo FITTING > "$D/STATUS"
 for a in S R; do
-  "$PY" -m scripts.netv2_ledger.critic_fit fit --net "$D/net.pt" --dumps "$D"/data/data$a*.npz --out "$D/critic-$a" --report "$D/fit-$a.json" > "$D/fit-$a.log" 2>&1
+  "$PY" -m scripts.netv2_ledger.critic_fit fit --net "$D/net.pt" --dumps "$D"/data-ok/data$a*.npz --out "$D/critic-$a" --report "$D/fit-$a.json" > "$D/fit-$a.log" 2>&1
 done
 # diagnostic: every critic on the search games' gate pairs (the R critics never saw search games)
-"$PY" -m scripts.netv2_ledger.critic_fit score --net "$D/net.pt" --critics "$D"/critic-[SR]-*.pt --dumps "$D"/data/dataS*.npz --report "$D/gate-on-S.json" > "$D/score.log" 2>&1
+"$PY" -m scripts.netv2_ledger.critic_fit score --net "$D/net.pt" --critics "$D"/critic-[SR]-*.pt --dumps "$D"/data-ok/dataS*.npz --report "$D/gate-on-S.json" > "$D/score.log" 2>&1
 phase probe
 "$PY" $L/vf2_choose.py "$D" "$PS" "${VF2_MIN_FLIPS:-0.05}" > "$D/choice.json"   # the critic to play, from the select loss and the probe only
 recipe=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["recipe"] or "")' "$D/choice.json")
@@ -40,10 +50,8 @@ cp "$D/critic-S-$recipe.pt" "$D/critic-S.pt"; cp "$D/critic-R-$recipe.pt" "$D/cr
 phase match
 export SHARDS=$MS
 for arm in orig S R; do
-  "$PY" $L/check_complete.py "$D/match" $arm "$MS" "$MP" "$M0" > "$D/$arm.check"
-  "$PY" $L/compare.py "$D/match:$arm" > "$D/$arm.json"
+  "$PY" $L/check_complete.py "$D/match-ok" $arm "$MS" "$MP" "$M0" > "$D/$arm.check"
+  "$PY" $L/compare.py "$D/match-ok:$arm" > "$D/$arm.json"
 done
-"$PY" $L/compare.py "$D/match:S" "$D/match:orig" > "$D/S-vs-orig.json"
-"$PY" $L/compare.py "$D/match:S" "$D/match:R" > "$D/S-vs-R.json"
-"$PY" $L/compare.py "$D/match:R" "$D/match:orig" > "$D/R-vs-orig.json"
+"$PY" $L/vf2_decide.py "$D/match-ok" $((MS * MP)) > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json"
 echo COMPLETE > "$D/STATUS"

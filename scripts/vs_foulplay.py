@@ -106,6 +106,9 @@ def battle_rooms(details: dict) -> list[str] | None:
     return [ROOM_AUTH.sub("", r) for r in rooms if ROOM_AUTH.sub("", r).startswith("battle-")]
 
 
+NOT_PLAYED = re.compile(r"^\|(?:-message|bigerror)\|.*(?: forfeited| lost due to | lost by |players are inactive| crashed).*$", re.M)
+
+
 class ServerQueries:
     """The Showdown server's view of other users (`/cmd userdetails NAME`, exempt from the chat throttle) for one
     poke-env player, plus a count of popups (rejected challenges arrive as popups). Hooks the player's websocket
@@ -115,6 +118,7 @@ class ServerQueries:
         self.player = player
         self.details: dict[str, tuple[float, dict]] = {}  # userid -> (monotonic time received, reply)
         self.popups: list[str] = []
+        self.ends: dict[str, str] = {}  # battle -> the server's message, if it ended by a forfeit, the timer or a crash
         self.checked = False  # the opponent's battle room was looked for once during a battle
         self.blind = False    # ... and the server did not list it: fixed sleeps for this opponent
         client = player.ps_client
@@ -131,6 +135,8 @@ class ServerQueries:
                 return
             if message.startswith("|popup|"):
                 self.popups.append(message[7:])
+            if message.startswith(">battle-") and (end := NOT_PLAYED.search(message)):
+                self.ends[ROOM_AUTH.sub("", message[1:].split("\n", 1)[0].strip())] = end[0].strip("|")
             await handle(message)
         client._handle_message = hooked
 
@@ -281,6 +287,7 @@ async def series(player, opp: str, args, out) -> dict[str, int]:
         TIMINGS.append(timing)
         rec = {"opponent": opp, "player": player.username, "a": player.username, "spec_a": args.spec, "status": status,
                "battle": battle and battle.battle_tag, "turns": battle and battle.turn,
+               "end": battle and queries.ends.get(battle.battle_tag, "played"),  # anything else: not decided on the board
                **{k: round(v, 3) if isinstance(v, float) else v for k, v in timing.items()},
                "popups": len(queries.popups)}
         WRITER.submit(write_line, out, json.dumps(rec) + "\n")

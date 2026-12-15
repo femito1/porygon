@@ -9,7 +9,7 @@ d, shards, least = Path(sys.argv[1]), int(sys.argv[2]), float(sys.argv[3])
 out = {"critics": {}, "recipe": None}
 fit = json.loads((d / "fit-S.json").read_text())
 for recipe in ("head", "full"):
-    files = sorted((d / "probe").glob(f"probe-{recipe}*.jsonl.gz"))
+    files = sorted((d / "probe-ok").glob(f"probe-{recipe}*.jsonl.gz"))
     assert len(files) >= .9 * shards, f"{recipe}: {len(files)} probe shards of {shards}"
     games = [r for f in files for r in map(json.loads, gzip.open(f, "rt")) if r["kind"] == "game"]
     searched, flips = sum(g["searched"] for g in games), sum(g["probe_flips"] for g in games)
