@@ -1,5 +1,5 @@
 """Verdicts of the Foul Play deployment match (FPDEPLOY-PREREG.md).
-    python fpdeploy_verdict.py block RUN PAIRS           one block of one arm -> JSON; exit 1 if it must be replayed (never looks at the score)
+    python fpdeploy_verdict.py block RUN PAIRS PLAYED_BY  one block of one arm -> JSON; exit 1 if it must be replayed (never looks at the score)
     python fpdeploy_verdict.py decide DIR BLOCKS PAIRS   claims/B/{new,old}.json -> the paired contrast and the decision"""
 import json
 import math
@@ -69,7 +69,7 @@ def decide(root, blocks, pairs):
         for arm in ("new", "old"):
             p = root / "claims" / str(b) / f"{arm}.json"
             both[arm] = json.loads(p.read_text()) if p.exists() else {"valid": False}
-        if all(x["valid"] for x in both.values()):
+        if all(x["valid"] for x in both.values()) and both["new"]["played_by"] == both["old"]["played_by"]:  # one lane, machine and K per block
             data[b] = both
         else:
             waiting.append(b)
@@ -113,7 +113,7 @@ def decide(root, blocks, pairs):
 
 if __name__ == "__main__":
     if sys.argv[1] == "block":
-        r = block(Path(sys.argv[2]), int(sys.argv[3]))
+        r = block(Path(sys.argv[2]), int(sys.argv[3])) | {"played_by": sys.argv[4]}
         print(json.dumps(r, allow_nan=False))
         sys.exit(0 if r["valid"] else 1)
     print(json.dumps(decide(Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])), indent=1, allow_nan=False))

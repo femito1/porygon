@@ -12,9 +12,10 @@ export PYTHONPATH="$D/code/scripts/netv2_ledger:$D/code/scripts/netv2_resume_202
 PORT=$((52000 + (SLURM_JOB_ID % 800) * 16 + 8))  # as fp9_deploy.sbatch
 mkdir -p "$D/runs" "$D/logs" "$D/claims" "$D/released"
 play() {  # ARM BLOCK TRY
-  local arm=$1 b=$2 try=$3 out run=$1-$2-$3.$LANE.$(date +%s)  # no path is ever used twice, so every replay stays on record
+  local arm=$1 b=$2 try=$3 out run  # no path is ever used twice, so every replay stays on record
+  run=$(basename "$(mktemp -d "$D/runs/$arm-$b-$try.$LANE.XXXXXX")") || return 1
   echo "PLAYING block $b $arm (try $try)" > "$ST"
-  export OUTROOT=$D/runs/$run; mkdir -p "$OUTROOT"
+  export OUTROOT=$D/runs/$run
   (cd "$N" && SLURM_SUBMIT_DIR=$N timeout -k 120 "${TRY_S:-14400}" bash "$D/code/scripts/netv2_ledger/fp9_deploy.sbatch" "$D/$arm.pt" $((2 * PAIRS)) --gen 9 --seed $((SEED0 + b)) \
     --k "$K" --fp-iters 200000 --temperature 0.5) > "$D/logs/$run.log" 2>&1 < /dev/null
   local done_rc=$?
@@ -26,7 +27,7 @@ play() {  # ARM BLOCK TRY
   out=$(ls -d "$OUTROOT"/*/ 2>/dev/null | head -1)
   # what else the match runs on (Foul Play, server, engine) must not have changed under it
   sha256sum --check --quiet "$D/RUNTIME.sha256" >> "$D/problems.txt" 2>&1 || { echo "the runtime changed during block $b $arm" >> "$D/problems.txt"; exit 1; }
-  [ -n "$out" ] && "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" block "$out" "$PAIRS" > "$D/logs/$run.json" 2>> "$D/logs/verdict.err"
+  [ -n "$out" ] && "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" block "$out" "$PAIRS" "$LANE $(hostname) K=$K" > "$D/logs/$run.json" 2>> "$D/logs/verdict.err"
   local rc=$?
   if ((rc == 0)); then cp "$D/logs/$run.json" "$D/claims/$b/.$arm" && mv "$D/claims/$b/.$arm" "$D/claims/$b/$arm.json" || return 1; else echo "$(date -u +%FT%TZ) block $b $arm try $try not valid" >> "$D/problems.txt"; fi
   return $rc
