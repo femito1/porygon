@@ -1,0 +1,3 @@
+/vol/bitbucket/fr1226/porygon-ws-netv2/council/fphonest-20261215/runs/foulplay-net-20261215-021756-1581184-200000: 66.6% ± 2.5% (504 duplicate pairs, 1008 games; won both 193, split 285, lost both 26; per-game 66.6% ± 2.9%)
+    None vs None
+    kind: foulplay-net | args: /vol/bitbucket/fr1226/porygon-ws-netv2/council/fphonest-20261215/cooled-4960.pt 1008 --gen 9 --seed 8274960 --k 4 --fp-iters 200000 --temperature 0.5 --universes 16 (K=4 x 252 games, fp-parallelism 1, Foul Play 8f541f8, FIXED 200000 iterations per 1000 ms via f9c32cdf)

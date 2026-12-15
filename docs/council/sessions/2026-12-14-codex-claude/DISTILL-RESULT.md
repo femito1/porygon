@@ -17,3 +17,7 @@ epoch, then drifted away. The search is worth 13 points when it runs, but 35k on
 carry to new states. Either the per-root target is mostly noise at β 0.02 (16 worlds; the Q gaps it reacts to are a few hundredths), or
 the gain lives in exact per-state arithmetic (damage rolls, speed order, KO thresholds) that a policy prior cannot learn from this many examples.
 Both readings point the same way: **keep search at play time**. Putting search in the training loop is not supported at this scale.
+
+## Addendum, 2026-12-15
+
+NOISE (OVERNIGHT-RESULT.md): 16-world labels have reliability 0.885, so "mostly noise" above is ruled out as the explanation. The search's gain is about +9, not 13.

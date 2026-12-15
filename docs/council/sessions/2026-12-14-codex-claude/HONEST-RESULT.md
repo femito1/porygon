@@ -29,3 +29,8 @@ same 160 team pairs: **63.44% [58.54, 68.33]**, paired difference from HONEST **
 play against outside opponents under the registered rule. 71 of 242,304 forks failed (repeated move rejections) and 1,952 (0.8%) were dropped because no
 consistent world could be drawn. Codex's audit (rounds/R8-codex.md) found no leak in the search path. Its fidelity fixes 1 to 3 (own stat spreads, legality after the draw, toxic and sleep
 counters) went into importer v2 after this run.
+
+## Correction, 2026-12-15
+
+On 1,280 new pairs the search scored 59.34 [57.55, 61.12] pooled (OVERNIGHT-RESULT.md), so its gain over the raw network is about +9 points, not +13.
+The levels in this file come from 160 pairs and run high.

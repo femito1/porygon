@@ -1,0 +1,10 @@
+kind: foulplay-net
+job: 1581184 on gpuvm36.doc.ic.ac.uk (8 cpus), started 2026-12-15T02:17:56+00:00
+args: /vol/bitbucket/fr1226/porygon-ws-netv2/council/fphonest-20261215/cooled-4960.pt 1008 --gen 9 --seed 8274960 --k 4 --fp-iters 200000 --temperature 0.5 --universes 16 (K=4 x 252 games, fp-parallelism 1, Foul Play 8f541f8, FIXED 200000 iterations per 1000 ms via f9c32cdf)
+gen: 9  format: gen9randombattle  seed: 8274960
+commit: fba02fbd7349dd53360da227acba4d6dc3879d72
+src sha256: 31ea941e10867d3d
+python: /vol/bitbucket/fr1226/gloria/.venv/bin/python  PYTHONPATH: /vol/bitbucket/fr1226/gloria/.engine-gen9:/vol/bitbucket/fr1226/porygon-ws-netv2/src
+spec: /vol/bitbucket/fr1226/porygon-ws-netv2/council/fphonest-20261215/cooled-4960.pt
+  file: /vol/bitbucket/fr1226/porygon-ws-netv2/council/fphonest-20261215/cooled-4960.pt 94928385 bytes, mtime 2026-12-15 01:14:16.159445097 +0000
+  sha256: 363404a17d7a25278196abe9b08306a19fb118f5f75dca00fd1dc1d197f5f834

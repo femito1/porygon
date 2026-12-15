@@ -1,0 +1,26 @@
+{
+ "roots_a": 4966,
+ "roots_b": 4966,
+ "matched": 4966,
+ "diverged": 0,
+ "match_rate": 1.0,
+ "advantage_corr": 0.8849,
+ "advantage_corr_ci95_by_game": [
+  0.8713,
+  0.8972
+ ],
+ "argmax_agree": 0.7704,
+ "argmax_agree_when_search_moves": 0.6914,
+ "worlds_for_reliability_0.8": 8.3,
+ "verdict": "RELIABLE",
+ "beta0.02": {
+  "tv_target_prior": 0.1573,
+  "tv_between_runs": 0.0836,
+  "ratio": 0.5317
+ },
+ "beta0.05": {
+  "tv_target_prior": 0.0804,
+  "tv_between_runs": 0.0426,
+  "ratio": 0.53
+ }
+}

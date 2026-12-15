@@ -1,0 +1,36 @@
+{
+ "qualified": {
+  "g9q": true,
+  "p4": false
+ },
+ "arms": {
+  "g9q": {
+   "valid": true,
+   "problems": [],
+   "pairs": 504,
+   "score": 0.6101190476190477,
+   "interval_95": [
+    0.5817424045030871,
+    0.6384956907350082
+   ]
+  },
+  "reference": {
+   "valid": false,
+   "problems": [
+    "463 complete pairs, at least 480 registered"
+   ],
+   "pairs": 463,
+   "score": 0.5712742980561555,
+   "interval_95": [
+    0.539946381146151,
+    0.60260221496616
+   ]
+  }
+ },
+ "contrasts": {
+  "g9q": "not available: a match is missing or void"
+ },
+ "passed": [],
+ "network": "reference",
+ "reason": "no candidate passed"
+}
