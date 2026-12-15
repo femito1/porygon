@@ -9,7 +9,7 @@ import numpy as np
 def load(spec):
     d, prefix = spec.split(":")
     out = {}
-    for k in range(4):
+    for k in range(int(__import__("os").environ.get("SHARDS", "4"))):
         with gzip.open(f"{d}/{prefix}{k}.jsonl.gz", "rt") as f:
             for line in f:
                 r = json.loads(line)

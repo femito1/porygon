@@ -58,6 +58,11 @@ function hobserve(id, game) {
     if (joint(run, sides)) return {id, turn: sim.turn, joint: true, decisions: [{side: focal, obs: view(run.trackers[focal])}]};
     if (sides.includes(opp)) {
       const req = sim.request(opp);
+      if (game.honest.minrep && req.forceSwitch) {  // the caller copies this fork once per replacement (op branch)
+        const side = sim.battle.sides[opp];
+        const options = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !p.fainted && !p.isActive).map(([, i]) => `switch ${i + 1}`);
+        if (options.length > 1) return {id, turn: sim.turn, joint: false, branch: options};
+      }
       const choice = req.forceSwitch ? W.randomSwitch(sim.battle, opp, prng) : 'default';
       if (!sim.choose(opp, choice)) assert(sim.choose(opp, 'default'), 'opponent default rejected');
       game.rounds++;
@@ -69,7 +74,7 @@ function hobserve(id, game) {
 
 const extTrackers = new Map();
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(joint(run, run.sim.pendingSides()));
@@ -103,13 +108,30 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
       battle.sentLogPos = battle.log.length;
       battle.sentRequests = true;
     }
-    const game = {run, rounds: 0, retries: [0, 0], honest: {focal, prng: new PRNG(replySeed)}};
+    const game = {run, rounds: 0, retries: [0, 0], honest: {focal, prng: new PRNG(replySeed), minrep: !!minrep}};
     const choice = W.reply(battle, run.trackers[focal], opp, probs, game.honest.prng);
     run.trackers[opp] = MUTE;
     games.set(id, game);
     if (!run.sim.choose(opp, choice)) assert(run.sim.choose(opp, 'default'), 'opponent default rejected');
     const rejected = submit(game, [{side: focal, action}], false);
     return {...hobserve(id, game), rejected, sampled, reply: choice};
+  }
+  // a copy of live honest fork `root` (waiting on the opponent's forced switch) that makes replacement `replacement`;
+  // the copies share the battle's dice from here on
+  if (op === 'branch') {
+    const parent = games.get(root);
+    const {focal: f, prng, minrep: m} = parent.honest;
+    if (!parent.snap) {  // the opponent's own stream is not replayed: its tracker is muted, and drawn Pokemon would not fit its team
+      parent.snap = parent.run.snapshot();
+      parent.snap.streams[1 - f] = [];
+    }
+    const snap = parent.snap;
+    const run = TrackedBattle.restore(snap);
+    run.trackers[1 - f] = MUTE;
+    const game = {run, rounds: parent.rounds + 1, retries: parent.retries.slice(), honest: {focal: f, prng: prng.clone(), minrep: m}};
+    games.set(id, game);
+    assert(run.sim.choose(1 - f, replacement), `replacement ${replacement} rejected`);
+    return {...hobserve(id, game), rejected: false};
   }
   if (op === 'save') {
     const {run} = games.get(id);

@@ -113,6 +113,8 @@ function resample(battle, t, opp, prng) {
     const p = new Pokemon(fresh[k], side);
     p.position = i;
     side.pokemon[i] = p;
+    const slot = side.team.indexOf(old.set);  // serialisation finds each Pokemon through side.team
+    if (slot >= 0) side.team[slot] = fresh[k];
   });
   return true;
 }

@@ -3,11 +3,14 @@
 At each joint decision the focal side redraws the opponent's hidden information from what it has seen (the random-battle
 set library for revealed Pokemon, the team generator for unseen ones), draws the opponent's reply from its own
 opponent-action head, and scores each plausible own move by its own critic after one exact turn. The same worlds, replies
-and dice serve every candidate. `--true-worlds` keeps the hidden teams true (a decomposition arm, not a legal player).
+and dice serve every candidate. `--true-worlds` keeps the hidden teams true (a decomposition arm, not a legal player). `--minrep`: when a fork reaches an
+opponent's forced switch, it is copied once per replacement and the fork is worth the worst copy for the focal side (by default
+the replacement is drawn uniformly).
 """
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import subprocess
@@ -51,6 +54,7 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.5)
     ap.add_argument("--true-worlds", action="store_true")
     ap.add_argument("--import", dest="imported", action="store_true", help="rebuild each fork from the focal player's stream only")
+    ap.add_argument("--minrep", action="store_true", help="opponent replacements: the worst for us by our critic")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
@@ -76,7 +80,7 @@ def main():
                     states.append({"id": i, "seed": words(a.seed, 0, p, 3 + seat),
                                    "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]})
             gens = {i: rng(a.seed, 1, *map(int, i.split(":"))) for i in focal}
-            stats = {i: [0, 0, 0.0] for i in focal}
+            stats = {i: [0, 0, 0.0, 0, 0] for i in focal}  # searched, changed, claimed, branched decisions, min != mean choice
             states, step = host.call("new", batch=states), 0
             while states:
                 for s in states:
@@ -87,7 +91,8 @@ def main():
                         seat = focal[s["id"]]
                         z = .5 if not s["terminal"] or s["winner"] not in SEATS else float(s["winner"] == SEATS[seat])
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"], "score": z, "searched": stats[s["id"]][0],
-                              "changed": stats[s["id"]][1], "claimed": round(stats[s["id"]][2], 4)})
+                              "changed": stats[s["id"]][1], "claimed": round(stats[s["id"]][2], 4),
+                              "branched": stats[s["id"]][3], "minflip": stats[s["id"]][4]})
                 states = [s for s in states if "decisions" in s]
                 if not states:
                     break
@@ -109,11 +114,11 @@ def main():
                     host.call("isave" if a.imported else "save", batch=[{"id": i, "root": i, "focal": seat}])
                     key = [*map(int, i.split(":")), step]
                     for k in range(a.universes):
-                        common = {"root": i, "focal": seat, "probs": opp, "resample": not a.true_worlds,
+                        common = {"root": i, "focal": seat, "probs": opp, "resample": not a.true_worlds, "minrep": a.minrep,
                                   "seed": words(a.seed, 3, *key, k), "worldSeed": words(a.seed, 5, *key, k),
                                   "replySeed": words(a.seed, 6, *key, k)}
                         forks += [{"id": f"{i}:{x}:{k}", "action": x, **common} for x, _ in menu]
-                values = {}
+                values, tree = {}, {}
                 for b in range(0, len(forks), 512):
                     part = forks[b:b + 512]
                     fgen = {f["id"]: rng(a.seed, 4, *map(int, f["id"].split(":")), step) for f in part}
@@ -126,7 +131,7 @@ def main():
                             host.call("drop", batch=[{"id": x} for x in bad])
                         kids = [c for c in kids if c.get("sampled") is not False]
                     while kids:
-                        live = []
+                        live, splits = [], []
                         for c in kids:
                             seat = focal[c["id"].rsplit(":", 2)[0]]
                             if "error" in c:
@@ -135,10 +140,23 @@ def main():
                                     emit({"kind": "fork_error", **c})
                             elif "terminal" in c:
                                 values[c["id"]] = .5 if not c["terminal"] or c["winner"] not in SEATS else float(c["winner"] == SEATS[seat])
+                            elif "branch" in c:
+                                splits.append(c)
                             else:
                                 live.append(c)
+                        nxt = []
+                        if splits:
+                            items = []
+                            for c in splits:
+                                tree[c["id"]] = [f"{c['id']}/{j}" for j in range(len(c["branch"]))]
+                                for kid, r in zip(tree[c["id"]], c["branch"]):
+                                    fgen[kid] = copy.deepcopy(fgen[c["id"]])
+                                    items.append({"id": kid, "root": c["id"], "replacement": r})
+                            nxt += host.call("branch", batch=items)
+                            host.call("drop", batch=[{"id": c["id"]} for c in splits])
                         if not live:
-                            break
+                            kids = nxt
+                            continue
                         kev = evaluate(net, host, [c["decisions"][0]["obs"] for c in live], a.device, a.temperature)
                         done = []
                         go = []
@@ -151,18 +169,31 @@ def main():
                                                                        "action": int(fgen[c["id"]].choice(ev[0], p=ev[1]))}]})
                         if done:
                             host.call("drop", batch=[{"id": c} for c in done])
-                        kids = host.call("step", batch=go) if go else []
+                        kids = nxt + (host.call("step", batch=go) if go else [])
+                def worth(n, agg):  # a leaf's value, or the aggregate of its replacement copies; None if any copy failed
+                    if n in values:
+                        return values[n]
+                    if n not in tree:
+                        return None
+                    v = [worth(c, agg) for c in tree[n]]
+                    return None if any(x is None for x in v) else agg(v)
+
                 for i, menu in menus.items():
                     host.call("forget", batch=[{"id": i, "root": i}])
-                    q = {}
+                    q, qmean, split = {}, {}, False
                     for x, prior in menu:
-                        v = [values[f"{i}:{x}:{k}"] for k in range(a.universes) if f"{i}:{x}:{k}" in values]
-                        if len(v) == a.universes:
+                        ids = [f"{i}:{x}:{k}" for k in range(a.universes)]
+                        v = [worth(n, min) for n in ids]
+                        if all(y is not None for y in v):
                             q[x] = (float(np.mean(v)), prior)
+                            qmean[x] = (float(np.mean([worth(n, np.mean) for n in ids])), prior)
+                            split = split or any(n in tree for n in ids)
                     if len(q) < 2:
                         continue
                     seat = focal[i]
                     best = max(q, key=lambda x: q[x][0] + a.tau * np.log(q[x][1]))
+                    stats[i][3] += split
+                    stats[i][4] += best != max(qmean, key=lambda x: qmean[x][0] + a.tau * np.log(qmean[x][1]))
                     old = chosen[i][seat]
                     stats[i][0] += 1
                     stats[i][1] += best != old
