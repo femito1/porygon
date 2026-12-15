@@ -1,0 +1,6 @@
+- **A retry can still void a valid shard.** PSBot rounds `ms` to 0.1 ms, so two attempts on the same request can produce identical rows. I reproduced a `VOID` by adding one identical no-search retry to an otherwise valid trace. Log a sequence number for each attempt and check that for duplicates. [Trace writer](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/bench_psbot_match.py:44) · [Pool](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_resume_20261214/psbot/pool.py:41)
+- **Termination during archiving can still overwrite the final status.** A `SIGTERM` during `keep deploy` makes the inherited exit trap write `FAILED exit 124` after `COMPLETE` or `VOID` was published. Guard the exit trap once terminal status is recorded. [Driver](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_resume_20261214/psbot/run-after-fpdeploy.sh:57) · [Exit trap](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_resume_20261214/common.sh:7)
+
+Read-only working-tree audit. The staged cluster bundle was outside scope.
+
+DO NOT LAUNCH

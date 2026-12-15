@@ -1,0 +1,5 @@
+Second audit, read-only, adversarial, concise. You said DO NOT LAUNCH in docs/council/sessions/2026-12-14-codex-claude/rounds/R27-codex.md. All five points were addressed:
+1. network gate: pool.py `network` demands blocks 0-7, none missing, 2,016 planned pairs. 2. every match runs under `timeout -k 120`, its exit status goes to LABEL.rc, and the pool reports a broken match as VOID with the reason; logs are archived before scoring.
+3. in time = result present and logged ms <= 15000, from search.jsonl, in the smoke and the registered games. 5. wording changed.
+Read scripts/netv2_resume_20261214/psbot/{run-after-fpdeploy.sh,pool.py}, ../common.sh if present (its EXIT trap writes FAILED; it sets -euo pipefail, D, S, G, B, PY), scripts/bench_psbot_{search.sh,match.py,score.py}, and the last amendment of docs/council/sessions/2026-12-06-codex/PSBOT-DEPLOYED-PREREG.md.
+Can it still play a wrong network, start early, fail at a late step, kill its own smoke or lose a valid result, or call an invalid result valid? Numbered findings, must-fix or not, last line APPROVE or DO NOT LAUNCH.

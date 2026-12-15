@@ -46,3 +46,25 @@ The network comes only from the audited `DECISION.json` of the Foul Play
 lane, under that protocol's amended rule. If the lane ends without a decision,
 no match is played. A pooled result with a void match is labelled VOID, and a
 match needs at least one requested search to be valid.
+
+## Amendment, 2026-12-15 evening, before any registered game
+
+The lane ended on 2026-12-15 10:38 UTC without playing. After the two-pair
+smoke it failed to copy the chosen network over a read-only file, so seeds
+8264940 to 8264942 are unused. The decision it had read, "reference", came from a
+Foul Play lane whose reference arm was void. That question is now answered by
+[FPDEPLOY](../../../../scripts/netv2_ledger/FPDEPLOY-PREREG.md). Changes, with
+everything else as above:
+
+1. **Network.** The final FPDEPLOY decision chooses it: cooled 4.960B on PROMOTE,
+   cooled 2.035B on KEEP. Without a final decision nothing is played.
+2. **Setup check.** Three excluded two-pair matches (seed 8264939) run side by
+   side at the full 88,000 iterations. If a budget is wrong or under 95% of
+   PSBot's searches finish in time, the lane stops before a registered game. The
+   10,000-iteration smoke could not show this.
+3. **In time** means PSBot had the result within 15 seconds by its own log. Until
+   now any returned result counted, however late.
+4. **Broken match.** A match that crashes or runs longer than 8 hours is void,
+   with its reason in `VERDICT.json`, and makes the pooled result VOID.
+5. Driver and scorer: `run-after-fpdeploy.sh` and `pool.py` in
+   `scripts/netv2_resume_20261214/psbot/`.

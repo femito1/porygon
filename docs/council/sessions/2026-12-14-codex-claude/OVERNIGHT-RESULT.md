@@ -14,6 +14,10 @@ The rule (at least +3, lower bound above 0) is met. `fp_verdict.py arm` found no
 iteration check passed. The search changed 5,655 of 17,112 searched decisions (36,422 decisions in all). 96 decisions fell back, either to the raw network's
 action or, on a crash, to a random legal move. This version of the player does not tell the two apart.
 
+Two of the search arm's wins (battles 28432 and 28492, 377 s and 438 s) are flagged as suspected Foul Play stalls. Counting both as losses leaves
+**+5.36 [+1.77, +8.95]**, so the rule is still met. The raw and reference arms' older client did not log turn times, so stalls there cannot be flagged. The
+estimated gain would increase if a raw-arm win were also flipped to a loss.
+
 The deployment lane passed no candidate only because its reference arm was void (463 complete pairs, 480 required). Exploratory, on those 463
 pairs: cooled 4.960B minus the deployed 2.035B network +4.10 [+0.02, +8.18].
 

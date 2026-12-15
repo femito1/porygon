@@ -22,6 +22,7 @@ async def play(args, resources):
         max_concurrent_battles=1,
     )
     search = Counter()
+    fallbacks = 0
     if args.psbot_training:
         sys.path.insert(0, str(args.psbot_training.resolve()))
         from hybrid import HybridConfig, HybridPlayer
@@ -59,11 +60,20 @@ async def play(args, resources):
         if player.policy is None or player.psbot_enabled:
             raise RuntimeError("expected the trained PSBot policy without the legacy heuristic")
     else:
+        from poke_env.player import Player
         from porygon.v2.model import load
         from porygon.v2.player import NetPlayer
 
         player = NetPlayer(load(args.checkpoint, "cpu"), temperature=0.5, **common)
         player.rng = np.random.default_rng(args.seed)
+        random_move = Player.choose_random_singles_move
+
+        def counted_random_move(battle):  # every random move ends here: the player's own and poke-env's when an order does not convert
+            nonlocal fallbacks
+            fallbacks += 1
+            return random_move(battle)
+
+        Player.choose_random_singles_move = staticmethod(counted_random_move)
 
     invalid_choices = unavailable_choices = decisions = 0
     handle_battle = player.ps_client._on_battle_message
@@ -88,12 +98,12 @@ async def play(args, resources):
     player.ps_client._on_battle_message = observe
     player.choose_move = choose_async if inspect.iscoroutinefunction(choose_move) else choose
     logged_in = asyncio.run_coroutine_threadsafe(player.ps_client.logged_in.wait(), player.ps_client.loop)
-    await asyncio.wait_for(asyncio.wrap_future(logged_in), 30)
+    await asyncio.wait_for(asyncio.wrap_future(logged_in), 120)
     if args.psbot_training:
         args.ready.touch(exist_ok=False)
         await player.accept_challenges(opponent, args.games)
     else:
-        for _ in range(300):
+        for _ in range(3000):  # PSBot may take 90 s for its search helpers and up to 120 s to log in
             if args.ready.exists():
                 break
             await asyncio.sleep(0.1)
@@ -106,6 +116,7 @@ async def play(args, resources):
     record = {"player": username, "games": player.n_finished_battles, "wins": player.n_won_battles,
               "losses": player.n_lost_battles, "ties": player.n_tied_battles, "policy_decisions": decisions,
               "invalid_choices": invalid_choices, "unavailable_choices": unavailable_choices}
+    record["random_fallbacks"] = fallbacks
     if args.psbot_training:
         record["random_fallbacks"] = player.counts["fallbacks"]
         if args.app_net or args.search_iters is not None:

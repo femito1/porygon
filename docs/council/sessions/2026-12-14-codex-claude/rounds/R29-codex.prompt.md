@@ -1,0 +1,6 @@
+Third audit, read-only, concise. Your R28 (docs/council/sessions/2026-12-14-codex-claude/rounds/R28-codex.md) said DO NOT LAUNCH. Changes since, in scripts/netv2_resume_20261214/psbot/{run-after-fpdeploy.sh,pool.py} and scripts/bench_psbot_match.py (git diff):
+1. the network gate also needs at least 90% of 2,016 complete pairs in FPDEPLOY's primary contrast. The live FPDEPLOY was started with its registered defaults, hashes checked, no overrides.
+2. the readiness wait is 300 s and login 120 s. 3. the verdict is published before archiving, an archive failure is only noted, and the lane needs 10 h of allocation left before the smoke.
+4. Porygon's random moves are counted and the pool requires the counter from both clients; the scorer's 1% limit then covers both. 5. durations must be finite and nonnegative, log and battles must name the same rooms, no decision logged twice.
+On the archived 64-pair match the pool reproduces 50.78 [43.38, 58.18] and flags only the missing counter. A rehearsal on the cluster with the excluded seed is running.
+Are these fixes right, and did they break anything? Only list must-fix problems that can realistically happen in this launch, then last line APPROVE or DO NOT LAUNCH.
