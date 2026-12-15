@@ -1,7 +1,7 @@
 #!/bin/bash
 # Porygon 2026-12-15, FPDEPLOY-PREREG.md: the fixed-iteration Foul Play match, robust to Foul Play's own crashes. Copy of fp9_honest.sbatch with:
-# the raw network as our player; Foul Play started through fp_fixed_iters_exit.py (a crash ends the process, so the loop restarts it, instead
-# of hanging); one shared budget of games, so another instance plays what a dead one leaves; every crash listed in crashes.txt with its battle.
+# the raw network as our player; Foul Play started through fp_fixed_iters_exit.py (a crash ends the process at once and is marked in the log), and
+# restarted: under set -e the old loop died with the first crash. One shared budget of games, so another instance plays what a dead one leaves; crashes.json lists the crashes and every battle that Foul Play itself finished.
 # wsp fpcal (11-17): COPY of data's scripts/netv2_foulplay_fp9.sbatch (md5 7476be8b, the conf800 harness) with ONE
 # change: Foul Play's MCTS runs a FIXED iteration count, --fp-iters N per 1000 ms of nominal budget (2 states x N,
 # 4 x N/2 early), through scripts/wsp/fpcal/fp_fixed_iters.py, instead of --search-time-ms 1000 wall clock.
@@ -63,7 +63,7 @@ for ((i = 0; i < K; i++)); do
   (cd "$FP" && while true; do PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$FP_PYTHONPATH" "$FP_VENV"/bin/python "$WRAP" --iters-per-s "$FP_ITERS" run.py \
      --websocket-uri "ws://localhost:$PORT/showdown/websocket" --ps-username "fp${SLURM_JOB_ID}x$i" \
      --bot-mode accept_challenge --pokemon-format "$FORMAT" --search-time-ms 1000 --search-parallelism "$FP_PAR" \
-     --run-count 1000000 --log-level INFO; echo "restarting"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
+     --run-count 1000000 --log-level INFO || true; echo "restarting"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
   LOOPS+=($!)
 done
 for ((i = 0; i < K; i++)); do  # importing on a slow shared disk can take minutes
@@ -74,7 +74,7 @@ echo "$K Foul Play instances up on port $PORT"
 # wsp: every logged per-state iteration count must be FP_ITERS (1000 ms states) or FP_ITERS/2 rounded up to 1000
 # (500 ms states), or 1000 on a single-option state (poke-engine's own quick exit; fp_iters_check.py); checked every
 # 60 s and once more after the games; a mismatch voids the arm and stops the games
-CHECK=/vol/bitbucket/fr1226/porygon-ws-wsp/fpcal/code/fp_iters_check.py
+CHECK=$HC/scripts/netv2_ledger/fpcal/fp_iters_check.py
 [ -f "$CHECK" ] || { echo "no $CHECK" >&2; exit 1; }
 iters_check() {
   local msg
@@ -89,5 +89,6 @@ export PYTHONPATH="$HC:$HC/src:$GLORIA/.engine-gen9" PORYGON_NODE="$GLORIA/.node
 "$PY" "$HC/scripts/vs_foulplay.py" "$NET" --player policy --port "$PORT" --opponents "${NAMES[@]}" --total "$N" --accept-timeout 120 \
   --results "$OUT/results.jsonl" --format "$FORMAT" "$@" 2>&1 | tee "$OUT/vs.log" || true
 iters_check || true  # the games of the last minute
+sleep 10  # Foul Play logs the end of the last battle after our client does
 "$PY" -I "$HC/scripts/netv2_ledger/fp_crashes.py" "$LOGS"/fp*.log > "$OUT/crashes.json"
 "$PY" scripts/netv2_pool_ci.py "$OUT" 2>&1 | tee "$OUT/result.txt" || true

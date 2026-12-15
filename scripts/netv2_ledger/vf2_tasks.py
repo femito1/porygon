@@ -1,11 +1,18 @@
-"""Task lists of VALUEFIT2: python vf2_tasks.py DIR"""
+"""Task lists of VALUEFIT2: python vf2_tasks.py DIR. The registered sizes are the defaults; only the smoke test overrides them, through VF2_SIZES."""
+import os
 import sys
 from pathlib import Path
 
-d = Path(sys.argv[1])
-for x in ("tasks", "claims", "done", "failed", "data", "match"):
-    (d / x).mkdir(exist_ok=True)
-data = [f"data{a}{k} {8267000 + k} 100 DUMP{' --no-search' if a == 'R' else ''}" for k in range(100) for a in "SR"]
-match = [f"{a}{k} {8267200 + k} 80 LEAF={a}" for k in range(64) for a in ("orig", "S", "R")]
-(d / "tasks/data.txt").write_text("\n".join(data) + "\n")
-(d / "tasks/match.txt").write_text("\n".join(match) + "\n")
+# data shards, pairs, seed; probe shards, pairs, seed; match shards, pairs, seed
+SIZES = [int(x) for x in os.environ.get("VF2_SIZES", "100 100 8267000 32 20 8267100 64 80 8267200").split()]
+
+if __name__ == "__main__":
+    d = Path(sys.argv[1])
+    ds, dp, d0, ps, pp, p0, ms, mp, m0 = SIZES
+    for x in ("tasks", "claims", "stale", "done", "failed", "data", "probe", "match"):
+        (d / x).mkdir(exist_ok=True)
+    data = [f"data{a}{k} {d0 + k} {dp} DUMP{' --no-search' if a == 'R' else ''}" for k in range(ds) for a in "SR"]
+    probe = [f"probe-{r}{k} {p0 + k} {pp} LEAF=orig PROBE=S-{r}" for k in range(ps) for r in ("head", "full")]
+    match = [f"{a}{k} {m0 + k} {mp} LEAF={a}" for k in range(ms) for a in ("orig", "S", "R")]
+    for name, tasks in (("data", data), ("probe", probe), ("match", match)):
+        (d / f"tasks/{name}.txt").write_text("\n".join(tasks) + "\n")

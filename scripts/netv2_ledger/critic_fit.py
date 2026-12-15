@@ -1,11 +1,11 @@
 """Fit a leaf critic to the final scores of games, and judge it on games it never touched (VALUEFIT2-PREREG.md).
 
 Games are split by team pair: 70% train, 10% select, 20% gate. Two recipes are tried: the value head on the frozen trunk, and a full copy of the
-network used as a separate critic. The trained checkpoint with the lowest log loss on the select pairs is kept; the untouched network is not a
-candidate, so a critic always differs from it. The gate pairs then compare it with the original critic and with the original critic after a
-two-parameter recalibration fitted on the train pairs (a critic that only rescales probabilities does not choose better moves).
+network used as a separate critic. For each recipe the trained checkpoint with the lowest log loss on the select pairs is kept; the untouched
+network is not a candidate. The gate pairs then compare each with the original critic, and with the original critic after a two-parameter
+recalibration fitted on the train pairs. These are diagnostics: whether a critic makes the search better is for the match to say.
 
-    python critic_fit.py fit --net NET --dumps D*.npz --out OUT.pt --report OUT.json
+    python critic_fit.py fit --net NET --dumps D*.npz --out STEM --report OUT.json   (writes STEM-head.pt and STEM-full.pt)
     python critic_fit.py score --net NET --critics A.pt B.pt --dumps D*.npz --report OUT.json   (gate pairs of other games)
 """
 from __future__ import annotations
@@ -25,7 +25,6 @@ HEAD_LR = (1e-6, 3e-6, 1e-5, 3e-5, 1e-4)
 FULL_LR = (1e-6, 3e-6, 1e-5)
 HEAD_EPOCHS, FULL_EPOCHS, CHECKS = 10, 3, 4  # CHECKS select evaluations per epoch
 SPLIT_SEED = 20261215
-MIN_GAIN, MIN_DP = 0.001, 0.01  # the gate's least log-loss gain and least mean change of the win probability
 bce = F.binary_cross_entropy_with_logits
 
 
@@ -193,15 +192,15 @@ def main():
             sd[k if r["recipe"] == "full" else f"value_head.{k}"].copy_(v)
         return out.eval()
 
-    for recipe in ("head", "full"):  # both are judged; the one with the lower select loss is the critic
+    before = net.state_dict()
+    for recipe in ("head", "full"):
         r = min((r for r in runs if r["recipe"] == recipe), key=lambda r: r["select"])
-        report[f"gate_{recipe}"] = {"lr": r["lr"], **judge(logits(critic(r), data, ga, a.device))}
+        out = critic(r)
+        changed = [k for k, v in out.state_dict().items() if not torch.equal(before[k], v)]
+        assert changed and (recipe == "full" or all(k.startswith("value_head.") for k in changed)), changed
+        report[recipe] = {"lr": r["lr"], "select": r["select"], "changed_tensors": len(changed), **judge(logits(out, data, ga, a.device))}
+        save(out, Path(f"{a.out}-{recipe}.pt"), critic_fit=report[recipe])
     best = min(runs, key=lambda r: r["select"])
-    out = critic(best)
-    before, after = net.state_dict(), out.state_dict()
-    changed = [k for k in before if not torch.equal(before[k], after[k])]
-    assert changed and (best["recipe"] == "full" or all(k.startswith("value_head.") for k in changed)), changed
-    final = report[f"gate_{best['recipe']}"]
     # would more games help? the chosen recipe again on a tenth and a third of the train pairs
     ids = np.unique(data["gpair"][tr])
     order = np.random.default_rng(1).permutation(ids)
@@ -211,11 +210,7 @@ def main():
         got = (fit_head(net, x, zt, torch.from_numpy(sub), xs, zs, best["lr"], 0, a.device) if best["recipe"] == "head"
                else fit_full(a.net, data, tr[sub], se, zs, best["lr"], 0, a.device))
         report["learning_curve"][f"{share:.2f}"] = judge(logits(critic({"recipe": best["recipe"], "state": got[1]}), data, ga, a.device))["vs_original"]
-    report["learning_curve"]["1.00"] = final["vs_original"]
-    report.update(chosen={"recipe": best["recipe"], "lr": best["lr"], "changed_tensors": len(changed), **final},
-                  gate_passed=bool(all(final[k]["ci95"][0] > 0 and final[k]["gain"] >= MIN_GAIN for k in ("vs_original", "vs_recalibrated"))
-                                   and final["mean_abs_dp"] >= MIN_DP))
-    save(out, a.out, critic_fit={k: v for k, v in report.items() if k != "runs"})
+    report["learning_curve"]["1.00"] = report[best["recipe"]]["vs_original"]
     a.report.write_text(json.dumps(report, indent=1) + "\n")
 
 

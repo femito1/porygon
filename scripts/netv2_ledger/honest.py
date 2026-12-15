@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import subprocess
@@ -58,14 +59,18 @@ def main():
     ap.add_argument("--no-search", action="store_true", help="the focal side plays the raw network too (a control)")
     ap.add_argument("--dump", type=Path, help="save the focal side's observation at every joint decision, with the game's final score")
     ap.add_argument("--leaf-net", type=Path, help="score the search's leaves with this network's value head (default: --net)")
+    ap.add_argument("--probe-net", type=Path, help="also score the same leaves with this critic and count the searched decisions it would change")
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    assert not (a.probe_net and a.minrep), "the probe does not follow replacement copies"
     net = load(a.net, a.device)
     net.eval()
     leaf = load(a.leaf_net, a.device).eval() if a.leaf_net else net
-    assert bool(getattr(leaf, "own_tera_visible", False)) == bool(getattr(net, "own_tera_visible", False))
+    probe = load(a.probe_net, a.device).eval() if a.probe_net else None
+    assert len({bool(getattr(n, "own_tera_visible", False)) for n in (net, leaf, probe) if n is not None}) == 1
+    sha = {k: p and hashlib.sha256(p.read_bytes()).hexdigest() for k, p in (("net", a.net), ("leaf", a.leaf_net or a.net), ("probe", a.probe_net))}
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -77,7 +82,7 @@ def main():
         def emit(r):
             print(json.dumps(r, allow_nan=False), file=out, flush=True)
 
-        emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}})
+        emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": sha})
         for start in range(0, a.pairs, a.batch):
             focal, states = {}, []
             for p in range(start, min(a.pairs, start + a.batch)):
@@ -87,8 +92,8 @@ def main():
                     states.append({"id": i, "seed": words(a.seed, 0, p, 3 + seat),
                                    "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]})
             gens = {i: rng(a.seed, 1, *map(int, i.split(":"))) for i in focal}
-            # searched, changed, claimed, branched, min != mean choice, menu lost a candidate, decisions with a menu
-            stats = {i: [0, 0, 0.0, 0, 0, 0, 0] for i in focal}
+            # searched, changed, claimed, branched, min != mean choice, menu lost a candidate, decisions with a menu, probe would differ
+            stats = {i: [0, 0, 0.0, 0, 0, 0, 0, 0] for i in focal}
             states, step = host.call("new", batch=states), 0
             while states:
                 for s in states:
@@ -103,7 +108,7 @@ def main():
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"], "score": z, "searched": stats[s["id"]][0],
                               "changed": stats[s["id"]][1], "claimed": round(stats[s["id"]][2], 4),
                               "branched": stats[s["id"]][3], "minflip": stats[s["id"]][4], "partial": stats[s["id"]][5],
-                              "menued": stats[s["id"]][6]})
+                              "menued": stats[s["id"]][6], "probe_flips": stats[s["id"]][7]})
                 states = [s for s in states if "decisions" in s]
                 if not states:
                     break
@@ -139,7 +144,7 @@ def main():
                                   "seed": words(a.seed, 3, *key, k), "worldSeed": words(a.seed, 5, *key, k),
                                   "replySeed": words(a.seed, 6, *key, k)}
                         forks += [{"id": f"{i}:{x}:{k}", "action": x, **common} for x, _ in menu]
-                values, tree = {}, {}
+                values, tree, pvalues = {}, {}, {}
                 for b in range(0, len(forks), 512):
                     part = forks[b:b + 512]
                     fgen = {f["id"]: rng(a.seed, 4, *map(int, f["id"].split(":")), step) for f in part}
@@ -188,6 +193,9 @@ def main():
                             for c, ev in zip(leaves, evaluate(leaf, host, [c["decisions"][0]["obs"] for c in leaves], a.device, a.temperature), strict=True):
                                 values[c["id"]] = ev[2]
                                 done.append(c["id"])
+                            if probe is not None:
+                                for c, ev in zip(leaves, evaluate(probe, host, [c["decisions"][0]["obs"] for c in leaves], a.device, a.temperature), strict=True):
+                                    pvalues[c["id"]] = ev[2]
                         if inner:
                             for c, ev in zip(inner, evaluate(net, host, [c["decisions"][0]["obs"] for c in inner], a.device, a.temperature), strict=True):
                                 go.append({"id": c["id"], "choices": [{"side": c["decisions"][0]["side"],
@@ -222,6 +230,9 @@ def main():
                     stats[i][3] += split
                     stats[i][4] += best != max(qmean, key=lambda x: qmean[x][0] + a.tau * np.log(qmean[x][1]))
                     old = chosen[i][seat]
+                    if probe is not None:  # same forks, same terminal scores, the other critic at the leaves
+                        qp = {x: float(np.mean([pvalues.get(f"{i}:{x}:{k}", values[f"{i}:{x}:{k}"]) for k in range(a.universes)])) for x in q}
+                        stats[i][7] += best != max(qp, key=lambda x: qp[x] + a.tau * np.log(q[x][1]))
                     stats[i][0] += 1
                     stats[i][1] += best != old
                     if old in q:
