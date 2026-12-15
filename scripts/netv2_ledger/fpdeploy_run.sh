@@ -27,15 +27,16 @@ play() {  # ARM BLOCK TRY
   out=$(ls -d "$OUTROOT"/*/ 2>/dev/null | head -1)
   # what else the match runs on (Foul Play, server, engine) must not have changed under it
   sha256sum --check --quiet "$D/RUNTIME.sha256" >> "$D/problems.txt" 2>&1 || { echo "the runtime changed during block $b $arm" >> "$D/problems.txt"; exit 1; }
-  [ -n "$out" ] && "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" block "$out" "$PAIRS" "$LANE $(hostname) K=$K" > "$D/logs/$run.json" 2>> "$D/logs/verdict.err"
+  [ -n "$out" ] && "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" block "$out" "$PAIRS" "$stamp" > "$D/logs/$run.json" 2>> "$D/logs/verdict.err"
   local rc=$?
   if ((rc == 0)); then cp "$D/logs/$run.json" "$D/claims/$b/.$arm" && mv "$D/claims/$b/.$arm" "$D/claims/$b/$arm.json" || return 1; else echo "$(date -u +%FT%TZ) block $b $arm try $try not valid" >> "$D/problems.txt"; fi
   return $rc
 }
 for ((b = 0; b < BLOCKS; b++)); do
   # a block's results live inside its claim: to release a dead lane's block, move claims/B to released/, and its results go with it
-  if mkdir "$D/claims/$b" 2>/dev/null; then echo "$LANE $(hostname) K=$K" > "$D/claims/$b/lane"; fi
-  [ "$(cat "$D/claims/$b/lane" 2>/dev/null)" = "$LANE $(hostname) K=$K" ] || continue  # another lane's block; a restarted lane keeps its own
+  if mkdir "$D/claims/$b" 2>/dev/null; then echo "$LANE $(hostname) K=$K claim=$(date +%s%N)-$RANDOM" > "$D/claims/$b/lane"; fi
+  stamp=$(cat "$D/claims/$b/lane" 2>/dev/null)  # every claim has its own id, and every result carries it
+  [ "${stamp% claim=*}" = "$LANE $(hostname) K=$K" ] || continue  # another lane's block; a restarted lane keeps its own
   if ((b % 2)); then order="old new"; else order="new old"; fi
   for arm in $order; do
     [ -s "$D/claims/$b/$arm.json" ] && continue  # a restarted lane goes on where it stopped
