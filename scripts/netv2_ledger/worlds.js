@@ -15,8 +15,10 @@ function draw(prng, weights) {
   return weights.length - 1;
 }
 
-function rebuildMoves(battle, p, moves) {
-  const old = new Map(p.baseMoveSlots.map(slot => [slot.id, slot]));
+function rebuildMoves(battle, p, moves, revealed) {
+  // Only publicly revealed moves keep their slot (PP, disabled flags); the rest start fresh.
+  const old = new Map(p.baseMoveSlots.filter(slot => revealed.has(slot.id) || (slot.id === 'hiddenpower' &&
+    [...revealed].some(r => r.startsWith('hiddenpower')))).map(slot => [slot.id, slot]));
   p.set.moves = moves.slice();
   p.baseMoveSlots = [];
   for (const id of moves) {
@@ -60,7 +62,7 @@ function resample(battle, t, opp, prng) {
     if (!e || !e.sets.length) continue;
     const sets = E.consistentRevealed(e.sets, v.revealed, v.ability, v.item, v.tera);
     const s = sets[draw(prng, sets.map(x => x.n))];
-    rebuildMoves(battle, p, s.moves);
+    rebuildMoves(battle, p, s.moves, new Set(v.revealed));
     if (v.ability === null && p.ability === p.baseAbility) {
       p.set.ability = s.ability;
       p.baseAbility = p.ability = toID(s.ability);
@@ -70,6 +72,7 @@ function resample(battle, t, opp, prng) {
       p.set.item = s.item;
       p.item = toID(s.item);
       p.itemState = battle.initEffectState({id: p.item, target: p});
+      if (p.volatiles['choicelock'] && !battle.dex.items.get(p.item).isChoice) p.removeVolatile('choicelock');
     }
     if (!p.terastallized && s.tera) {
       p.set.teraType = p.teraType = s.tera.charAt(0).toUpperCase() + s.tera.slice(1);
@@ -78,6 +81,10 @@ function resample(battle, t, opp, prng) {
     p.set.evs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.evs[i]]));
     p.set.ivs = Object.fromEntries(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map((k, i) => [k, s.ivs[i]]));
     restat(battle, p);
+    // HP: what the player sees is a percentage, not the exact value behind it
+    if (p.hp > 0 && mon.hpFraction !== undefined && mon.hpFraction !== null) {
+      p.hp = Math.max(1, Math.min(p.maxhp, Math.round(mon.hpFraction * p.maxhp)));
+    }
   }
   const hidden = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !seen.has(p));
   const taken = new Set([...seen].map(p => p.species.baseSpecies));
