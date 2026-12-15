@@ -71,6 +71,7 @@ def main():
                         errors += 1
                         emit({"kind": "error", **s})
                     elif "terminal" in s:
+                        errors += not s["terminal"]  # cut off by the host
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"]})
                 states = [s for s in states if "decisions" in s]
                 if not states:
@@ -88,7 +89,7 @@ def main():
                             value[i] = v
                 if jobs:
                     host.call("isave", batch=[{"id": i, "root": i, "focal": j[0]} for i, j in jobs.items()])
-                    kw = {"depth": LONG, "temp": a.temperature, "device": a.device, "limit": a.limit}
+                    kw = {"depth": LONG, "temp": a.temperature, "device": a.device, "limit": a.limit, "finish": True}
                     ends, true_ends = {}, {}
                     found = playouts(net, host, jobs, worlds=a.worlds, seed=a.seed, why=why, log=ends, **kw)
                     host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
@@ -105,11 +106,11 @@ def main():
                         bad = "worlds" if found[i] is None else "truth" if i in good and true[i] is None else None
                         if bad:
                             void[bad] += 1
-                            emit({"kind": "void", "id": i, "turn": turn, "v": round(value[i], 4), "why": bad, "prior": {x: round(p, 5) for x, p in menu}})
+                            emit({"kind": "void", "id": i, "turn": turn, "v": value[i], "why": bad, "ends": ends.get(i), "true_ends": true_ends.get(i), "prior": dict(menu)})
                             continue
                         roots += 1
-                        emit({"kind": "root", "id": i, "ends": ends[i], "true_ends": true_ends.get(i), **({"picks": picks[i]} if methods else {}), "turn": turn, "v": round(value[i], 4), "old": chosen[i][jobs[i][0]], "prior": {x: round(p, 5) for x, p in menu},
-                              "q": {x: found[i][x][:, keep].mean(0).round(6).tolist() for x, _ in menu} if methods else {x: found[i][x][:, keep].round(4).tolist() for x, _ in menu},
+                        emit({"kind": "root", "id": i, "ends": ends[i], "true_ends": true_ends.get(i), **({"picks": picks[i]} if methods else {}), "turn": turn, "v": value[i], "old": chosen[i][jobs[i][0]], "prior": dict(menu),
+                              "q": {x: found[i][x][:, keep].mean(0).tolist() for x, _ in menu} if methods else {x: found[i][x][:, keep].round(6).tolist() for x, _ in menu},
                               "truth": {x: (z[:, LONG - 1] * 2).round().astype(int).tolist() for x, z in true[i].items()} if i in good else None})  # 0 loss, 1 tie, 2 win
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])
                 step += 1

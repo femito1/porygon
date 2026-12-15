@@ -51,11 +51,12 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `real`: every world is the true battle (to judge a choice, never to make one).
-    `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
+    `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
+    `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
@@ -106,6 +107,9 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                 if "error" in s:
                     bad.add((r, k))
                     why[f"step {min(step, 1)}: {s['error'][:90]}"] += 1
+                elif finish and s.get("terminal") is False:
+                    bad.add((r, k))
+                    why["cut off: rounds"] += 1
                 elif "terminal" in s:
                     z = .5 if not s["terminal"] or s["winner"] not in SEATS else float(s["winner"] == SEATS[focal])
                     trail[s["id"]] += [z] * (depth - len(trail[s["id"]]))
@@ -124,6 +128,9 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                     go.setdefault(s["id"], []).append({"side": side, "action": x})
             for i in [i for i in go if len(trail[i]) >= depth]:
                 del go[i]
+                if finish:
+                    bad.add(split(i)[:2])
+                    why["cut off: turns"] += 1
                 drop.append({"id": i})
             if drop:
                 host.call("drop", batch=drop)

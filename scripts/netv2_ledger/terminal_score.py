@@ -15,8 +15,9 @@ for k in range(shards):
     if not f.exists():
         continue
     r = [json.loads(x) for x in f.open()]
-    assert r[0]["seed"] == str(seed + k) and r[0]["games"] == "25" and r[0]["worlds"] == r[0]["truth"] == "128" and r[0]["rate"] == str(RATE) and r[0]["sha"].startswith("363404a1"), f
-    if r[-1]["kind"] != "end" or r[-1]["errors"] or sum(x["kind"] == "game" for x in r) != 25:
+    want = {"seed": seed + k, "games": 25, "worlds": 128, "truth": 128, "rate": RATE, "min_prob": 0.01, "temperature": 0.5}
+    assert all(r[0][c] == str(v) for c, v in want.items()) and r[0]["sha"].startswith("363404a1"), f
+    if r[-1]["kind"] != "end" or r[-1]["errors"] or len({x["id"] for x in r if x["kind"] == "game"}) != 25:
         print("not counted:", f)
         continue
     H, confirm = r[0]["horizons"], r[0]["picks"] != "None"
@@ -41,25 +42,31 @@ for k in range(shards):
                           "t": {m: np.array(t) / 2 for m, t in (x["truth"] or {}).items()}, "moves": moves})
 n = len(games)
 at = np.array([games[r["game"]] for r in roots])
-weight = np.random.default_rng(0).multinomial(n, np.full(n, 1 / n), size=10_000)
 print(f"{info['shards']} of {shards} shards, {n} games, {len(roots)} roots, void {dict(void)}, {decisions / n:.1f} searched decisions per game; "
       f"{info['playouts']} playouts, {info['cut off']} cut off or failed, {info['refused first choices']} refused first choices\n{dict(why.most_common(8))}")
+
+
+def resample(total):
+    g = np.random.default_rng(0)  # the same games for every comparison
+    return np.concatenate([g.multinomial(n, np.full(n, 1 / n), size=500) @ total / n for _ in range(20)])
 
 
 def show(name, d, changed=None):
     """d: gain at each root. Points per game, with a 95% interval over games."""
     total = 100 * np.bincount(at, weights=d, minlength=n) / RATE
-    lo, hi = np.quantile(weight @ total / n, [.025, .975])
+    lo, hi = np.quantile(resample(total), [.025, .975])
     print(f"{name:20s} {total.mean():+6.2f} [{lo:+6.2f}, {hi:+6.2f}] points per game, standard error {total.std(ddof=1) / n ** .5:.2f} (one game: {total.std(ddof=1):.1f})"
           + ("" if changed is None else f"; other move at {100 * changed.mean():4.1f}% of roots, worth {100 * d[changed].mean() if changed.any() else 0:+.2f} each"))
-    return total.mean(), lo, hi
+    return total.mean(), lo, hi, total.std(ddof=1)
 
 
+assert void["truth"] <= .01 * len(roots), "too many roots without truth to count them as no gain"
 if confirm:
+    assert all(len(r["picks"]) == 2 for r in roots)
     for m in [m for m in roots[0]["picks"] if m != "BASE"]:
         pair = [(str(r["picks"][m]), str(r["picks"]["BASE"])) for r in roots]
         d = np.array([r["t"][a].mean() - r["t"][b].mean() if a != b else 0. for r, (a, b) in zip(roots, pair, strict=True)])
-        _, lo, hi = show(f"{m} - BASE", d, np.array([a != b for a, b in pair]))
+        _, lo, hi, _ = show(f"{m} - BASE", d, np.array([a != b for a, b in pair]))
         print("   ", ("GO to real games" if lo > 0 else "CLOSED" if hi < 1 else "OPEN") if info["shards"] >= .98 * shards else "NO VERDICT (98% of the shards needed)")
     sys.exit()
 
@@ -88,9 +95,10 @@ half = [np.array([[r["t"][m][s::2].mean() for m in r["moves"]] for s in (0, 1)])
 show("headroom - BASE", np.array([(b[a.argmax()] + a[b.argmax()]) / 2 for a, b in half]) - value["BASE"])
 print(f"the move does not matter (identical truth): {100 * np.mean([len({tuple(t) for t in r['t'].values()}) == 1 for r in roots]):.1f}% of roots")
 best = max((m for m in result if m not in ("BASE64", "END64")), key=lambda m: result[m][0])
-se = (result[best][2] - result[best][1]) / 3.92
-print(f"highest estimate: {best}. Games for a standard error of 0.36: {int(np.ceil(n * (se / .36) ** 2))}."
-      + (" Every upper bound is below +1: CLOSED." if max(r[2] for r in result.values()) < 1 else ""))
+need = int(np.ceil(result[best][3] ** 2 / .36 ** 2 / 25))
+print(f"highest estimate: {best}. Shards of 25 games for a standard error of 0.36: {need}" + ("" if need <= 1600 else f"; at the limit of 1600 it is {result[best][3] / 200:.2f}"))
+if info["shards"] < shards:
+    sys.exit("the pilot is not complete: no method is named")
 if len(sys.argv) > 4:
     unit = lambda j: [float(i == j) for i in range(len(H))]  # noqa: E731
     col = {"END": len(H) - 1, **{f"H{h}": j for j, h in enumerate(H) if h != "end"}}

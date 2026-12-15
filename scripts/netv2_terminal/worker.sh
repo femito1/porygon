@@ -12,7 +12,8 @@ work() {
     mkdir "$D/claims/$k" 2>/dev/null || continue
     for try in 1 2; do
       rm -f "$D/claims/${k:?}/out.jsonl"
-      if "$G/.venv/bin/python" -m scripts.netv2_ledger.terminal --net "$D/net.pt" --seed $((SEED + k)) --games 25 ${PICKS:+--picks "$D/$PICKS"} --device "$DEV" --out "$D/claims/$k/out.jsonl" 2> "$D/log/$k-$try.err"; then
+      if "$G/.venv/bin/python" -m scripts.netv2_ledger.terminal --net "$D/net.pt" --seed $((SEED + k)) --games 25 ${PICKS:+--picks "$D/$PICKS"} --device "$DEV" --out "$D/claims/$k/out.jsonl" 2> "$D/log/$k-$try.err" \
+          && tail -1 "$D/claims/$k/out.jsonl" | grep -q '"kind": "end", "errors": 0,' && [ "$(grep -c '"kind": "game"' "$D/claims/$k/out.jsonl")" = 25 ]; then
         mv "$D/claims/$k/out.jsonl" "$D/done/$k.jsonl"; bad=0; break
       fi
       echo "$(date -uIs) $HOST shard $k try $try failed: $(grep -v '^ ' "$D/log/$k-$try.err" | tail -1 | cut -c1-200)" >> "$D/problems.txt"; [ $try = 2 ] && bad=$((bad + 1))

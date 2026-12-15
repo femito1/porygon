@@ -52,7 +52,9 @@ function parseStream(stream, dex) {
   const S = {turn: 0, afterUpkeep: false, uses: new Map(), last: new Map(), since: new Map(), starts: new Map(), weather: null,
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
     active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
-    slots: new Map(), transformed: new Set()};  // slots: 'p1|wish' -> who set it and when
+    slots: new Map(), transformed: new Set(),  // slots: 'p1|wish' -> who set it and when
+    trapper: new Map()};  // trapped Pokemon -> who traps it, until that one leaves the field
+  const leaves = w => { for (const [v, by] of [...S.trapper]) if (by === w) S.trapper.delete(v); };
   const who = id => id.slice(0, 2) + ': ' + id.slice(id.indexOf(':') + 2);  // 'p1a: Name' -> 'p1: Name'
   const add = (m, k, v = 1) => m.set(k, (m.get(k) || 0) + v);
   for (const chunk of stream) {
@@ -68,6 +70,7 @@ function parseStream(stream, dex) {
           break;
         case 'switch': case 'drag': {
           const w = who(e[2]);
+          leaves(S.active.get(w.slice(0, 2))); S.trapper.delete(w);
           S.active.set(w.slice(0, 2), w); S.transformed.delete(w);
           if (S.tox.has(w)) S.tox.set(w, 0);
           S.since.set(w, at); S.moved.set(w, 0); S.last.delete(w); S.lostItem.delete(w); S.types.delete(w);
@@ -103,6 +106,7 @@ function parseStream(stream, dex) {
           if (from) S.slots.delete(e[2].slice(0, 2) + '|' + toID(from.slice(13)));
           break;
         }
+        case 'faint': leaves(who(e[2])); break;
         case '-transform': S.transformed.add(who(e[2])); break;
         case '-damage':
           if (e.includes('[from] psn') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
@@ -124,6 +128,7 @@ function parseStream(stream, dex) {
         case '-activate': {
           const w = who(e[2]);
           if (toID(e[3]) === 'confusion' && S.conf.has(w)) S.conf.set(w, S.conf.get(w) + 1);
+          if (toID(e[3]) === 'trapped' || TRAP_IDS.has(toID(e[3].replace('move: ', '')))) S.trapper.set(w, S.active.get(w.startsWith('p1') ? 'p2' : 'p1'));
           if (TRAP_IDS.has(toID(e[3].replace('move: ', '')))) S.starts.set(w + '|' + toID(e[3].replace('move: ', '')), at);
           break;
         }
@@ -271,6 +276,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
       continue;
     }
     const foe = side.foe.active[0];
+    if ((TRAPS.has(eff) || eff === 'TRAPPED') && !S.trapper.has(w)) continue;  // who trapped it has left: the trap is over
     if (TRAPS.has(eff)) {
       const passed = elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn), left = [5, 6].filter(x => x > passed);  // it lasts 5 or 6 turns
       p.volatiles['partiallytrapped'] = battle.initEffectState({id: 'partiallytrapped', target: p, source: foe, sourceSlot: foe.getSlot(),
@@ -357,7 +363,7 @@ function pendingSlots(battle, S, turn) {
     if (!source) no('who set ' + id);
     if ((id === 'wish' && turn > used + 1) || (id === 'futuremove' && turn > used + 2)) continue;  // over, with nobody there to show it
     if ((id === 'healingwish' || id === 'lunardance') && !source.fainted) continue;  // it failed
-    const st = side.slotConditions[0][id] = battle.initEffectState({id, target: side, source, sourceSlot: source.getSlot(), isSlotCondition: true});
+    const st = side.slotConditions[0][id] = battle.initEffectState({id, target: side, source, sourceSlot: source.side.id + 'a', isSlotCondition: true});  // the slot it was used from: by now the user may sit on the bench
     if (id === 'wish') Object.assign(st, {hp: source.maxhp / 2, startingTurn: used - 1});
     if (id === 'futuremove') {
       const mv = battle.dex.moves.get(move);

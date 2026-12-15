@@ -14,7 +14,7 @@ E.setOwnTeraVisible(true);
 const tally = new Map(), shown = new Map(), bump = k => tally.set(k, (tally.get(k) || 0) + 1);
 const legal = t => { const m = new Uint8Array(E.nActions(9)); E.actionMask(t, m); return Array.from(m.keys()).filter(a => m[a]); };
 const view = t => { const obs = E.allocate(E.fields(9), 1); E.encodeFields(t, obs, 0); return Buffer.concat(E.fields(9).map(([n]) => Buffer.from(obs[n].buffer, obs[n].byteOffset, obs[n].byteLength))); };
-const clean = s => s.split('\n').filter(l => l && !l.startsWith('|t:|') && !l.startsWith('|debug|') && l !== '|').join('\n');
+const clean = s => s.split('\n').filter(l => l && !l.startsWith('|t:|') && !l.startsWith('|debug|') && l !== '|' && !/^\|detailschange\|.*\[silent\]$/.test(l)).join('\n');
 let steps = 0, tPS = 0, tRS = 0;
 const now = () => Number(process.hrtime.bigint()) / 1e3;
 

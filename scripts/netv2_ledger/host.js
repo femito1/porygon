@@ -148,7 +148,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     trackers[saved.focal] = run.trackers[saved.focal];
     trackers[opp] = t;
     const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
-    return {id, sampled: true, obs};
+    return {id, sampled: true, obs, refused};
   }
   if (op === 'hfork') {
     const saved = roots.get(root);
