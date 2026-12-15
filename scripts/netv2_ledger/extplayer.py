@@ -33,7 +33,7 @@ class HonestSearcher:
         self.proc = subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.host = Host(self.proc, bool(getattr(net, "own_tera_visible", False)))
-        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0}
+        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0}
 
     def decide(self, stream, focal, username) -> str:
         self.n += 1
@@ -130,7 +130,7 @@ class HonestPlayer(Player):
         try:
             choice = await asyncio.to_thread(self.searcher.decide, stream, focal, self.username)
         except Exception as e:  # noqa: BLE001 - never stall the battle timer
-            self.stats["crashes"] = self.stats.get("crashes", 0) + 1
+            self.stats["crashes"] += 1
             print(f"honest search crashed in {battle.battle_tag}: {e!r}", flush=True)
             return self.choose_random_move(battle)
         return RawOrder(choice)
