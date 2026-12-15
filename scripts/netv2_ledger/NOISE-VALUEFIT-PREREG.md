@@ -47,4 +47,4 @@ SHELVE playouts-inside-training if both upper bounds are below +1.5. OPEN otherw
 OPEN, under the same rule, and is not started by this registration. **Completeness:** every worker's exit status is checked, and every shard must carry
 its seed and an end record. A pair counts only with one game per seat (`check_complete.py`). If any arm has fewer than 98% of its pairs complete, no
 verdict is given. Paired contrasts and each arm's score use only pairs with exactly one game per seat (compare.py), complete in both arms. Reported alongside: the share
-of searched decisions in which some candidate went unscored (`partial`, e.g. a switch rejected as trapped in some world). Forecasts: Codex +1 (R9); Claude +0.5.
+of decisions with a menu (at least two candidates) in which some candidate went unscored (`partial` over `menued`, e.g. a switch rejected as trapped in some world). Forecasts: Codex +1 (R9); Claude +0.5.

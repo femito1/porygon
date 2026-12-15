@@ -45,6 +45,10 @@ for arm in orig fits fitr; do
   "$PY" scripts/netv2_ledger/check_complete.py "$D" $arm 16 40 8266800 > "$D/$arm.check"
   "$PY" scripts/netv2_ledger/oracle_analyse.py "$S/$arm"{0..15}.jsonl > "$D/$arm-stats.json"
   SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:$arm" > "$D/$arm.json"
+  # partial share: decisions with a menu in which some candidate went unscored, over all decisions with a menu
+  "$PY" -c 'import json, sys; g = [json.loads(l) for f in sys.argv[1:] for l in open(f)]; g = [r for r in g if r["kind"] == "game"]
+m = sum(r["menued"] for r in g); print(json.dumps({"partial": sum(r["partial"] for r in g), "menued": m, "share": sum(r["partial"] for r in g) / max(m, 1)}))' \
+    "$S/$arm"{0..15}.jsonl > "$D/$arm-partial.json"
 done
 SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:fits" "$D:orig" > "$D/fits-vs-orig.json"
 SHARDS=16 "$PY" scripts/netv2_ledger/compare.py "$D:fits" "$D:fitr" > "$D/fits-vs-fitr.json"

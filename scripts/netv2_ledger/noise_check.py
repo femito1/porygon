@@ -53,7 +53,7 @@ for _ in range(1000):
 out = {"roots_a": na, "roots_b": nb, "matched": len(keys), "diverged": len(diverged), "match_rate": round(len(keys) / max(na, nb), 4),
        "advantage_corr": None if np.isnan(r) else round(r, 4),
        "advantage_corr_ci95_by_game": None if np.isnan(boot).any() else [round(float(q), 4) for q in np.percentile(boot, [2.5, 97.5])],
-       "argmax_agree": round(float(np.mean(agree)), 4), "argmax_agree_when_search_moves": round(float(np.mean(agree_moved)), 4),
+       "argmax_agree": round(float(np.mean(agree)), 4), "argmax_agree_when_search_moves": round(float(np.mean(agree_moved)), 4) if agree_moved else None,
        "worlds_for_reliability_0.8": round(16 * 4 * (1 - r) / r, 1) if r > 0 else None,
        "verdict": "VOID" if np.isnan(r) else "NOISE-DOMINATED" if r < 0.5 else "RELIABLE" if r >= 0.8 else "MIXED"}
 P = np.stack([a[k]["prior"] for k in keys])

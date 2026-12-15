@@ -84,7 +84,8 @@ def main():
                     states.append({"id": i, "seed": words(a.seed, 0, p, 3 + seat),
                                    "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]})
             gens = {i: rng(a.seed, 1, *map(int, i.split(":"))) for i in focal}
-            stats = {i: [0, 0, 0.0, 0, 0, 0] for i in focal}  # searched, changed, claimed, branched, min != mean choice, menu lost a candidate
+            # searched, changed, claimed, branched, min != mean choice, menu lost a candidate, decisions with a menu
+            stats = {i: [0, 0, 0.0, 0, 0, 0, 0] for i in focal}
             states, step = host.call("new", batch=states), 0
             while states:
                 for s in states:
@@ -98,7 +99,8 @@ def main():
                             dump["z"][r] = z
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"], "score": z, "searched": stats[s["id"]][0],
                               "changed": stats[s["id"]][1], "claimed": round(stats[s["id"]][2], 4),
-                              "branched": stats[s["id"]][3], "minflip": stats[s["id"]][4], "partial": stats[s["id"]][5]})
+                              "branched": stats[s["id"]][3], "minflip": stats[s["id"]][4], "partial": stats[s["id"]][5],
+                              "menued": stats[s["id"]][6]})
                 states = [s for s in states if "decisions" in s]
                 if not states:
                     break
@@ -208,6 +210,7 @@ def main():
                             qmean[x] = (float(np.mean([worth(n, np.mean) for n in ids])), prior)
                             split = split or any(n in tree for n in ids)
                     stats[i][5] += len(q) < len(menu)
+                    stats[i][6] += 1
                     if len(q) < 2:
                         continue
                     seat = focal[i]
