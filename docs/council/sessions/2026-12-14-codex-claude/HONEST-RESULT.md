@@ -21,3 +21,11 @@ a true unrevealed move, and choice locks carried over from the true state. The o
 other opponents, Foul Play above all, is not measured yet. The searcher took about 17 searched decisions per game, at roughly 60 one-turn forks each.
 
 Evidence: [evidence/honest](evidence/honest), [evidence/oracle](evidence/oracle). Comparison script: `scripts/netv2_ledger/compare.py`.
+
+## Rebuilt from the player's stream alone (IMPORT-PREREG.md), 2026-12-15
+
+The same search, with every fork rebuilt from the focal player's message stream by `importer.js` (no simulator state behind it), on the
+same 160 team pairs: **63.44% [58.54, 68.33]**, paired difference from HONEST **0.00 [−4.26, +4.26]**. PRIZE, and the importer is fit for
+play against outside opponents under the registered rule. 71 of 242,304 forks failed (repeated move rejections) and 1,952 (0.8%) were dropped because no
+consistent world could be drawn. Codex's audit (rounds/R8-codex.md) found no leak in the search path. Its fidelity fixes 1 to 3 (own stat spreads, legality after the draw, toxic and sleep
+counters) went into importer v2 after this run.
