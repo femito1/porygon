@@ -8,13 +8,19 @@ trap 'rc=$?; ((rc)) && echo "FAILED exit $rc" > "$D/STATUS"' EXIT
 cd "$D" && sha256sum --check --quiet REGISTRATION.sha256 RUNTIME.sha256 || exit 1
 export HC=$D/code TMPDIR; TMPDIR=$(mktemp -d /tmp/fpd.XXXX)
 export PYTHONPATH="$D/code/scripts/netv2_ledger:$D/code/scripts/netv2_resume_20261214:$D/code/scripts/research"
+PORT=$((52000 + (SLURM_JOB_ID % 800) * 16 + 8))  # as fp9_deploy.sbatch
 mkdir -p "$D/blocks" "$D/runs" "$D/logs"
 play() {  # ARM BLOCK TRY
   local arm=$1 b=$2 try=$3 out
   echo "PLAYING block $b $arm (try $try)" > "$D/STATUS"
   export OUTROOT=$D/runs/$arm-$b-$try; rm -rf "$OUTROOT"; mkdir -p "$OUTROOT"
-  (cd "$N" && SLURM_SUBMIT_DIR=$N bash "$D/code/scripts/netv2_ledger/fp9_deploy.sbatch" "$D/$arm.pt" $((2 * PAIRS)) --gen 9 --seed $((SEED0 + b)) \
+  (cd "$N" && SLURM_SUBMIT_DIR=$N timeout -k 120 "${TRY_S:-14400}" bash "$D/code/scripts/netv2_ledger/fp9_deploy.sbatch" "$D/$arm.pt" $((2 * PAIRS)) --gen 9 --seed $((SEED0 + b)) \
     --k "$K" --fp-iters 200000 --temperature 0.5) > "$D/logs/$arm-$b-$try.log" 2>&1 < /dev/null
+  local done_rc=$?
+  if ((done_rc == 124 || done_rc == 137)); then  # over its time limit (a block takes about 1.6 hours): make sure that nothing of it is left
+    echo "$(date -u +%FT%TZ) block $b $arm try $try killed at its time limit" >> "$D/problems.txt"
+    pkill -KILL -u "$USER" -f "^node pokemon-showdown start --skip-build --no-security $PORT\$"; pkill -KILL -u "$USER" -f "run.py --websocket-uri ws://localhost:$PORT/"; sleep 5
+  fi
   out=$(ls -d "$OUTROOT"/*/ 2>/dev/null | head -1)
   # what else the match runs on (Foul Play, server, engine) must not have changed under it
   sha256sum --check --quiet "$D/RUNTIME.sha256" >> "$D/problems.txt" 2>&1 || { echo "the runtime changed during block $b $arm" >> "$D/problems.txt"; exit 1; }
@@ -32,4 +38,4 @@ for ((b = 0; b < BLOCKS; b++)); do
 done
 "$PY" "$D/code/scripts/netv2_ledger/fpdeploy_verdict.py" decide "$D" "$BLOCKS" "$PAIRS" > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json" || exit 1
 rm -rf "$TMPDIR"
-echo COMPLETE > "$D/STATUS"
+if grep -q '"decision": "NONE YET' "$D/DECISION.json"; then echo "WAITING: some blocks have no valid result" > "$D/STATUS"; else echo COMPLETE > "$D/STATUS"; fi

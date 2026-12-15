@@ -31,11 +31,13 @@ all arms on the same teams. Last night's paired spread (0.32 per pair) gives a 9
 - **ADOPT** if the lower bound is above 0.
 - **SHELVE** training the critic on search outcomes if the lower bound is at or below 0 and the upper bound is below +1.5.
 - **OPEN** otherwise.
+A pair that is missing in either arm could hide a difference, so ADOPT must also hold when every missing pair of the 5,120 counts as 0 for S and 1 for ORIG, and SHELVE when
+it counts the other way round. If not, the result is OPEN.
 S − R, secondary: the gain is due to search games, rather than to any new outcomes, only if its lower bound is above 0. R − ORIG is reported.
 
 **Completeness.** As in NOISE-VALUEFIT-PREREG.md: own seed, end record, one game per seat, at least 98% of pairs in every arm and data set, else no
 verdict. Each shard is checked before it counts (`shard_ok.py`): seed, networks by hash, mode, end record, one game per seat, at least 95% of its pairs, and a dump that
 agrees with its scores. A shard that fails is played once more with the same seed. A dead worker's shard is freed after 4 hours, once. A
-shard's results and dump are committed together, by one rename, and every later step reads only the list of committed shards, fixed when the phase closes. The rule is applied
-to unrounded bounds (`vf2_decide.py`), on at least 96% of the planned pairs in common. Forecasts (Claude): 80% that a critic
+shard's results and dump are committed together, by one rename, and never change after it. Every later step reads only the list of committed shards, fixed once when the phase ends. The rule is applied
+to unrounded bounds (`vf2_decide.py`). Forecasts (Claude): 80% that a critic
 is able; then S − ORIG +0.5.

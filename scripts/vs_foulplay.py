@@ -287,6 +287,7 @@ async def series(player, opp: str, args, out) -> dict[str, int]:
         TIMINGS.append(timing)
         rec = {"opponent": opp, "player": player.username, "a": player.username, "spec_a": args.spec, "status": status,
                "battle": battle and battle.battle_tag, "turns": battle and battle.turn,
+               "outcome": battle and (None if not battle.finished else "win" if battle.won else "tie" if battle.won is None else "loss"),
                "end": battle and queries.ends.get(battle.battle_tag, "played"),  # anything else: not decided on the board
                **{k: round(v, 3) if isinstance(v, float) else v for k, v in timing.items()},
                "popups": len(queries.popups)}

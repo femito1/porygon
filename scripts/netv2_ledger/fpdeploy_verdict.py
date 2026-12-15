@@ -5,6 +5,7 @@ import json
 import math
 import statistics
 import sys
+import tempfile
 from pathlib import Path
 
 import fp_verdict
@@ -14,9 +15,15 @@ MIN_SHARE, MARGIN = 0.95, 0.03
 
 def block(run, pairs):
     fp_verdict.MIN_PAIRS = math.ceil(MIN_SHARE * pairs)
-    a = fp_verdict.arm(run, pairs)
     logs, battles = json.loads((run / "crashes.json").read_text()), fp_verdict.rows(run / "battles.jsonl")
     results = fp_verdict.rows(run / "results.jsonl")
+    with tempfile.TemporaryDirectory() as t:  # a game our client gave up is audited by its outcome like any other; its "end" keeps it out of the played ones
+        for f in run.iterdir():
+            if f.name != "results.jsonl":
+                (Path(t) / f.name).symlink_to(f.resolve())
+        fixed = [r | {"status": r["outcome"]} if r["status"] == "timeout" and r.get("outcome") and r["end"] != "played" else r for r in results]
+        (Path(t) / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in fixed))
+        a = fp_verdict.arm(Path(t), pairs)
     ours = {fp_verdict.norm(r["player"]) for r in results if r.get("player")}
     ends = {r["battle"]: r["end"] for r in results if r.get("battle")}
     finished = set(logs["finished"])

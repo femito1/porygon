@@ -16,7 +16,7 @@ pair**, where each game that was not played or never finished goes against it, o
 
 **Blocks.** A block is valid with at least 95% of its pairs complete, server and client agreeing on every battle, swapped teams, a passed iteration check, and every
 crash placed in a battle or between battles. An invalid block is replayed with the same seed, at most twice, and that is decided without looking at the score. All
-replays are reported. There is no decision until all 8 blocks are valid in both arms: if one still is not, the cause is found first and the lane goes on from there.
+replays are reported. A try is stopped after 4 hours (a block takes about 1.6). Every exit of Foul Play is logged by the launcher. There is no decision until all 8 blocks are valid in both arms: if one still is not, the cause is found first and the lane goes on from there.
 
 **Decision** (`fpdeploy_verdict.py`), on the paired difference new − old, 95%:
 - **PROMOTE** if the lower bound is above −3 (less than 3 points worse here, and already better head to head) **and** it still is in the worst case for the new network.

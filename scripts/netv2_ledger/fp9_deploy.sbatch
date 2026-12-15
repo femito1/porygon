@@ -63,7 +63,7 @@ for ((i = 0; i < K; i++)); do
   (cd "$FP" && while true; do PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$FP_PYTHONPATH" "$FP_VENV"/bin/python "$WRAP" --iters-per-s "$FP_ITERS" run.py \
      --websocket-uri "ws://localhost:$PORT/showdown/websocket" --ps-username "fp${SLURM_JOB_ID}x$i" \
      --bot-mode accept_challenge --pokemon-format "$FORMAT" --search-time-ms 1000 --search-parallelism "$FP_PAR" \
-     --run-count 1000000 --log-level INFO || true; echo "restarting"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
+     --run-count 1000000 --log-level INFO && rc=0 || rc=$?; echo; echo "FOUL PLAY EXIT $rc"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
   LOOPS+=($!)
 done
 for ((i = 0; i < K; i++)); do  # importing on a slow shared disk can take minutes

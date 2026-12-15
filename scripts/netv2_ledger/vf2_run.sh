@@ -8,9 +8,9 @@ cd "$D"; sha256sum --check --quiet REGISTRATION.sha256 RUNTIME.sha256
 export PYTHONPATH="$D/code/src:$D/code" OMP_NUM_THREADS=2
 cd code
 read -r DS DP D0 PS PP P0 MS MP M0 <<< "${VF2_SIZES:-100 100 8267000 32 20 8267100 64 80 8267200}"  # as in vf2_tasks.py
-phase() {  # PHASE: open it, wait for every task, close it, and link the committed shards into PHASE-ok/, the only place they are read from
+phase() {  # PHASE: open it, wait for every task, and freeze the list of committed shards as PHASE-ok/, the only place they are read from
   local n last=-1 since=$SECONDS t; n=$(wc -l < "$D/tasks/$1.txt")
-  [ -e "$D/CLOSED-$1" ] && return
+  [ -e "$D/$1-ok" ] && return
   touch "$D/GO-$1"
   while :; do
     local ok=0 bad=0
@@ -28,10 +28,11 @@ phase() {  # PHASE: open it, wait for every task, close it, and link the committ
     fi
     sleep 60
   done
-  touch "$D/CLOSED-$1"; sleep 30  # a commit under way ends before the list is made
-  mkdir -p "$D/$1-ok"
-  while read -r t _; do if [ -d "$D/$1/$t" ] && [ ! -e "$D/failed/$t" ]; then ln -sf "$D/$1/$t/"* "$D/$1-ok/"; fi; done < "$D/tasks/$1.txt"
-  (cd "$D/$1-ok" && sha256sum *) > "$D/$1-ok.sha256"
+  # built aside and renamed: the list is complete or absent, also after a restart; a shard committed later is not in it and is never read
+  local list; list=$(mktemp -d "$D/parts/list.XXXXXX")
+  while read -r t _; do if [ -d "$D/$1/$t" ]; then ln -s "$D/$1/$t/"* "$list/"; fi; done < "$D/tasks/$1.txt"
+  (cd "$list" && sha256sum *) > "$D/$1-ok.sha256"
+  mv -T "$list" "$D/$1-ok"
 }
 phase data
 "$PY" $L/check_complete.py "$D/data-ok" dataS "$DS" "$DP" "$D0" > "$D/data-S.check"
@@ -53,5 +54,5 @@ for arm in orig S R; do
   "$PY" $L/check_complete.py "$D/match-ok" $arm "$MS" "$MP" "$M0" > "$D/$arm.check"
   "$PY" $L/compare.py "$D/match-ok:$arm" > "$D/$arm.json"
 done
-"$PY" $L/vf2_decide.py "$D/match-ok" $((MS * MP)) > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json"
+"$PY" $L/vf2_decide.py "$D/match-ok" "$MS" "$MP" > "$D/.decision" && mv "$D/.decision" "$D/DECISION.json"
 echo COMPLETE > "$D/STATUS"

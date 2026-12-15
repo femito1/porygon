@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # bash vf2_worker.sh DIR N : N workers on this node, taking tasks from DIR/tasks/{data,probe,match}.txt until the lane ends (VALUEFIT2-PREREG.md).
 # A task is one line "NAME SEED PAIRS ARGS...". mkdir claims/NAME is the lock. A finished shard is copied whole to parts/ and committed by one rename
-# to PHASE/NAME, so results and dump always come from the same try, only the first commit counts, and nothing is committed to a closed phase. One
+# to PHASE/NAME, so results and dump always come from the same try and a committed shard never changes: a second commit fails. Any checked shard of a
+# task is as good as another (same seed, same networks), so a commit by a worker that has lost its claim is harmless. One
 # try may run 3 hours (then it is killed) and renews the claim; the coordinator frees a claim after 4, so a dead worker's task is taken up again.
 set -uo pipefail
 ulimit -Su hard
@@ -32,7 +33,7 @@ one() {  # PHASE NAME SEED PAIRS ARGS... ; each try works in a fresh directory o
     "$PY" scripts/netv2_ledger/shard_ok.py "$D" "$w/$name.jsonl" "$seed" "$pairs" "$@" &&
     mkdir "$part" && gzip -nc "$w/$name.jsonl" > "$part/$name.jsonl.gz" &&
     { [ ! -e "$w/$name.npz" ] || cp "$w/$name.npz" "$part/"; } &&
-    mine "$name" && [ ! -e "$D/CLOSED-$phase" ] && mv -T "$part" "$D/$phase/$name"; } 2> "$w/err" < /dev/null
+    mv -T "$part" "$D/$phase/$name"; } 2> "$w/err" < /dev/null
   rc=$?
   if ((rc)); then { echo "$(date -u +%FT%TZ) $(hostname) $name exit $rc"; tail -n 5 "$w/err"; } >> "$D/problems.txt"; fi
   rm -rf "${w:?}"
@@ -45,7 +46,7 @@ loop() {
     open=1
     while ((open)); do  # again over the list until every task has ended: a freed claim may come back
       open=0
-      [ -e "$D/CLOSED-$phase" ] && break
+      [ -e "$D/$phase-ok" ] && break
       while read -r line; do
         name=${line%% *}
         if [ -d "$D/$phase/$name" ] || [ -e "$D/failed/$name" ]; then continue; fi
