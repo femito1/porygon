@@ -19,6 +19,7 @@ def main():
     ap.add_argument("--base", type=Path, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--pairs", type=int, required=True)
+    ap.add_argument("--offset", type=int, default=0)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -27,8 +28,8 @@ def main():
     with a.out.open("x") as out, subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
         host = Host(proc, bool(getattr(nets[0], "own_tera_visible", False)))
-        for start in range(0, a.pairs, a.batch):
-            ids = [f"{p}:{c}" for p in range(start, min(a.pairs, start + a.batch)) for c in (0, 1)]  # c = candidate's seat
+        for start in range(a.offset, a.offset + a.pairs, a.batch):
+            ids = [f"{p}:{c}" for p in range(start, min(a.offset + a.pairs, start + a.batch)) for c in (0, 1)]  # c = candidate's seat
             step = 0
             states = host.call("new", batch=[{"id": i, "seed": words(a.seed, 0, int(i.split(":")[0]), 3),
                                               "teamSeeds": [words(a.seed, 0, int(i.split(":")[0]), 1), words(a.seed, 0, int(i.split(":")[0]), 2)]} for i in ids])
