@@ -71,7 +71,7 @@ fn volatile(dex: &Dex, me: SideId, m: &mut PokemonState, v: &Json) -> R<()> {
         "syrupbomb" => { c.syrup_bomb = d; c.syrup_bomb_by = by; V::SYRUP_BOMB }
         "gastroacid" => V::GASTRO_ACID,
         "smackdown" => V::SMACK_DOWN,
-        "trapped" => { c.trapped_by = by; V::TRAPPED }
+        "trapped" => { c.trapped_by = if flag(v, "self") { (me, 0) } else { by }; V::TRAPPED }
         "mustrecharge" => { c.must_recharge = d; V::MUST_RECHARGE }
         "flashfire" => V::FLASH_FIRE,
         "destinybond" => V::DESTINY_BOND,
@@ -122,7 +122,7 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
     };
     let species = dex.species_by_name(text(j, "species")).ok_or("species")?;
     if species != m.species { return Err(format!("forme {}", text(j, "species"))); }
-    if text(j, "baseAbility") == "shieldsdown" { return Err("Shields Down".into()); } // its forme is not the one the set names
+    if matches!(text(j, "baseAbility"), "shieldsdown" | "gulpmissile") { return Err(format!("forme of {}", text(j, "baseAbility"))); } // not the forme the set names
     m.set_stats = stats("setStats", num(j, "maxhp") as u16)?;
     m.stats = stats("stats", num(j, "maxhp") as u16)?;
     m.hp = num(j, "hp") as u16;
@@ -178,12 +178,20 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
         a.unnerved = flag(s, "unnerved");
         a.fallen = num(s, "fallen") as u8;
         a.busted = flag(s, "busted");
-        a.slow_start = num(s, "counter") as u8;
+        a.slow_start = if text(s, "berry").is_empty() { num(s, "counter") as u8 } else { 0 };
+        a.seek = flag(s, "seek");
+        if !text(s, "berry").is_empty() {
+            a.cud_chew_berry = Some(dex.item_by_name(text(s, "berry")).ok_or("berry")?);
+            a.cud_chew_counter = num(s, "berryCounter") as u8;
+        }
         a.type_changed = flag(s, "typeChanged");
         a.gluttony = flag(s, "gluttony");
         a.embodied = flag(s, "embodied");
         a.choice_lock = match text(s, "choiceLock") { "" => None, x => Some(move_id(dex, x)?) };
     }
+    m.volatile_counters.move_last_turn = match text(j, "lastResult") {
+        "true" => MoveResult::Succeeded, "false" => MoveResult::Failed, "null" => MoveResult::Null, _ => MoveResult::Undefined,
+    };
     if !list(j, "types").is_empty() {
         let t = types(list(j, "types"))?;
         m.volatile_counters.types = Some(t);

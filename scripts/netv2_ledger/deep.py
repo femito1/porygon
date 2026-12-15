@@ -51,10 +51,11 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
-    real battle. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
+    real battle. `real`: every world is the true battle (to judge a choice, never to make one).
+    `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
@@ -70,7 +71,8 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         groups.append(roots)
     for group in groups:
         made = host.call("world", batch=[{"id": f"{r}@{k}", "root": r, "seed": words(seed, 3, *jobs[r][2], k),
-                                          "worldSeed": words(seed, 5, *jobs[r][2], k)} for r in group for k in range(worlds)])
+                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {})} for r in group for k in range(worlds)])
+        why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
         why.update("world: " + (w.get("error") or w.get("reason"))[:90] for w in made if not w.get("sampled"))
         made = [w for w in made if w.get("sampled")]
         forks = []
@@ -97,6 +99,10 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
             for s in states:
                 r, k, _ = split(s["id"])
                 focal = jobs[r][0]
+                if log is not None:
+                    tell = log.setdefault(r, {x: [0, 0] for x, _ in jobs[r][1]})[split(s["id"])[2]]
+                    tell[0] += bool(s.get("terminal"))
+                    tell[1] += step == 0 and focal in (s.get("rejected") or ())
                 if "error" in s:
                     bad.add((r, k))
                     why[f"step {min(step, 1)}: {s['error'][:90]}"] += 1

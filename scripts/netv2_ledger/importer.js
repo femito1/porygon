@@ -30,6 +30,7 @@ const VOL = {
 };
 const TRAPS = new Set(['PARTIALLY_TRAPPED', 'BIND', 'WRAP', 'FIRE_SPIN', 'WHIRLPOOL', 'SAND_TOMB', 'MAGMA_STORM', 'INFESTATION', 'CLAMP',
   'SNAP_TRAP', 'THUNDER_CAGE']);
+const TRAP_IDS = new Set([...TRAPS].map(toID));
 // informational or ended by the turn boundary
 const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RAGE_POWDER', 'HELPING_HAND', 'MAGIC_COAT', 'SNATCH',
   'QUASH', 'INSTRUCT', 'FEINT', 'CELEBRATE', 'SPOTLIGHT', 'POWDER', 'ELECTRIFY', 'CRAFTY_SHIELD', 'MAT_BLOCK', 'QUICK_GUARD', 'WIDE_GUARD',
@@ -123,6 +124,7 @@ function parseStream(stream, dex) {
         case '-activate': {
           const w = who(e[2]);
           if (toID(e[3]) === 'confusion' && S.conf.has(w)) S.conf.set(w, S.conf.get(w) + 1);
+          if (TRAP_IDS.has(toID(e[3].replace('move: ', '')))) S.starts.set(w + '|' + toID(e[3].replace('move: ', '')), at);
           break;
         }
         case '-end': {
@@ -223,6 +225,7 @@ function setStatus(battle, p, status, S, w, prng) {
   p.statusState = battle.initEffectState({id: status, target: p});
   if (status === 'slp') {
     const s = S.sleep.get(w) || {attempts: 0, rest: false};
+    if (s.rest) p.statusState.source = p;  // Sleep Clause does not count it
     const start = s.rest ? 3 : [2, 3, 4].filter(x => x > s.attempts)[Math.floor(prng.random() * [2, 3, 4].filter(x => x > s.attempts).length)] || s.attempts + 1;
     p.statusState.startTime = start;
     p.statusState.time = Math.max(1, start - s.attempts);
@@ -269,9 +272,10 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     }
     const foe = side.foe.active[0];
     if (TRAPS.has(eff)) {
+      const passed = elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn), left = [5, 6].filter(x => x > passed);  // it lasts 5 or 6 turns
       p.volatiles['partiallytrapped'] = battle.initEffectState({id: 'partiallytrapped', target: p, source: foe, sourceSlot: foe.getSlot(),
         sourceEffect: battle.dex.moves.get(eff === 'PARTIALLY_TRAPPED' ? 'wrap' : eff.toLowerCase().replace('_', '')),
-        duration: Math.max(1, 5 - elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn)), boundDivisor: foe.item === 'bindingband' ? 6 : 8});  // without it the trap does no damage
+        duration: left.length ? left[Math.floor(prng.random() * left.length)] - passed : 1, boundDivisor: foe.item === 'bindingband' ? 6 : 8});  // without it the trap does no damage
       continue;
     }
     const v = VOL[eff];
@@ -281,6 +285,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     const at = S.starts.get(w + '|' + id) || S.starts.get(w + '|' + toID(eff)) || since;
     if (full) st.duration = Math.max(1, full - elapsed(at, turn));
     if (id === 'slowstart' && elapsed(since, turn) >= 5) { delete p.volatiles[id]; continue; }
+    if (id === 'noretreat') p.volatiles['trapped'] = battle.initEffectState({id: 'trapped', name: 'trapped', target: p, source: p, sourceSlot: p.getSlot()});
     if (id === 'substitute') st.hp = Math.floor(p.maxhp / 4);
     if (id === 'confusion') {
       const tries = S.conf.get(w) || 0;

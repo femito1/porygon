@@ -31,9 +31,10 @@ function position(battle, Teams) {
       Object.assign(out, {boosts: ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'].map(s => p.boosts[s]), activeTurns: p.activeTurns, activeMoveActions: p.activeMoveActions,
         newlySwitched: !!p.newlySwitched, lastMove: p.lastMove ? p.lastMove.id : '', types: changed ? p.types : [], addedType: p.addedType || '', apparentType: p.apparentType.split('/'),
         abilityState: {unnerved: !!a.unnerved, fallen: a.fallen || 0, busted: !!a.busted, counter: a.counter || 0, typeChanged: !!(a.protean || a.libero), gluttony: !!a.gluttony,
-          embodied: !!a.embodied, choiceLock: a.choiceLock || ''},
+          embodied: !!a.embodied, choiceLock: a.choiceLock || '', seek: !!a.seek, berry: a.berry ? a.berry.id : '', berryCounter: a.berry ? a.counter : 0},
+        lastResult: p.moveLastTurnResult === undefined ? '' : String(p.moveLastTurnResult),
         volatiles: Object.entries(p.volatiles).map(([id, st]) => {
-          const v = {id, duration: st.duration || 0, source: st.source && st.source.side === foe ? index(st.source) : 0};
+          const v = {id, duration: st.duration || 0, source: st.source && st.source.side === foe ? index(st.source) : 0, self: st.source === p};
           for (const k of KNOWN[id] || []) if (st[k] !== undefined) v[k] = st[k];
           if (id === 'partiallytrapped') v.move = st.sourceEffect.id;
           return v;

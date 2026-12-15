@@ -81,7 +81,23 @@ function hobserve(id, game) {
 
 const extTrackers = new Map();
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix}) {
+/** Save a battle as root `id`: in the Rust simulator if it is on and has a place for everything in this position, otherwise in Showdown (returns why). */
+function saveWorld(id, battle, trackers, snapshot) {
+  let refused;
+  if (pika) {
+    try {
+      roots.set(id, {kind: 'pika', root: new pika.PikaRoot(battle, trackers, Teams)});
+      return refused;
+    } catch (error) { refused = String(error.message); }
+  }
+  roots.set(id, snapshot());
+  return refused;
+}
+
+const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
+const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
+
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -101,6 +117,11 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
   // players can be played by the network from their own point of view (ops fork and step)
+  if (op === 'world' && real) {  // evaluation only (terminal.py): the true battle of live game `root` in place of a sampled world
+    const {run} = games.get(root);
+    assert(pika && joint(run, run.sim.pendingSides()));
+    return {id, sampled: true, obs: view(run.trackers[1 - focal]), refused: saveWorld(id, run.sim.battle, run.trackers, () => run.snapshot())};
+  }
   if (op === 'world') {
     const saved = roots.get(root), opp = 1 - saved.focal;
     const run = importRun(saved.stream, saved.focal, seed, new PRNG(worldSeed.map((x, i) => (x + 7919 * (i + 1)) & 0xffff)), saved.username, true);
@@ -122,13 +143,11 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     for (const message of run.streams[opp]) t.onLog(message);
     const waits = !run.sim.pendingSides().includes(opp);  // only we replace a fainted Pokemon: no reply to draw
     const obs = waits ? null : view(t);
-    if (pika) {
-      const trackers = [];
-      trackers[saved.focal] = run.trackers[saved.focal];
-      trackers[opp] = t;
-      battle.sides.forEach((side, i) => { side.name = usernames[i]; });
-      roots.set(id, {kind: 'pika', root: new pika.PikaRoot(battle, trackers, Teams)});
-    } else roots.set(id, {...run.snapshot(), usernames});
+    battle.sides.forEach((side, i) => { side.name = usernames[i]; });
+    const trackers = [];
+    trackers[saved.focal] = run.trackers[saved.focal];
+    trackers[opp] = t;
+    const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
     return {id, sampled: true, obs};
   }
   if (op === 'hfork') {
@@ -182,16 +201,8 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     roots.set(root, run.snapshot());
     return {id};
   }
-  if (op === 'drop') {
-    const g = games.get(id);
-    if (g && g.run.pika) g.run.sim.drop();
-    return {id, dropped: games.delete(id)};
-  }
-  if (op === 'forget') {
-    const r = roots.get(root);
-    if (r && r.kind === 'pika') r.root.drop();
-    return {id, forgotten: roots.delete(root)};
-  }
+  if (op === 'drop') return {id, dropped: dropGame(id)};
+  if (op === 'forget') return {id, forgotten: dropRoot(root)};
   if (op === 'new') {
     const run = new TrackedBattle(FORMAT, seed, teamSeeds.map(words => Teams.generate(FORMAT, {seed: words})));
     if (itemFix) run.trackers[focal].itemFix = true;  // only this side's view of removed items changes
@@ -221,14 +232,14 @@ async function main() {
       pika = fast ? require('../../rust/pikanode/pika') : null;
       reply = E.fields(9);
     } else if (op === 'clear') {
-      roots.clear();
+      for (const id of [...roots.keys()]) dropRoot(id);
       reply = true;
     } else {
       reply = batch.map(message => {
         try {
           return handle(op, message);
         } catch (error) {
-          games.delete(message.id);
+          dropGame(message.id);
           if (process.env.TRACE) console.error(error.stack);
           return {id: message.id, error: String(error)};
         }

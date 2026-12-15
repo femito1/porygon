@@ -49,6 +49,7 @@ class PikaSim {
       const tag = out[i], s = tag.charCodeAt(1) - 48, t = this.trackers[s];
       if (tag[0] === 'L') { if (out[i + 1]) t.onLog(out[i + 1]); } else if (tag[0] === 'R') { const r = JSON.parse(out[i + 1]); this.requests[s] = r; t.onRequest(r); } else { this.errors[s].push(out[i + 1]); t.onError(out[i + 1]); ok = false; }
     }
+    if (this.ended) this.requests = [null, null];
     return ok;
   }
   drop() { freed.unregister(this); sim.drop(this.id); }
