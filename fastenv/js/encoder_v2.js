@@ -331,12 +331,15 @@ function oppView(t, mon) {
   for (const k of mm.keys()) if (k !== 'struggle') revealed.push(k);  // keys are ids: norm(k) === k
   let ability = mon.abilityP;
   if (ability === null && mon.possibleAbilities.length === 1) ability = norm(mon.possibleAbilities[0]);
-  const item = (mon.item === C.unknownItem || mon.item === null) ? null : mon.item;
+  // t.itemFix (off by default): an item known to be gone is shown as gone, and the item it was narrows the set (posterior)
+  const gone = t.itemFix === true && mon.item === null;
+  const item = gone ? '' : (mon.item === C.unknownItem || mon.item === null) ? null : mon.item;
+  const held = gone ? (mon.lostItem || null) : item;
   const tera = gen >= 9 && mon.tera && mon.teraType !== null ? mon.teraType.toLowerCase() : null;
   const level = mon.level || (lib(gen).species.get(setSpecies(gen, mon.species)) || {level: 80}).level || 80;
-  const key = `${mon.species}|${level}|${revealed.join(',')}|${ability}|${item}|${tera}`;
+  const key = `${mon.species}|${level}|${revealed.join(',')}|${ability}|${item}|${held}|${tera}`;
   if (mon.v2key === key && mon.v2view !== null) return mon.v2view;
-  const post = posterior(gen, G, mon.species, level, revealed, ability, item, tera);
+  const post = posterior(gen, G, mon.species, level, revealed, ability, held, tera);
   const pm = post ? post.pm : [];
   // move slots: revealed (order of revelation) then candidates by marginal probability
   const ids = [], probs = [], types = [], known = [], pp = [], mids = [];

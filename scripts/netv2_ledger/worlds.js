@@ -110,9 +110,11 @@ function resample(battle, t, opp, prng, keepFainted = false) {
       if (fresh.length < hidden.length && !taken.has(base)) { taken.add(base); fresh.push(set); }
     }
   }
+  const spent = side.pokemon.every(p => !p.canTerastallize);  // a side Terastallizes once: not again with a newly drawn Pokemon
   hidden.forEach(([old, i], k) => {
     assert(!old.isActive && old.hp === old.maxhp && !old.status, 'an unseen Pokemon has changed');
     const p = new Pokemon(fresh[k], side);
+    if (spent) p.canTerastallize = null;
     p.position = i;
     side.pokemon[i] = p;
     const slot = side.team.indexOf(old.set);  // serialisation finds each Pokemon through side.team

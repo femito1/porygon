@@ -16,6 +16,7 @@ const MAX_ROUNDS = 2000;
 const games = new Map();
 const roots = new Map();
 
+let pika = null;  // rust/pikanode/pika.js: op `world` saves its worlds for the Rust simulator, and forks of them run there
 let packed = false;  // deep.py: each observation as one base64 string of its fields' raw bytes, in the order of E.fields(9)
 
 function view(tracker) {
@@ -29,7 +30,7 @@ function joint(run, sides) {
   return sides.length === 2 && sides.every(side => {
     const req = run.sim.request(side);
     return req.active && !req.forceSwitch && !req.wait && !req.teamPreview &&
-      run.sim.battle.sides[side].choice.actions.length === 0;
+      (run.pika || run.sim.battle.sides[side].choice.actions.length === 0);
   });
 }
 
@@ -37,7 +38,9 @@ function observe(id, game) {
   const {sim, trackers} = game.run;
   if (sim.ended || game.rounds >= MAX_ROUNDS) {
     games.delete(id);
-    return {id, turn: sim.turn, terminal: sim.ended, winner: sim.ended ? sim.winner : null};
+    const last = {id, turn: sim.turn, terminal: sim.ended, winner: sim.ended ? sim.winner : null};
+    if (game.run.pika) sim.drop();
+    return last;
   }
   const sides = sim.pendingSides();
   assert(sides.length > 0, 'waiting without a pending choice');
@@ -78,7 +81,7 @@ function hobserve(id, game) {
 
 const extTrackers = new Map();
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -119,7 +122,13 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     for (const message of run.streams[opp]) t.onLog(message);
     const waits = !run.sim.pendingSides().includes(opp);  // only we replace a fainted Pokemon: no reply to draw
     const obs = waits ? null : view(t);
-    roots.set(id, {...run.snapshot(), usernames});
+    if (pika) {
+      const trackers = [];
+      trackers[saved.focal] = run.trackers[saved.focal];
+      trackers[opp] = t;
+      battle.sides.forEach((side, i) => { side.name = usernames[i]; });
+      roots.set(id, {kind: 'pika', root: new pika.PikaRoot(battle, trackers, Teams)});
+    } else roots.set(id, {...run.snapshot(), usernames});
     return {id, sampled: true, obs};
   }
   if (op === 'hfork') {
@@ -173,14 +182,25 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     roots.set(root, run.snapshot());
     return {id};
   }
-  if (op === 'drop') return {id, dropped: games.delete(id)};
-  if (op === 'forget') return {id, forgotten: roots.delete(root)};
+  if (op === 'drop') {
+    const g = games.get(id);
+    if (g && g.run.pika) g.run.sim.drop();
+    return {id, dropped: games.delete(id)};
+  }
+  if (op === 'forget') {
+    const r = roots.get(root);
+    if (r && r.kind === 'pika') r.root.drop();
+    return {id, forgotten: roots.delete(root)};
+  }
   if (op === 'new') {
     const run = new TrackedBattle(FORMAT, seed, teamSeeds.map(words => Teams.generate(FORMAT, {seed: words})));
+    if (itemFix) run.trackers[focal].itemFix = true;  // only this side's view of removed items changes
     games.set(id, {run, rounds: 0, retries: [0, 0]});
     return observe(id, games.get(id));
   }
-  if (op === 'fork') {
+  if (op === 'fork' && roots.get(root).kind === 'pika') {
+    games.set(id, {run: roots.get(root).root.fork(seed), rounds: 0, retries: [0, 0]});
+  } else if (op === 'fork') {
     const run = TrackedBattle.restore(roots.get(root));
     run.sim.battle.prng = new PRNG(seed);  // resetRNG() also logs, which clears a trapped player's retry request
     games.set(id, {run, rounds: 0, retries: [0, 0]});
@@ -193,11 +213,12 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
 async function main() {
   const input = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
   for await (const line of input) {
-    const {op, ownTera, batch, pack} = JSON.parse(line);
+    const {op, ownTera, batch, pack, fast} = JSON.parse(line);
     let reply;
     if (op === 'hello') {
       E.setOwnTeraVisible(ownTera);
       packed = !!pack;
+      pika = fast ? require('../../rust/pikanode/pika') : null;
       reply = E.fields(9);
     } else if (op === 'clear') {
       roots.clear();

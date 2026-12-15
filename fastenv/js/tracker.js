@@ -350,6 +350,7 @@ class Mon {
   }
   endItem(item) {
     this.item = null;
+    this.lostItem = toId(item);  // read only with itemFix (encoder_v2)
     if (item === 'powerherb') { this.prepMove = null; this.prepTarget = false; }
   }
   endTurn() {

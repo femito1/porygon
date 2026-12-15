@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# bash deep_worker.sh DIR PHASE N_CUDA N_CPU : workers on this node go through DIR/tasks-PHASE.txt (DEEP-PREREG.md), N_CUDA of them on its graphics card (a T4 holds 15).
+# bash deep_worker.sh DIR PHASE N_CUDA N_CPU : workers on this node go through DIR/tasks-PHASE.txt (DEEP-PREREG.md), N_CUDA of them on its graphics card (a T4 holds 15). Allow 2 GB of memory each.
+# The N_CPU workers without a card take only the cheap arms, BASE and D1, from the end of the list.
 # mkdir claims/NAME is the lock; a shard is checked and then renamed into done/ in one step. A shard that fails twice is released for another node, and a worker stops after
 # 3 such shards in a row, so a broken node cannot use up the list. The list is gone through until every shard is done or claimed.
 set -uo pipefail
@@ -24,13 +25,14 @@ loop() {
     took=0
     while read -r line; do
       [ -e "$D/STOP-$PHASE" ] && return
+      [[ $dev == cpu && $line != *-BASE-* && $line != *-D1-* ]] && continue
       name=${line%% *}
       [ -e "$D/done/$name.jsonl.gz" ] && continue
       mkdir "$D/claims/$name" 2>/dev/null || continue
       echo "$(hostname) $(date -u +%FT%TZ)" > "$D/claims/$name/who"; took=1
       if one "$dev" $line || { sleep 60; one "$dev" $line; }; then bad=0; continue; fi
       rm -r "${D:?}/claims/${name:?}"; ((++bad >= 3)) && return
-    done < "$D/tasks-$PHASE.txt"
+    done < <(if [[ $dev == cpu ]]; then tac "$D/tasks-$PHASE.txt"; else cat "$D/tasks-$PHASE.txt"; fi)
   done
 }
 for ((w = 0; w < $3; w++)); do loop cuda & sleep 2; done

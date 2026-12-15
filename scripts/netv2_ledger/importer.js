@@ -271,7 +271,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     if (TRAPS.has(eff)) {
       p.volatiles['partiallytrapped'] = battle.initEffectState({id: 'partiallytrapped', target: p, source: foe, sourceSlot: foe.getSlot(),
         sourceEffect: battle.dex.moves.get(eff === 'PARTIALLY_TRAPPED' ? 'wrap' : eff.toLowerCase().replace('_', '')),
-        duration: Math.max(1, 5 - elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn))});
+        duration: Math.max(1, 5 - elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn)), boundDivisor: foe.item === 'bindingband' ? 6 : 8});  // without it the trap does no damage
       continue;
     }
     const v = VOL[eff];

@@ -57,6 +57,7 @@ def main():
     ap.add_argument("--import", dest="imported", action="store_true", help="rebuild each fork from the focal player's stream only")
     ap.add_argument("--minrep", action="store_true", help="opponent replacements: the worst for us by our critic")
     ap.add_argument("--no-search", action="store_true", help="the focal side plays the raw network too (a control)")
+    ap.add_argument("--item-fix", action="store_true", help="the focal side sees removed opponent items as removed (with --no-search only)")
     ap.add_argument("--dump", type=Path, help="save the focal side's observation at every joint decision, with the game's final score")
     ap.add_argument("--leaf-net", type=Path, help="score the search's leaves with this network's value head (default: --net)")
     ap.add_argument("--probe-net", type=Path, help="also score the same leaves with this critic and count the searched decisions it would change")
@@ -64,6 +65,7 @@ def main():
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    assert a.no_search or not a.item_fix, "forks are built without the fix"
     assert not (a.probe_net and a.minrep), "the probe does not follow replacement copies"
     net = load(a.net, a.device)
     net.eval()
@@ -90,7 +92,8 @@ def main():
                     i = f"{p}:{seat}"
                     focal[i] = seat
                     states.append({"id": i, "seed": words(a.seed, 0, p, 3 + seat),
-                                   "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]})
+                                   "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)],
+                                   **({"itemFix": True, "focal": seat} if a.item_fix else {})})
             gens = {i: rng(a.seed, 1, *map(int, i.split(":"))) for i in focal}
             # searched, changed, claimed, branched, min != mean choice, menu lost a candidate, decisions with a menu, probe would differ
             stats = {i: [0, 0, 0.0, 0, 0, 0, 0, 0] for i in focal}

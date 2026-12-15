@@ -1,0 +1,25 @@
+[package]
+name = "pikanode"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", default-features = false, features = ["napi6"] }
+napi-derive = "2"
+pikapro = { path = "../src/crates/pikapro" }
+pikapro-data = { path = "../src/crates/pikapro-data" }
+pikapro-protocol = { path = "../src/crates/pikapro-protocol" }
+pikapro-server = { path = "../src/crates/pikapro-server" }
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "unwind"

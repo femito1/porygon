@@ -26,9 +26,9 @@ from scripts.netv2_ledger.ledger import DTYPES, Host, rng, words
 class PackedHost(Host):
     """host.js sending each observation as one base64 string (3 times less time on the pipe than lists of numbers)."""
 
-    def __init__(self, proc, own_tera):
+    def __init__(self, proc, own_tera, fast=False):
         super().__init__(proc, own_tera)
-        self.row = np.dtype([(n, DTYPES[d], tuple(s)) for n, d, s in self.call("hello", ownTera=own_tera, pack=True)])
+        self.row = np.dtype([(n, DTYPES[d], tuple(s)) for n, d, s in self.call("hello", ownTera=own_tera, pack=True, fast=fast)])
 
 
 @torch.no_grad()
@@ -139,6 +139,7 @@ def main():
     ap.add_argument("--depth", type=int, required=True)
     ap.add_argument("--mean", action="store_true", help="score a playout by the mean of the critic after 1..depth turns, not by the last one")
     ap.add_argument("--replace", action="store_true", help="also search which Pokemon replaces a fainted one")
+    ap.add_argument("--fast", action="store_true", help="play the sampled worlds in the Rust simulator (rust/pikanode)")
     ap.add_argument("--tau", type=float, default=0.01)
     ap.add_argument("--min-prob", type=float, default=0.01)
     ap.add_argument("--temperature", type=float, default=0.5)
@@ -150,7 +151,7 @@ def main():
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
-        host = PackedHost(proc, bool(getattr(net, "own_tera_visible", False)))
+        host = PackedHost(proc, bool(getattr(net, "own_tera_visible", False)), a.fast)
 
         def emit(r):
             print(json.dumps(r, allow_nan=False), file=out, flush=True)

@@ -1,0 +1,2 @@
+ulimit -Su hard; R=/vol/bitbucket/fr1226/pikapro; export RUSTUP_HOME=$R/rustup CARGO_HOME=$R/cargo PATH=$R/cargo/bin:$PATH CARGO_TARGET_DIR=/tmp/pikanode-target
+export RUSTUP_TOOLCHAIN=1.94.1; cd $R/pikanode && nice cargo build --release -j 6 2>&1 | grep -E "^(error|warning: unused)|-->|^ +\||^[0-9 ]+\||= note|Finished|expected" | head -${1:-80}; cp $CARGO_TARGET_DIR/release/libpikanode.so $R/pikanode/pikanode.node && ls -la $R/pikanode/pikanode.node
