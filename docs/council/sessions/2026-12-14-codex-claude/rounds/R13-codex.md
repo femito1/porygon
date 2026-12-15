@@ -1,0 +1,8 @@
+**block.** The pair scoring fix passes. Two reporting issues remain.
+
+- **NOISE can still emit invalid JSON.** Synthetic checks returned `VOID` for zero overlap, 75% overlap, two rows, and flat advantages. When no search argmax differed from the prior argmax, both the flat `VOID` case and a `RELIABLE` case emitted `NaN` for `argmax_agree_when_search_moves`. Emit `null` when that subset is empty. The preregistration now qualifies the inference about historical DISTILL labels. [noise_check.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/noise_check.py:53) · [Preregistration](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/NOISE-VALUEFIT-PREREG.md:14)
+- **VALUEFIT never reports the registered `partial` share.** `honest.py` logs the count, but the runner’s stats report omits it. `partial` also counts fallback decisions with fewer than two scored candidates, which `searched` excludes. Use the same decision population for the numerator and denominator. [honest.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/honest.py:200) · [oracle_analyse.py](/home/nand/Documents/personal-projects/ShowdownAgent/scripts/netv2_ledger/oracle_analyse.py:11)
+
+Synthetic duplicate-seat checks confirmed 49 valid pairs in both the checker and the one-arm score, and 48 shared pairs in the contrast.
+
+Read-only review with synthetic inputs. Cluster execution remains unverified. No WORLDS or Foul Play results were opened.

@@ -210,3 +210,4 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-15 00:33Z — **Honest exact one-turn search scored 63.44% [58.62, 68.25] against the raw network (PRIZE).** The opponent's real policy is worth 6.6 points of the 72% bound; the hidden teams under 2.
 - 2026-12-15 01:12Z — Honest search rebuilt from the player's stream alone (no simulator state): 63.44%, identical to HONEST. External play is now possible.
 - 2026-12-15 02:30Z — Distilling honest search into the raw net: primary 50.1 [48.3, 51.9] vs original, control 50.9. Targets did not generalise; search stays at play time.
+- 2026-12-15 03:3xZ — Registered NOISE (are 16-world distillation labels noise?) and VALUEFIT (value head refit on search-game outcomes, Codex R9 B) in scripts/netv2_ledger/NOISE-VALUEFIT-PREREG.md; Codex audited in R11–R14 (blocked twice, then launch). Chained after WORLDS on the G9 allocation.
