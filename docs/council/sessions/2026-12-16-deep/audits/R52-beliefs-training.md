@@ -37,7 +37,8 @@ Read-only. The exact G9P4 lifetime split was unavailable, and all proposed budge
 
 # Claude's check of these claims, 2026-12-16
 
-- WRONG: "16.75% P4, 16.75% own best". The frozen folder of the running G9P4 job holds three files, P4 and two earlier bests, and the draw is uniform (`src/porygon/fastenv_v2.py`, `_new_pool_battle`): P4 gets about a third of
-  the frozen third, some 11% of the games at equal lengths, and about 7% of the learner's decisions, not 11%. Codex assumed one best and did not say so in its summary.
+- Right for the state it assumed, not for the running job: "16.75% P4, 16.75% own best". Codex stated the condition (one saved best), and the code keeps one (`train.py`, `frozen_best`). But the folder of the running
+  G9P4 job holds two earlier bests beside P4, probably one carried over by a restart, and the draw is uniform: P4 gets about a third of the frozen games, some 11% of all games at equal lengths and about 7% of the
+  learner's decisions. Logged mix over 6,279 updates: self-play 48.9%, frozen 34.3%, snapshots 12.8%, scripted 4.1%. The bot's own network comes from another run (G9q, with P3 in P4's place).
 - Right, recomputed: 42 points of bound from 2.55% of unvalued choices. It needs every one of them to be a certain win or a certain loss in the same direction: a bound, not an expectation.
 - Right: the told network was certain of items that were gone (39.9% of the decisions).
