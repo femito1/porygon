@@ -337,9 +337,11 @@ function oppView(t, mon) {
   const held = gone ? (mon.lostItem || null) : item;
   const tera = gen >= 9 && mon.tera && mon.teraType !== null ? mon.teraType.toLowerCase() : null;
   const level = mon.level || (lib(gen).species.get(setSpecies(gen, mon.species)) || {level: 80}).level || 80;
+  // t.believe (off by default; scripts/netv2_beliefs): Pokemon -> a posterior from elsewhere, in place of the library's
+  const told = t.believe ? t.believe.get(mon) : undefined;
   const key = `${mon.species}|${level}|${revealed.join(',')}|${ability}|${item}|${held}|${tera}`;
-  if (mon.v2key === key && mon.v2view !== null) return mon.v2view;
-  const post = posterior(gen, G, mon.species, level, revealed, ability, held, tera);
+  if (!told && mon.v2key === key && mon.v2view !== null) return mon.v2view;
+  const post = told || posterior(gen, G, mon.species, level, revealed, ability, held, tera);
   const pm = post ? post.pm : [];
   // move slots: revealed (order of revelation) then candidates by marginal probability
   const ids = [], probs = [], types = [], known = [], pp = [], mids = [];
@@ -360,6 +362,7 @@ function oppView(t, mon) {
     ids.push(idx('moves', mid)); probs.push(p); types.push(moveTypeOf(gen, G, mid)); known.push(0); pp.push(null); mids.push(mid);
   }
   const view = {level, revealed, ability, item, tera, post, ids, probs, types, known, pp, mids};
+  if (told) return view;
   mon.v2key = key;
   mon.v2view = view;
   return view;
@@ -563,4 +566,4 @@ function allocate(fieldList, rows) {
 
 module.exports = {SPEC_VERSION: S.version, fields, auxFields, encodeFields, encodeAux, allocate, setOwnTeraVisible, ownTeraVisible, setDenseTeraTargets, denseTeraTargets, v21Fields,
   nActions: E1.nActions, actionMask: E1.actionMask, actionToChoice: E1.actionToChoice, validChoices: E1.validChoices,
-  stateValue: E1.stateValue, posterior, oppView, lib, setSpecies, consistentRevealed};
+  stateValue: E1.stateValue, posterior, oppView, lib, setSpecies, consistentRevealed, calcStats, ranked};

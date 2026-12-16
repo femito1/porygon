@@ -1,0 +1,26 @@
+# BELIEFS step 1: can our network use better knowledge of the opponent's sets? OPEN
+
+2026-12-16. Rule: `scripts/netv2_beliefs/PREREG.md`. Cluster: `council/beliefs-20261216`. 2,473 decisions of 1,000 stored games, all reached on the pilot's path. The network, not retrained, was told the
+real sets of the opposing Pokemon already seen. Points per 100 games over the network as it is, first order, 95% over games:
+
+| measure | estimate |
+|---|---|
+| registered: told the real sets | +2.10 [-0.10, +4.40] |
+| clean decisions only, the others counted as 0 | +1.14 [-0.73, +3.10] |
+| clean decisions only, scaled to all | +1.89 [-1.21, +5.15] |
+| only where at most 5% of its choices fall outside the stored menu | +1.84 [-0.29, +4.09] |
+| the best move by the stored true values (hindsight, best of noisy values: not reachable) | +62.03 [+56.06, +68.07] |
+
+Verdict by the rule: **OPEN** (estimate above +1.5, lower bound not above 0). Step 2 may be run once as a cheap test; nothing is trained on this ground.
+
+- The policy moved by 18.4%; the critic's squared error against the true value fell from 0.0369 to 0.0351.
+- Not clean: 39.9% of the decisions, nearly all because an item was used up, removed or swapped (976), where the told network was certain of an item that is gone. Found by Codex (`audits/R52-beliefs-training.md`)
+  after the first result was known; the three clean or menu rows are therefore post hoc.
+- The first scoring divided by zero where the told network left the stored menu; such moves now count for nothing. 2.55% of its choices are of this kind. Codex: if those moves could be worth anything from
+  a loss to a win, the bounds are about 42 points wide. The estimate rests on their being about average.
+- It says nothing about a network *trained* with such knowledge, nor about the unseen part of the team.
+
+## Are the random sets we trained on those of the arena? Yes
+
+`scripts/netv2_bench/season.js` on 1,850 recorded arena games against the sets file of our checkout (2026-11-09): 132 of 21,055 Pokemon (0.6%) have another level, always by one (Mudsdale, Iron Thorns, Rotom-Mow,
+Avalugg); 170 of 41,298 moves used (0.4%) are outside our pool, many of them called or copied moves (Ditto, Medicham). Only used moves can be checked, not items or abilities.

@@ -5,7 +5,7 @@ const readline = require('node:readline');
 const {TrackedBattle} = require('../netv2_early_turn/clone');
 const {SideTracker} = require('../../fastenv/js/tracker');
 const {submit} = require('../netv2_early_turn/pilot_host');
-const {Teams, PRNG} = require('../../fastenv/js/ps');
+const {Teams, PRNG, Dex, toID} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
 const W = require('./worlds');
 const {importRun, startOfTurn} = require('./importer');
@@ -48,6 +48,8 @@ function observe(id, game) {
   return {id, turn: sim.turn, joint: joint(game.run, sides),
     decisions: sides.map(side => ({side, obs: view(trackers[side])}))};
 }
+
+const battleName = s => Dex.species.get(s).name;
 
 const MUTE = {onLog() {}, onRequest() {}, onError() {}, markChosen() {}};
 
@@ -124,6 +126,24 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
   if (op === 'revealed') {  // evidence.py: what a client has seen of the opponent's sets so far
     const t = extTrackers.get(id);
     return {id, mons: [...t.oppTeam].map(([key, m]) => { const v = E.oppView(t, m); return {key, moves: v.revealed, ability: v.ability, item: v.item, tera: v.tera}; })};
+  }
+  if (op === 'oracle') {  // scripts/netv2_beliefs, evaluation only: what the network would see if it knew the real sets of the Pokemon already seen
+    const {run} = games.get(id), t = run.trackers[focal];
+    t.believe = W.beliefs(t, [[1, W.truth(run.sim.battle, t, 1 - focal, 'seen').seen]]);
+    const obs = view(t);
+    t.believe = undefined;
+    // where the told chances can be wrong (audits/R52-beliefs-training.md)
+    const why = new Set(), mons = run.sim.battle.sides[1 - focal].pokemon;
+    for (const [key, m] of t.oppTeam) {
+      const p = mons.find(x => x.fullname === key);
+      if (!p) { why.add('name'); continue; }
+      if (p.item !== toID(p.set.item)) why.add('item gone or swapped');
+      if (p.transformed || p.illusion) why.add('copy or disguise');
+      if (p.species.baseSpecies !== p.set.species && p.species.name !== battleName(p.set.species)) why.add('forme');
+      if (E.oppView(t, m).revealed.some(x => !p.set.moves.map(toID).includes(x))) why.add('a move that is not its own');
+    }
+    if (mons.some(p => p.illusion)) why.add('copy or disguise');
+    return {id, obs, same: view(t), unclean: [...why]};
   }
   if (op === 'stream') return {id, stream: games.get(id).run.streams[focal]};  // deep.py --streams
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }

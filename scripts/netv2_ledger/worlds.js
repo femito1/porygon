@@ -189,6 +189,28 @@ function imposed(t, team) {
       evs: STATS.map(x => s.evs[x]), ivs: STATS.map(x => s.ivs[x])}]))};
 }
 
+/** The posterior of the encoder (moves, items, abilities, Tera types, stats of each seen Pokemon of tracker `t`) from weighted sets: [[weight, Map(name -> set as in `truth`)], ...]. */
+function beliefs(t, teams) {
+  const out = new Map();
+  for (const [key, mon] of t.oppTeam) {
+    const sp = E.setSpecies(9, mon.species), level = E.oppView(t, mon).level, sum = [new Map(), new Map(), new Map(), new Map()], st = [0, 0, 0, 0, 0, 0];
+    let total = 0;
+    for (const [w, sets] of teams) {
+      const s = sets.get(key);
+      if (!s) continue;
+      total += w;
+      const add = (m, k) => m.set(k, (m.get(k) || 0) + w);
+      for (const m of s.moves) add(sum[0], toID(m));
+      add(sum[1], toID(s.item)); add(sum[2], toID(s.ability)); if (s.tera) add(sum[3], toID(s.tera));
+      E.calcStats(t.G, sp, level, s.evs, s.ivs).forEach((x, i) => { st[i] += w * x; });
+    }
+    if (!total) continue;
+    const [pm, pi, pa, pt] = sum.map(m => E.ranked(new Map([...m].map(([k, w]) => [k, w / total]))));
+    out.set(mon, {pm, pi, pa, pt, st: st.map(x => x / total)});
+  }
+  return out;
+}
+
 /** Why `resample` refused (asked afterwards, for the record). */
 function refusal(battle, t, opp) {
   for (const [key, mon] of t.oppTeam) {
@@ -238,4 +260,4 @@ function randomSwitch(battle, opp, prng) {
   return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
 }
 
-module.exports = {resample, truth, particle, imposed, refusal, reply, randomSwitch, hpInBucket};
+module.exports = {resample, beliefs, truth, particle, imposed, refusal, reply, randomSwitch, hpInBucket};
