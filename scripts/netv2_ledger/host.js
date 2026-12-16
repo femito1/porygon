@@ -121,6 +121,10 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const slot = target === null ? -1 : t.lastRequest.side.pokemon.findIndex(p => p.ident === target && !p.active);  // a transformed active can shadow a name
     return {id, choice: slot >= 0 ? `switch ${slot + 1}` : E.actionToChoice(t, action)};
   }
+  if (op === 'names') {  // replies.py: what each action of side `focal` means in saved world `id`
+    const r = roots.get(id), t = (r.root || r).trackers[focal];
+    return {id, names: Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } })};
+  }
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
   // players can be played by the network from their own point of view (ops fork and step)
