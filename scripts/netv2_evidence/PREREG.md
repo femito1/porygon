@@ -32,5 +32,7 @@ Also shown without a rule: species of Pokemon revealed later, and each opponent 
 - GO: next order and later revealed moves both with lower bound above 0, at least one of them +1% or more, and the control's real moves with lower bound above 0. GO only means that the weights go into the search
   and games decide.
 - KILL: both upper bounds below +1%.
+- Added 18:30Z after a hostile review (audits/R50-hostile-round.md), still before any control or test game was looked at: in the control the two-sided loss over every move that some drawn set holds, held or not
+  (`cand`), must also have its lower bound above 0. Real moves alone would not punish false hopes.
 - otherwise OPEN.
 Damage and turn order are not used here; they would come on top.

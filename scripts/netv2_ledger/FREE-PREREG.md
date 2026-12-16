@@ -20,3 +20,6 @@ Both cost two to three times as much time per decision as MIX. The risk is known
 3. Otherwise OPEN, keep MIX.
 Separately, for the question "strip everything": if FREE minus WIDE has its 95% upper bound below 0, the network's prior is worth keeping.
 Also reported, without a rule: how often a move below 1% is chosen.
+
+**Amended 2026-12-16 18:30Z, before any finished shard:** both arms together would take about 35 hours. WIDE is dropped (its few started shards are ignored); FREE alone is compared with MIX, with a 95% interval in
+place of 97.5%. The rule is otherwise unchanged. "FREE minus WIDE" falls away, so a failure of FREE will not say whether the pruning or the missing prior was at fault.

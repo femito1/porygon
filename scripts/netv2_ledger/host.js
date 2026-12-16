@@ -98,7 +98,7 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look, exact}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -143,7 +143,8 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const truth = know ? W.truth(games.get(root).run.sim.battle, run.trackers[saved.focal], opp, know) : Array.isArray(team) ? W.imposed(run.trackers[saved.focal], team) : null;  // belief.py, evaluation only; `team` (evidence.py): a team drawn later in the same battle
     if (Array.isArray(team) && !truth) return {id, sampled: false, reason: 'another Pokemon was seen here'};
     const taken = team ? new Map() : null;
-    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth, taken)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
+    const byRules = exact ? {failed: false} : null;
+    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth, taken, byRules)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
     if (battle.requestState === 'move') startOfTurn(battle);  // legality again for the drawn abilities and items
     battle.makeRequest(battle.requestState);
     battle.sentLogPos = battle.log.length;
@@ -166,7 +167,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const names = named && Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } });
     if (look) return {id, sampled: true, obs, names, ...(team === true ? {team: W.particle(battle, opp, taken)} : {})};  // only to ask the opponent: nothing is kept
     const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
-    return {id, sampled: true, obs, refused, names, ...(truth && truth.why.length ? {untold: truth.why} : {})};
+    return {id, sampled: true, obs, refused, names, ...(truth && truth.why.length ? {untold: truth.why} : {}), ...(team === true ? {team: W.particle(battle, opp, taken)} : {}), ...(byRules && byRules.failed ? {spliced: true} : {})};
   }
   if (op === 'hfork') {
     const saved = roots.get(root);

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const {Teams, Pokemon, toID} = require('../../fastenv/js/ps');
 const E = require('../../fastenv/js/encoder_v2');
+const {complete} = require('./complete');
 
 const FORMAT = 'gen9randombattle';
 const KM = 24;
@@ -60,7 +61,7 @@ function restat(battle, p) {
  * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same.
  * With `items` only the real (original) item and ability of the seen Pokemon are known: the set is drawn among those that have them. A Pokemon that is missing from `truth.seen`
  * is drawn as usual. `truth.why` counts what could not be told. */
-function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null) {
+function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null, exact = null) {
   const side = battle.sides[opp];
   const L = E.lib(9);
   const seen = new Set();
@@ -121,6 +122,12 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
   const hidden = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !seen.has(p));
   const taken = new Set([...seen].map(p => p.species.baseSpecies));
   const fresh = [];
+  if (exact && hidden.length) {  // the rest of the team by Showdown's own rules; if it cannot take the seen ones, as before
+    const sets = [...seen].map(p => ({...p.set, moves: p.set.moves.map(toID), ability: battle.dex.abilities.get(p.set.ability).name}));
+    const rest = complete(battle.dex, sets, hidden.length, [0, 1, 2, 3].map(() => Math.floor(prng.random() * 0x10000)));
+    if (!rest) exact.failed = true;
+    else for (const set of rest) { taken.add(battle.dex.species.get(set.species).baseSpecies); fresh.push(set); }
+  }
   for (let tries = 0; fresh.length < hidden.length; tries++) {
     assert(tries < 50, 'could not draw hidden team members');
     const seed = [0, 1, 2, 3].map(() => Math.floor(prng.random() * 0x10000));

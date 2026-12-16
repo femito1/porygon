@@ -41,11 +41,13 @@ def main():
                         has.append((c, np.array([key in t and t[key][j] == "".join(ch for ch in m[c].lower() if ch.isalnum()) for t in teams], float)))
             for key, m in (x.get("real") or {}).items():  # our own games: every real move not shown yet, whether or not it was ever revealed
                 has += [("real", np.array([key in t and v in t[key][1] for t in teams], float)) for v in m["moves"] if v not in x["shown"][key]]
+                for v in {v for t in teams if key in t for v in t[key][1]} - set(x["shown"][key]):  # every move that some drawn set holds: false hopes count too
+                    has.append(("cand" if v in m["moves"] else "cand-", np.array([key in t and v in t[key][1] for t in teams], float)))
             for g in GRID:
                 w = np.exp(g * (total - total.max()))
                 size[g].append(w.sum() ** 2 / (w ** 2).sum())
                 q = (w * np.where(there, nxt, 0)).sum() / (w * there).sum()
-                rows[g].append((x["file"], x["foe"], x["turn"], -np.log((1 - EPS) * q + EPS / legal), [(k, -np.log((1 - MISS) * (w * h).sum() / w.sum() + MISS / 10)) for k, h in has]))
+                rows[g].append((x["file"], x["foe"], x["turn"], -np.log((1 - EPS) * q + EPS / legal), [(k.rstrip("-"), -np.log(1 - (1 - MISS) * (w * h).sum() / w.sum() - MISS / 10 if k.endswith("-") else (1 - MISS) * (w * h).sum() / w.sum() + MISS / 10)) for k, h in has]))
     base = rows[0]
     games, inv = np.unique([r[0] for r in base], return_inverse=True)
     boot = np.random.default_rng(0).multinomial(len(games), np.full(len(games), 1 / len(games)), size=4000)
@@ -67,7 +69,7 @@ def main():
         print(f"lambda {g}: effective teams {np.mean(size[g]):.1f}")
         show("next order", g, lambda r: [r[3]])
         show("sets (all kinds)", g, lambda r: [v for k, v in r[4] if k in sets])
-        for k in (*sets, "species", "real"):
+        for k in (*sets, "species", "real", "cand"):
             show("  " + k, g, lambda r, k=k: [v for c, v in r[4] if c == k])
         if len(sys.argv) > 2:
             for foe in sorted({r[1] for r in base if r[1]}):

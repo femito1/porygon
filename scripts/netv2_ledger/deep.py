@@ -71,13 +71,40 @@ def evaluate_by(nets, which, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None, first=None, later=None, other=None):
+def choice_evidence(nets, host, past, teams, key, seed, device, why):
+    """For each drawn opposing team the log probability of the orders that the opponent has given, had it been that team (scripts/netv2_evidence). `past`: [(saved root of an earlier request, the order
+    that followed as `replies.order` reads it)]. The mean of the networks at temperature 1 with 5% uniform, as measured there. A request at which some team cannot be put counts for none."""
+    from scripts.netv2_ledger.replies import key as read
+    total = np.zeros(len(teams))
+    batch = [{"id": f"past~{n}:{k}", "root": root, "seed": words(seed, 8, *key, n), "worldSeed": words(seed, 9, *key, n), "named": True, "look": True, "team": t} for n, (root, _) in enumerate(past) for k, t in enumerate(teams)]
+    made = [w for b in range(0, len(batch), 512) for w in host.call("world", batch=batch[b:b + 512])]
+    for b in range(0, len(made), 8 * len(teams)):
+        part = made[b:b + 8 * len(teams)]
+        rows = [part[j:j + len(teams)] for j in range(0, len(part), len(teams))]
+        ok = [j for j, r in enumerate(rows) if all(w.get("sampled") and w.get("obs") for w in r)]
+        why.update({"choices: earlier requests used": len(ok), "choices: earlier requests not usable": len(rows) - len(ok)})
+        asked = [w for j in ok for w in rows[j]]
+        if not asked:
+            continue
+        p = np.zeros(len(asked))
+        for net in nets:
+            for i, (w, (legal, q, _)) in enumerate(zip(asked, evaluate(net, host, [w["obs"] for w in asked], device, 1.0), strict=True)):
+                keys = [read(w["names"][a]) for a in legal]
+                want = past[int(w["id"][5:].split(":")[0])][1]
+                p[i] += (.95 * sum(x for x, c in zip(q, keys, strict=True) if c == want) + .05 / len(set(keys))) / len(nets)
+        total += np.log(p).reshape(len(ok), len(teams)).sum(0)
+    return total
+
+
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
     `first`, `later`: temperature of the simulated opponent in its first reply, and after that (`temp` if None).
     `other`: a second network; in every odd world it plays the opponent (its critic is never used).
     `know` ('seen', 'items' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities) or for all (evaluation only, never to play).
+    `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
+    `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
@@ -98,8 +125,9 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         groups.append(roots)
     for group in groups:
         made = host.call("world", batch=[{"id": f"{r}@{k}", "root": r, "seed": words(seed, 3, *jobs[r][2], k),
-                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {})} for r in group for k in range(worlds)])
+                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {}), **({"team": True} if trust and past[r] else {}), **({"exact": True} if exact else {})} for r in group for k in range(worlds)])
         why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
+        why["exact: not possible, drawn as before"] += sum(bool(w.get("spliced")) for w in made)
         why.update("untold: " + x for w in made for x in w.get("untold", ()))
         why.update("world: " + (w.get("error") or w.get("reason"))[:90] for w in made if not w.get("sampled"))
         made = [w for w in made if w.get("sampled")]
@@ -117,6 +145,12 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                     reply = [{"side": 1 - focal, "action": int(rng(seed, 6, *key, int(k)).choice(legal, p=p))}]
                 forks += [{"id": f"{w['id']}:{x}", "root": w["id"], "seed": words(seed, 3, *key, int(k)),
                            "choices": sorted([{"side": focal, "action": x}, *reply], key=lambda c: c["side"])} for x, _ in menu]
+        weight = {}
+        for r in group if trust else ():
+            mine = [w for w in made if w.get("team") and w["id"].rsplit("@", 1)[0] == r]
+            if mine:
+                e = trust * choice_evidence(nets, host, past[r], [w["team"] for w in mine], jobs[r][2], seed, device, why)
+                weight.update(zip((w["id"] for w in mine), e, strict=True))
         split = lambda i: (*i.rsplit(":", 1)[0].rsplit("@", 1), int(i.rsplit(":", 1)[1]))  # noqa: E731
         trail, bad, step = {f["id"]: [] for f in forks}, set(), 0
         last = {}  # the turn of each fork's latest counted position: after a rejected choice both players can be asked again in the same turn
@@ -170,7 +204,12 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         for r in group:
             _, menu, _, _ = jobs[r]
             good = [k for k in range(worlds) if (r, str(k)) not in bad and all(len(trail.get(f"{r}@{k}:{x}", ())) == depth for x, _ in menu)]
-            out[r] = {x: np.array([trail[f"{r}@{k}:{x}"] for k in good]) for x, _ in menu} if len(good) >= least * worlds else None
+            scale = np.array([weight.get(f"{r}@{k}", 0.0) for k in good])[:, None]
+            if len(good):
+                scale = np.exp(scale - scale.max())
+                scale = scale / scale.mean()
+                why.update({"choices: roots weighted": bool(trust and past[r]), "choices: sum of effective shares (%)": round(100 * float(1 / (scale ** 2).mean())) if trust and past[r] else 0})
+            out[r] = {x: scale * np.array([trail[f"{r}@{k}:{x}"] for k in good]) for x, _ in menu} if len(good) >= least * worlds else None
     return out
 
 
@@ -194,11 +233,14 @@ def main():
     ap.add_argument("--foe-net", type=Path, help="the opponent's network (default: --net)")
     ap.add_argument("--other", type=Path, help="a second network: it plays the simulated opponent in every odd world")
     ap.add_argument("--know", choices=("seen", "items"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities")
+    ap.add_argument("--trust", type=float, default=0.0, help="weigh the drawn teams by how well they explain the opponent's past orders, to this power (scripts/netv2_evidence)")
+    ap.add_argument("--exact", action="store_true", help="draw the unseen Pokemon of the opponent by Showdown's own team generator")
     ap.add_argument("--streams", type=Path, help="write what the searching player saw, in the form of recorded arena games (for replies.py)")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    from scripts.netv2_ledger.replies import order  # it imports this file
     net = load(a.net, a.device).eval()
     foe_net, other = (load(x, a.device).eval() if x else y for x, y in ((a.foe_net, net), (a.other, None)))
     with a.out.open("x") as out, subprocess.Popen(
@@ -219,7 +261,7 @@ def main():
             stats = {i: [0, 0] for i in focal}
             states = host.call("new", batch=[{"id": f"{p}:{s}", "seed": words(a.seed, 0, p, 3 + s),
                                               "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]} for p, s in ids])
-            step, saw = 0, {i: [[], []] for i in focal}
+            step, saw, asked = 0, {i: [[], []] for i in focal}, {i: [] for i in focal}  # asked: (saved root, length of our stream, turn) of the first move request of every earlier turn
             while states:
                 for s in states:
                     if "error" in s:
@@ -244,11 +286,17 @@ def main():
                     theirs = [(int(x), float(q)) for x, q in zip(legal, p) if q >= .01]  # the opponent is the same in every arm: --min-prob and --tau are only ours
                     if a.foe_depth and side != focal[i] and len(theirs) >= 2 and s["joint"]:
                         foes[f"{i}~foe"] = (side, theirs, (*map(int, i.split(":")), step, 1), s["turn"])
-                if a.streams:
+                if a.streams or a.trust:
                     for r in host.call("stream", batch=[{"id": s["id"], "focal": focal[s["id"]]} for s in states if s["joint"]]):
                         saw[r["id"]] = [r["stream"], [*saw[r["id"]][1], len(r["stream"])]]
+                past = {i: [(root, o) for root, n, _ in asked[i] if (o := order([x for m in saw[i][0][n:] for x in m.split("\n")], 1 - focal[i])) is not None] for i in jobs} if a.trust else None
+                if a.trust and (now := [s["id"] for s in states if s["joint"] and (not asked[s["id"]] or asked[s["id"]][-1][2] < s["turn"])]):  # a trapped player is asked twice in a turn: one order, counted once
+                    host.call("isave", batch=[{"id": i, "root": f"{i}!{step}", "focal": focal[i]} for i in now])
+                    turn = {s["id"]: s["turn"] for s in states}
+                    for i in now:
+                        asked[i].append((f"{i}!{step}", len(saw[i][0]), turn[i]))
                 host.call("isave", batch=[{"id": i, "root": i, "focal": focal[i]} for i in jobs])
-                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, know=a.know)
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, know=a.know, past=past, trust=a.trust, exact=a.exact)
                 host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
                 if foes:
                     host.call("isave", batch=[{"id": r.split("~")[0], "root": r, "focal": j[0]} for r, j in foes.items()])
@@ -277,6 +325,8 @@ def main():
                     chosen[i][seat] = best
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])
                 step += 1
+            if a.trust:
+                host.call("forget", batch=[{"id": r, "root": r} for x in asked.values() for r, *_ in x])
             for i, (stream, at) in saw.items() if a.streams else ():
                 log = []
                 for n, m in enumerate(stream):
