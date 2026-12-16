@@ -52,7 +52,7 @@ PORT=$(( $(netv2_base_port) + 8 ))
 LOOPS=()
 trap 'kill "${LOOPS[@]}" 2>/dev/null || true; netv2_stop_servers
       pkill -u "$USER" -f "run.py --websocket-uri ws://localhost:$PORT/" || true
-      cp "$LOGS"/fp0.log "$OUT"/ 2>/dev/null || true; rm -rf "$LOGS"' EXIT
+      cp "$LOGS"/fp0.log "$OUT"/ 2>/dev/null || true; for f in "$LOGS"/fp*.log; do grep -n -B 12 "^restarting" "$f" | tail -60 > "$OUT/restarts-$(basename "$f")" || true; done; rm -rf "$LOGS"' EXIT
 netv2_server "$PORT" "$OUT" "$SEED" '^fp'
 netv2_preread "$FP/$FP_VENV" "$FP/fp" "$GLORIA"/.venv/lib/python3.12/site-packages/torch
 netv2_wait_servers
@@ -87,14 +87,21 @@ iters_check() {
 LOOPS+=($!)
 export PYTHONPATH="$HC:$HC/src:$GLORIA/.engine-gen9" PORYGON_NODE="$GLORIA/.node/bin/node" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11
 # several client processes: one Python process can only use one core for its searches. Each plays its own opponents; the server pairs battles by their order.
-CLIENTS=${CLIENTS:-4}; PIDS=()
-for ((c = 0; c < CLIENTS; c++)); do
-  MINE=(); for ((i = c; i < K; i += CLIENTS)); do MINE+=("${NAMES[$i]}"); done
-  "$PY" "$HC/scripts/vs_foulplay.py" "$NET" --player honest --port "$PORT" --opponents "${MINE[@]}" --n "$PER" --name-prefix "hon${SLURM_JOB_ID}c$c" --honest-seed "$c" \
-    --results "$OUT/results-$c.jsonl" --format "$FORMAT" "$@" > "$OUT/vs-$c.log" 2>&1 &
-  PIDS+=($!)
+# Foul Play instances sometimes stop answering, and a client then gives them up: further rounds play the games that are missing.
+CLIENTS=${CLIENTS:-4}
+for ROUND in 0 1 2 3; do
+  HAVE=$( (cat "$OUT"/battles.jsonl 2>/dev/null || true) | wc -l); LEFT=$((N - HAVE)); [ "$LEFT" -gt 0 ] || break
+  [ "$ROUND" = 0 ] || { echo "round $ROUND: $LEFT games are missing"; sleep 60; }
+  PIDS=()
+  for ((c = 0; c < CLIENTS; c++)); do
+    MINE=(); for ((i = c; i < K; i += CLIENTS)); do MINE+=("${NAMES[$i]}"); done
+    "$PY" "$HC/scripts/vs_foulplay.py" "$NET" --player honest --port "$PORT" --opponents "${MINE[@]}" --n $(((LEFT + K - 1) / K)) --name-prefix "hon${SLURM_JOB_ID}c$c" --honest-seed $((c + 10 * ROUND)) \
+      --results "$OUT/results-$ROUND-$c.jsonl" --format "$FORMAT" "$@" > "$OUT/vs-$ROUND-$c.log" 2>&1 &
+    PIDS+=($!)
+  done
+  wait "${PIDS[@]}" || true
+  [ ! -e "$OUT/ITERS_MISMATCH" ] || break
 done
-wait "${PIDS[@]}" || true
 cat "$OUT"/results-*.jsonl > "$OUT/results.jsonl"; tail -n 4 "$OUT"/vs-*.log | tee "$OUT/vs.log"
 iters_check || true  # the games of the last minute
 "$PY" scripts/netv2_pool_ci.py "$OUT" 2>&1 | tee "$OUT/result.txt" || true

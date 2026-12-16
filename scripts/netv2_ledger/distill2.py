@@ -61,6 +61,7 @@ def main():
     ap.add_argument("--labels", type=Path, required=True, help="folder of K.npz")
     ap.add_argument("--files", type=int, required=True, help="use 0.npz ... (files - 1).npz")
     ap.add_argument("--held", type=int, default=20)
+    ap.add_argument("--at-least", type=int, default=200, help="files that must be there")
     ap.add_argument("--train-files", type=int, default=None, help="train on the first so many only (a learning curve)")
     ap.add_argument("--beta", type=float, default=0.04)
     ap.add_argument("--lr", type=float, default=3e-5)
@@ -75,7 +76,7 @@ def main():
     torch.manual_seed(a.seed)
     files = [a.labels / f"{k}.npz" for k in range(a.files)]
     files = [f for f in files if f.exists()]
-    assert len(files) >= .98 * a.files and all((a.labels / f"{k}.npz").exists() for k in range(a.files - a.held, a.files))
+    assert len(files) >= a.at_least and all((a.labels / f"{k}.npz").exists() for k in range(a.files - a.held, a.files))
     d = read(files)
     number = np.array([int(f.stem) for f in files])[d["file"]]
     tr = np.flatnonzero(number < min(a.train_files or a.files, a.files - a.held))

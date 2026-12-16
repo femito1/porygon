@@ -33,6 +33,11 @@ P3 and P4 are relatives, which favours MIX here. Foul Play, which shares nothing
 
 **Foul Play** (FPMIX): MIX on the teams of FPDEEP (seed 8274960, 504 pairs, 200k iterations, same client), paired with D8F. No claim of its own below 3 points, as the interval will be about +-3.5.
 
-**Online**: MIX replaces D8F if it passes here and FPMIX minus FPDEEP is at least -1.5 (the estimate; tightened on 2026-12-16 at 05:35Z after Codex's review, before
+**Online**: MIX replaces D8F if it passes here and FPMIX minus FPDEEP is at least -1.5 (the estimate; tightened on 2026-12-16 at 05:17Z after Codex's review, before
 any game of FPMIX; before: only an upper bound above 0). FPMIX counts only with all iteration counts right and at least 98% of the pairs. After that the live games are a randomised comparison if the bot can alternate
 between the two settings by battle.
+
+**Note, 2026-12-16 05:36Z, before any game of FPMIX.** FPDEEP ended with 436 of 504 pairs: three Foul Play instances stopped answering. It is below its registered minimum of 480, so it has NO VERDICT; its numbers on
+those 436 teams: D8F 64.79, minus the one-turn search -1.15 [-4.92, 2.63], minus raw +3.56 [-0.46, 7.57]. The gain against our own network does not show against Foul Play, as the table above would predict. D8F therefore
+does NOT go online, although the letter of its rule (upper bound not below 0) would allow it. FPMIX is compared with D8F on the 436 common teams and, the more important comparison, with the
+one-turn search on all 504. MIX goes online only if it passes PERSONA and its estimate against the one-turn search on Foul Play is at least 0. The client now plays missing games in further rounds.

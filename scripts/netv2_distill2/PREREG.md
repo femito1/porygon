@@ -20,6 +20,10 @@ is reported as not generalising, and the match below is still played once for th
 - The 5% rule uses the fraction of the cross-entropy gap closed on 330-339.
 - This teacher is 32 worlds and the value after 4 turns, with a soft target. It was not itself played, so the +16 above only describes its 64-world relative.
 
+**Amended 2026-12-16 05:55Z, before any training:** labelling stops at about 215 of the 340 shards (at least 200, with all 20 held-out ones). The labels come from a search whose simulated opponent is
+this network itself; `PERSONA-PREREG.md` shows that real opponents do not play like it, and against Foul Play the gain of that search did not show. The machines go to PERSONA. This run now only answers whether
+the network can learn from a search of this kind at all; if it can, the labels will be made again with the better opponent.
+
 **Matches** (`h2h.py`), seat-swapped, temperature 0.5:
 1. Student raw against parent raw, 2,000 pairs, seed 8268500. **TRANSFERS** if at least 52% with a 95% lower bound above 50%. **DEAD** if the upper bound is below 51%. Otherwise OPEN.
 2. Only after TRANSFERS: student with the search against parent with the same search (1,000 pairs, registered separately), and Foul Play.
