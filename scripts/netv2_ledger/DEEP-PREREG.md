@@ -61,7 +61,7 @@ Two changes to the plan above:
 
 **The known weak point.** In these games the opponent is the very network that the search uses to predict it. The gain against anybody else can be much smaller. So:
 
-**FPDEEP, Foul Play.** D8F (64 worlds, 8 turns, mean) as an online client (`deepplayer.py`), fixed 200k iterations, 504 pairs, 8 games at a time (the earlier arms: 4; teams depend only on the order of the battles), seed **8274960**: the teams on which this network has already played raw (61.01) and with the one-turn search
+**FPDEEP, Foul Play.** D8F (64 worlds, 8 turns, mean) as an online client (`deepplayer.py`), fixed 200k iterations, 504 pairs, 12 games at a time from 4 client processes (the earlier arms: 4 and 1; teams depend only on the order of the battles; a first start with 1 process was too slow and was stopped after 20 games, unscored), seed **8274960**: the teams on which this network has already played raw (61.01) and with the one-turn search
 (66.57, FP-HONEST-PREREG.md). No time limit that could cut a search short. Paired with the one-turn arm:
 - **DEEPER PAYS against a foreign bot** if the 95% lower bound of the paired difference is above 0; **NO GAIN** if the upper bound is below +1; otherwise inconclusive at this size.
 

@@ -12,3 +12,16 @@
 
 D8 was picked by the registered rule. This is a screen: the winner's own number is slightly too high, and in these games the opponent is the same network that the search uses to
 predict it. The confirmation (1,000 new pairs) and Foul Play on the teams of the earlier arms are running; rules in `scripts/netv2_ledger/DEEP-PREREG.md`.
+
+## Confirmation: ADOPT
+
+1,000 new seat-swapped pairs per arm (seeds 8268100+), all complete. D8F = D8 on the Rust simulator (same numbers as Showdown).
+
+| arm | against the raw network | minus BASE |
+|---|---|---|
+| BASE | 57.90 [55.93, 59.87] | |
+| **D8F** | **64.85 [62.92, 66.78]** | **+6.95 [4.57, 9.33]** |
+
+The registered rule (lower bound above 0) is met. The gain is smaller than the +10.31 of the screen, as expected for a picked winner; **+6.95 is the number to quote**.
+BASE logged 64 fork errors, all from one position of one game (a Future Sight volatile that the engine refuses): at most 0.05 points.
+Still the same limit: the opponent is the network that the search uses to predict it. The bot goes online with it only if Foul Play does not contradict it.
