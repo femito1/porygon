@@ -33,5 +33,6 @@ P3 and P4 are relatives, which favours MIX here. Foul Play, which shares nothing
 
 **Foul Play** (FPMIX): MIX on the teams of FPDEEP (seed 8274960, 504 pairs, 200k iterations, same client), paired with D8F. No claim of its own below 3 points, as the interval will be about +-3.5.
 
-**Online**: MIX replaces D8F if it passes here and FPMIX minus FPDEEP has an upper bound above 0 (not shown to be worse). After that the live games are a randomised comparison if the bot can alternate
+**Online**: MIX replaces D8F if it passes here and FPMIX minus FPDEEP is at least -1.5 (the estimate; tightened on 2026-12-16 at 05:35Z after Codex's review, before
+any game of FPMIX; before: only an upper bound above 0). FPMIX counts only with all iteration counts right and at least 98% of the pairs. After that the live games are a randomised comparison if the bot can alternate
 between the two settings by battle.
