@@ -56,8 +56,9 @@ function restat(battle, p) {
 }
 
 /** Redraw side `opp`'s hidden information in `battle` from tracker `t` (the other side's view). `keepFainted`: a fainted Illusion user no
- * longer stands in the way (deep.py; off in the one-turn search that is already deployed). */
-function resample(battle, t, opp, prng, keepFainted = false) {
+ * longer stands in the way (deep.py; off in the one-turn search that is already deployed). `truth` (belief.py, evaluation only): {seen, unseen}: the opponent's real
+ * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same. */
+function resample(battle, t, opp, prng, keepFainted = false, truth = null) {
   const side = battle.sides[opp];
   const L = E.lib(9);
   const seen = new Set();
@@ -71,7 +72,8 @@ function resample(battle, t, opp, prng, keepFainted = false) {
     const e = L.species.get(E.setSpecies(9, mon.species));
     if (!e || !e.sets.length) return false;  // no library entry: the draw would keep the true set
     const sets = E.consistentRevealed(e.sets, v.revealed, v.ability, v.item, v.tera);
-    const s = sets[draw(prng, sets.map(x => x.n))];
+    const drawn = sets[draw(prng, sets.map(x => x.n))], s = truth && truth.seen ? truth.seen.get(key) : drawn;
+    if (!s) return false;
     rebuildMoves(battle, p, s.moves, new Set(v.revealed));
     if (v.ability === null && p.ability === p.baseAbility) {
       p.set.ability = s.ability;
@@ -110,6 +112,10 @@ function resample(battle, t, opp, prng, keepFainted = false) {
       if (fresh.length < hidden.length && !taken.has(base)) { taken.add(base); fresh.push(set); }
     }
   }
+  if (truth && truth.unseen) {
+    assert.equal(truth.unseen.length, hidden.length, 'another number of unseen Pokemon');
+    fresh.splice(0, fresh.length, ...truth.unseen);
+  }
   const spent = side.pokemon.every(p => !p.canTerastallize);  // a side Terastallizes once: not again with a newly drawn Pokemon
   hidden.forEach(([old, i], k) => {
     assert(!old.isActive && old.hp === old.maxhp && !old.status, 'an unseen Pokemon has changed');
@@ -121,6 +127,17 @@ function resample(battle, t, opp, prng, keepFainted = false) {
     if (slot >= 0) side.team[slot] = fresh[k];
   });
   return true;
+}
+
+/** The real sets of side `opp` for `resample`: of the Pokemon that tracker `t` has seen ('seen'), or of all ('all'). */
+function truth(battle, t, opp, know) {
+  assert(['seen', 'all'].includes(know));
+  const mons = battle.sides[opp].pokemon, of = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+  return {
+    seen: new Map(mons.filter(p => t.oppTeam.has(p.fullname)).map(p => [p.fullname, {moves: p.set.moves.map(toID), ability: p.set.ability, item: p.set.item,
+      tera: p.set.teraType, evs: of.map(k => p.set.evs[k]), ivs: of.map(k => p.set.ivs[k])}])),
+    unseen: know === 'all' ? mons.filter(p => !t.oppTeam.has(p.fullname)).map(p => structuredClone(p.set)) : null,
+  };
 }
 
 /** Why `resample` refused (asked afterwards, for the record). */
@@ -172,4 +189,4 @@ function randomSwitch(battle, opp, prng) {
   return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
 }
 
-module.exports = {resample, refusal, reply, randomSwitch, hpInBucket};
+module.exports = {resample, truth, refusal, reply, randomSwitch, hpInBucket};

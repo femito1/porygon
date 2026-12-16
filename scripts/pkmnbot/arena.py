@@ -57,7 +57,7 @@ class Search:
 
     def __init__(self, net, seed: int, deep: dict | None = None):
         self.net, self.seed, self.lock, self.deep = net, seed, threading.Lock(), deep
-        self.stats, self.searcher, self.owner = None, None, None
+        self.stats, self.searcher, self.owner, self.guard = None, None, None, threading.Lock()
         self.raw = net if next(net.parameters()).device.type == "cpu" else copy.deepcopy(net).cpu()  # the fallback does not wait for the graphics card
         self.start()
         self.stats = self.searcher.stats
@@ -70,9 +70,10 @@ class Search:
             self.searcher.stats = self.stats
 
     def decide(self, stream, focal, username, owner, seconds) -> str:
-        if not self.lock.acquire(blocking=False):
+        if not self.lock.acquire(timeout=.3 * seconds):
             raise RuntimeError("another search is running")
-        self.owner = owner
+        with self.guard:
+            self.owner = owner
         try:
             if not hasattr(self.searcher, "host") or self.searcher.proc.poll() is not None:
                 self.seed += 1
@@ -83,7 +84,8 @@ class Search:
             self.searcher.proc.wait()
             raise
         finally:
-            self.owner = None
+            with self.guard:
+                self.owner = None
             self.lock.release()
 
     def kill(self) -> None:
@@ -92,8 +94,9 @@ class Search:
 
     def abort(self, owner=None) -> None:
         """End the running search (of `owner` only, if given): its next call to the host fails."""
-        if self.lock.locked() and owner in (None, self.owner):
-            self.kill()
+        with self.guard:  # the search cannot change hands in between
+            if self.owner is not None and owner in (None, self.owner):
+                self.kill()
 
 
 class ArenaPlayer(HonestPlayer):
@@ -117,6 +120,8 @@ class ArenaPlayer(HonestPlayer):
             self.record.pop(tag, None)
             say(f"{tag} starts")
             self.started(tag)
+        elif tag not in self._battles and tag not in self.record:
+            return  # something after the end of a battle: poke-env would wait for that battle for ever
         self.record.setdefault(tag, []).append((round(time.time(), 3), "\n".join("|".join(m) for m in split_messages)))
         keep = [split_messages[0]]
         for m in split_messages[1:]:
@@ -178,7 +183,8 @@ class ArenaPlayer(HonestPlayer):
         tag, foe = battle.battle_tag, self.foes.pop(battle.battle_tag, None)
         outcome = "win" if battle.won else "tie" if battle.won is None else "loss"
         record = {"time": int(time.time()), "battle": tag, "opponent": foe, "outcome": outcome, "turns": battle.turn,
-                  "slowest_s": round(self.slowest.pop(tag, 0.0), 2), "search_totals": dict(self.stats)}
+                  "slowest_s": round(self.slowest.pop(tag, 0.0), 2), "search_totals": dict(self.stats),
+                  **({"why": dict(self.search.searcher.why.most_common(8))} if hasattr(self.search.searcher, "why") else {})}
         say(f"{tag} {outcome} against {foe} in {battle.turn} turns, slowest decision {record['slowest_s']} s")
         self.streams.pop(tag, None)
         self.refused = {k: n for k, n in self.refused.items() if k[0] != tag}

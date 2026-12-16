@@ -12,6 +12,14 @@ squared error to the original critic. AdamW 3e-5 falling to 0, batch 512, 4 epoc
 only (no games): the same with 40 and 120 training shards. If the held-out cross-entropy closes less than 5% of the gap to its lowest possible value, training on labels of this kind
 is reported as not generalising, and the match below is still played once for the primary.
 
+**Amended 2026-12-16 04:00Z, after Codex's review (audits/R44b-labels.md) and before any training on these labels.** The labels are unchanged; only the trainer is:
+- The two halves of the worlds are pooled by their true size. The differences between moves are shrunk by their reliability 2r / (1 + r), r from the halves on training roots.
+- The held-out files are split: 320-329 pick the checkpoint and the recipe, 330-339 are looked at once at the end. The criterion is no longer cross-entropy but the **gain**: expected Q of the
+  student's temperature-0.5 policy minus the parent's over the searched menu, which is closer to strength.
+- Recipes: {all weights, policy head + last block} x {learning rate 3e-5, 1e-4}; the best gain on 320-329 gives the one student that plays. No games are used to choose.
+- The 5% rule uses the fraction of the cross-entropy gap closed on 330-339.
+- This teacher is 32 worlds and the value after 4 turns, with a soft target. It was not itself played, so the +16 above only describes its 64-world relative.
+
 **Matches** (`h2h.py`), seat-swapped, temperature 0.5:
 1. Student raw against parent raw, 2,000 pairs, seed 8268500. **TRANSFERS** if at least 52% with a 95% lower bound above 50%. **DEAD** if the upper bound is below 51%. Otherwise OPEN.
 2. Only after TRANSFERS: student with the search against parent with the same search (1,000 pairs, registered separately), and Foul Play.

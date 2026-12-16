@@ -52,12 +52,13 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
+    `know` ('seen' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen or for all (belief.py, never to play).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
-    `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
+    `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
@@ -73,7 +74,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         groups.append(roots)
     for group in groups:
         made = host.call("world", batch=[{"id": f"{r}@{k}", "root": r, "seed": words(seed, 3, *jobs[r][2], k),
-                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {})} for r in group for k in range(worlds)])
+                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {})} for r in group for k in range(worlds)])
         why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
         why.update("world: " + (w.get("error") or w.get("reason"))[:90] for w in made if not w.get("sampled"))
         made = [w for w in made if w.get("sampled")]
@@ -143,7 +144,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         for r in group:
             _, menu, _, _ = jobs[r]
             good = [k for k in range(worlds) if (r, str(k)) not in bad and all(len(trail.get(f"{r}@{k}:{x}", ())) == depth for x, _ in menu)]
-            out[r] = {x: np.array([trail[f"{r}@{k}:{x}"] for k in good]) for x, _ in menu} if 2 * len(good) >= worlds else None
+            out[r] = {x: np.array([trail[f"{r}@{k}:{x}"] for k in good]) for x, _ in menu} if len(good) >= least * worlds else None
     return out
 
 

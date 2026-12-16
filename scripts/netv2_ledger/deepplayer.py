@@ -61,15 +61,15 @@ class DeepSearcher:
                 break
             n = min(self.chunk, self.worlds - tried)
             q = playouts(self.net, self.host, {root: (focal, menu, (self.n, tried), turn)}, worlds=n, depth=400 if self.finish else len(self.weights),
-                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline)[root]
+                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline, least=0)[root]
             if q is None and time.monotonic() > deadline:
                 self.stats["cut_short"] += 1
                 break
             longest, tried = max(longest, time.monotonic() - t), tried + n
-            if q is not None:
+            if q is not None and len(q[menu[0][0]]):
                 found.append(q)
         n = sum(len(q[menu[0][0]]) for q in found)
-        if 2 * n < tried or not n:
+        if 2 * n < tried or not n:  # the rule of the tested search, over all chunks together
             return None
         self.stats["worlds"] += n
         mean = {x: np.concatenate([q[x] for q in found]).mean(0) for x, _ in menu}

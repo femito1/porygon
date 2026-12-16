@@ -98,7 +98,7 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -135,7 +135,8 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const battle = run.sim.battle, own = battle.sides[saved.focal].active[0];
     battle.prng = new PRNG(seed);
     assert(!own.hp || own.baseAbility !== 'illusion', 'own Illusion user is active');  // whether its disguise still holds is not rebuilt
-    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
+    const truth = know ? W.truth(games.get(root).run.sim.battle, run.trackers[saved.focal], opp, know) : null;  // belief.py, evaluation only
+    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
     if (battle.requestState === 'move') startOfTurn(battle);  // legality again for the drawn abilities and items
     battle.makeRequest(battle.requestState);
     battle.sentLogPos = battle.log.length;
