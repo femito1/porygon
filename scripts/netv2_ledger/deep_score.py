@@ -1,5 +1,5 @@
 """deep_score.py check FILE NAME NET : is this shard complete, and the registered arm NAME (PHASE-ARM-K) claims to be?
-deep_score.py score DIR screen | confirm ARM | persona : scores and paired differences to BASE (DEEP-PREREG.md). Every file is checked again."""
+deep_score.py score DIR screen | confirm ARM | persona | ceiling | free : scores and paired differences to BASE (DEEP-PREREG.md). Every file is checked again."""
 import glob
 import gzip
 import hashlib
@@ -35,9 +35,10 @@ def check(r, name, net):
     assert ("worlds" in c) == (module == "deep") and all(c.get(k) == v for k, v in want.items()), "arm settings"
     assert all(c.get(k, v) == want.get(k, v) for k, v in (("first", "0.5"), ("later", "0.5"), ("foe_depth", "0"), ("foe_worlds", "32"))), "the simulated or the real opponent"
     assert all(c.get(k, "None") == want.get(k, "None") and c.get(f"{k}_sha") == NETS.get(want.get(k)) for k in ("foe_net", "other")), "the second networks"
-    assert name.split("-")[0] != "persona" or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"
+    assert c.get("know", "None") == want.get("know", "None"), "what the search is told"
+    assert name.split("-")[0] not in ("persona", "ceiling", "free") or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"
     assert all(c.get(k, "False") == want.get(k, "False") for k in FLAGS), "arm flags"
-    assert c["tau"] == "0.01" and c["min_prob"] == "0.01" and c["temperature"] == "0.5", "search settings"
+    assert c["tau"] == want.get("tau", "0.01") and c["min_prob"] == want.get("min_prob", "0.01") and c["temperature"] == "0.5", "search settings"
     assert sorted(x["id"] for x in r if x["kind"] == "game") == sorted(f"{p}:{s}" for p in range(n) for s in (0, 1)), "games"
     assert r[-1]["kind"] == "end", "no end record"
 
@@ -57,9 +58,10 @@ def interval(x):
 
 def score(root, phase, arm=None):
     net = hashlib.sha256((Path(root) / "net.pt").read_bytes()).hexdigest()
-    arms, (_, shards, size) = (list(SCREEN) if phase == "screen" else ["MIX", "R11", "R55"] if phase == "persona" else [arm, "BASE"]), PHASES[phase]
-    base, foe = ("R55", "its searching foe") if phase == "persona" else ("BASE", "raw"), {a: [] for a in arms}
+    arms, (_, shards, size) = (list(SCREEN) if phase == "screen" else ["MIX", "R11", "R55"] if phase == "persona" else ["ITEMS", "SEEN", "MIX"] if phase == "ceiling" else ["FREE", "WIDE", "MIX"] if phase == "free" else [arm, "BASE"]), PHASES[phase]
+    base, foe = ("R55", "its searching foe") if phase == "persona" else ("MIX", "its searching foe") if phase in ("ceiling", "free") else ("BASE", "raw"), {a: [] for a in arms}
     base, rival = base
+    low = {a: Counter() for a in arms}
     data, info, why = {a: {} for a in arms}, {a: Counter() for a in arms}, {a: Counter() for a in arms}
     for f in glob.glob(f"{root}/done/{phase}-*.jsonl.gz"):
         name = re.fullmatch(r"(.*)\.jsonl\.gz", Path(f).name)[1]
@@ -70,6 +72,8 @@ def score(root, phase, arm=None):
         for x in r:
             if x["kind"] == "game":
                 info[a].update(games=1, searched=x["searched"], changed=x["changed"])
+            elif x["kind"] == "root":
+                low[a].update({0: x["prior"][str(x["best"])] < .01, 1: 1})
             elif x["kind"] == "foe":
                 foe[a].append(x["p"])
             elif x["kind"] == "end":
@@ -86,6 +90,12 @@ def score(root, phase, arm=None):
               f"   per game: searched {i['searched'] / i['games']:.1f}, changed {i['changed'] / i['games']:.1f}; not searched: {i['moves']} moves, {i['switches']} replacements in {i['games']} games;"
               f" errors {i['errors']}; failed worlds and forks {dict(why[a].most_common(6))}"
               + (f"; the foe's order had a probability below 2% in {100 * sum(p < .02 for p in foe[a]) / len(foe[a]):.1f}% of its searches" if foe[a] else ""))
+    if phase == "ceiling":
+        print(f"SEEN minus ITEMS {interval([data['SEEN'][k] - data['ITEMS'][k] for k in common])}; not told (worlds): "
+              f"{ {a: {w: n for w, n in why[a].items() if w.startswith('untold')} for a in ('ITEMS', 'SEEN')} }")
+    if phase == "free":
+        print("97.5% intervals:", {a: [round(100 * (st.mean(d) + s * 2.24 * st.stdev(d) / len(d) ** .5), 2) for s in (-1, 1)] for a in ("FREE", "WIDE") for d in [[data[a][k] - data[base][k] for k in common]]},
+              "FREE minus WIDE", interval([data["FREE"][k] - data["WIDE"][k] for k in common]), "picks with a prior below 1% (rounded to 0.01%):", {a: f"{100 * low[a][0] / max(1, low[a][1]):.1f}%" for a in ("FREE", "WIDE")})
     if phase == "persona" and enough:
         verdict({a: [data[a][k] - data[base][k] for k in common] for a in ("MIX", "R11")})
 

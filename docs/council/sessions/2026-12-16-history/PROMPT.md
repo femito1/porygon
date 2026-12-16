@@ -1,0 +1,15 @@
+You are a hostile reviewer and co-designer. Repository: the current directory (read only). Do not run anything heavy. Gen9 random battles bot "Porygon" (PPO self-play transformer, 5.8M parameters, about 5B decisions, plus a search at play time).
+
+New facts, 2026-12-16:
+1. On pkmn.bot our bot WITH one-turn search scores 38% over 420 games against "MissingNoZero P4", whose own description is "Self play policy v4 (no search)", and 26% over 227 against "awsome-battler v2" (search unknown). So most of the gap is the network.
+2. Public numbers: MissingNo.Zero gen9 71.4% without search and 81.2% with it against Foul Play (its budget), after about 49.5M self-play games, no human data. We: 61.0 raw, 66.6 with search (200k iterations), after about 5B decisions. Jaxcalibur: 8.5M parameters, ~100M games, 16 tokens with the last 16 events, matchup tokens half-way, item/ability predictions carried over turns, pUCT mixed with positive regret, 20,480 rollouts, +100-150 Elo from search.
+3. Our critic is calibrated on 399 arena games (slope 1.05 [0.92, 1.26]), so "the evaluator assumes self-play" is NOT the explanation.
+4. Our network sees only the present state: src/porygon/v2/spec.py has no past events (no last moves, no switch history). History tokens (K5) and recurrent belief (K6) were KILLED at offline gates (docs/council/LEDGER.md, scripts/netv2_k5, scripts/netv2_k6, docs/council/sessions/2026-11-28-kimi/).
+5. Claim to attack: the K5/K6 gates were invalid. The transitions were played by our own networks, which have no memory: their next action is a function of the present state and their hidden set, so past events can hardly help to predict them. This is the same mistake as simulating the opponent by ourselves (scripts/netv2_ledger/PERSONA-PREREG.md). Humans and bots with memory, and above all the hidden sets their past choices reveal, are a different matter.
+
+Answer, at most 900 words, plain:
+A. Is claim 5 right? Read the K5/K6 code and say exactly who played both sides, what the probes saw, and whether something else made the gates fail or pass. Quote file:line.
+B. What does our observation already carry of the past (posterior over sets, revealed moves, elapsed turns), and what is truly lost? List concrete lost facts that change decisions.
+C. The cheapest decisive test on REAL opponents (we have about 1,500 recorded arena games with full message streams, and human replays from rating 1500 up) and its kill rule. Say what result would prove claim 5 wrong.
+D. Rank the five most likely reasons why a 3-10M parameter pure self-play network with fewer decisions than ours is about 10 points stronger raw against Foul Play. Read src/porygon/v2/train.py and model.py. For each: evidence for, evidence against, cheapest test. Do not just say "more training".
+E. Is an equilibrium (assumption-free) root search worth a test, given lookahead2 (a Bayesian matrix game on poke-engine, +1.3 not significant against Foul Play)? What about the middle way, an opponent that leaves the predicted policy only as far as it gains (KL-regularised, as piKL in Diplomacy)?

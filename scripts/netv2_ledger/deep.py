@@ -77,7 +77,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
     `first`, `later`: temperature of the simulated opponent in its first reply, and after that (`temp` if None).
     `other`: a second network; in every odd world it plays the opponent (its critic is never used).
-    `know` ('seen' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen or for all (belief.py, never to play).
+    `know` ('seen', 'items' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities) or for all (evaluation only, never to play).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
@@ -100,6 +100,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         made = host.call("world", batch=[{"id": f"{r}@{k}", "root": r, "seed": words(seed, 3, *jobs[r][2], k),
                                           "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {})} for r in group for k in range(worlds)])
         why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
+        why.update("untold: " + x for w in made for x in w.get("untold", ()))
         why.update("world: " + (w.get("error") or w.get("reason"))[:90] for w in made if not w.get("sampled"))
         made = [w for w in made if w.get("sampled")]
         forks = []
@@ -192,6 +193,7 @@ def main():
     ap.add_argument("--foe-worlds", type=int, default=32)
     ap.add_argument("--foe-net", type=Path, help="the opponent's network (default: --net)")
     ap.add_argument("--other", type=Path, help="a second network: it plays the simulated opponent in every odd world")
+    ap.add_argument("--know", choices=("seen", "items"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities")
     ap.add_argument("--streams", type=Path, help="write what the searching player saw, in the form of recorded arena games (for replies.py)")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--device", default="cpu")
@@ -239,13 +241,14 @@ def main():
                     if side == focal[i] and len(menu) >= 2 and (s["joint"] or (a.replace and max(legal) < 6)):
                         jobs[i] = (side, menu, (*map(int, i.split(":")), step), s["turn"] + (not s["joint"]))  # a replacement first completes its own turn
                         s["value"] = v
-                    if a.foe_depth and side != focal[i] and len(menu) >= 2 and s["joint"]:
-                        foes[f"{i}~foe"] = (side, menu, (*map(int, i.split(":")), step, 1), s["turn"])
+                    theirs = [(int(x), float(q)) for x, q in zip(legal, p) if q >= .01]  # the opponent is the same in every arm: --min-prob and --tau are only ours
+                    if a.foe_depth and side != focal[i] and len(theirs) >= 2 and s["joint"]:
+                        foes[f"{i}~foe"] = (side, theirs, (*map(int, i.split(":")), step, 1), s["turn"])
                 if a.streams:
                     for r in host.call("stream", batch=[{"id": s["id"], "focal": focal[s["id"]]} for s in states if s["joint"]]):
                         saw[r["id"]] = [r["stream"], [*saw[r["id"]][1], len(r["stream"])]]
                 host.call("isave", batch=[{"id": i, "root": i, "focal": focal[i]} for i in jobs])
-                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other)
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, know=a.know)
                 host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
                 if foes:
                     host.call("isave", batch=[{"id": r.split("~")[0], "root": r, "focal": j[0]} for r, j in foes.items()])
@@ -253,7 +256,7 @@ def main():
                     host.call("forget", batch=[{"id": r, "root": r} for r in foes])
                     for r, (seat, menu, _, turn) in foes.items():
                         if theirs[r] is not None:
-                            score = {x: float(theirs[r][x][:, -1].mean()) + a.tau * np.log(p) for x, p in menu}
+                            score = {x: float(theirs[r][x][:, -1].mean()) + .01 * np.log(p) for x, p in menu}
                             best = max(score, key=score.get)
                             emit({"kind": "foe", "id": r.split("~")[0], "turn": turn, "p": round(dict(menu)[best], 4)})
                             chosen[r.split("~")[0]][seat] = best
@@ -265,7 +268,7 @@ def main():
                         void[not s["joint"]] += 1  # after a pivot move the importer cannot rebuild the battle: the raw network chooses
                         continue
                     seat, menu, _, _ = jobs[i]
-                    score = {x: float((found[i][x].mean() if a.mean else found[i][x][:, -1].mean()) + a.tau * np.log(p)) for x, p in menu}
+                    score = {x: float((found[i][x].mean() if a.mean else found[i][x][:, -1].mean()) + a.tau * np.log(max(p, 1e-12))) for x, p in menu}
                     best, old = max(score, key=score.get), chosen[i][seat]
                     stats[i][0] += 1
                     stats[i][1] += best != old

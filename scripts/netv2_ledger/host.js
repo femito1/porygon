@@ -98,7 +98,7 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -121,6 +121,10 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const slot = target === null ? -1 : t.lastRequest.side.pokemon.findIndex(p => p.ident === target && !p.active);  // a transformed active can shadow a name
     return {id, choice: slot >= 0 ? `switch ${slot + 1}` : E.actionToChoice(t, action)};
   }
+  if (op === 'revealed') {  // evidence.py: what a client has seen of the opponent's sets so far
+    const t = extTrackers.get(id);
+    return {id, mons: [...t.oppTeam].map(([key, m]) => { const v = E.oppView(t, m); return {key, moves: v.revealed, ability: v.ability, item: v.item, tera: v.tera}; })};
+  }
   if (op === 'stream') return {id, stream: games.get(id).run.streams[focal]};  // deep.py --streams
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
@@ -136,8 +140,10 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const battle = run.sim.battle, own = battle.sides[saved.focal].active[0];
     battle.prng = new PRNG(seed);
     assert(!own.hp || own.baseAbility !== 'illusion', 'own Illusion user is active');  // whether its disguise still holds is not rebuilt
-    const truth = know ? W.truth(games.get(root).run.sim.battle, run.trackers[saved.focal], opp, know) : null;  // belief.py, evaluation only
-    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
+    const truth = know ? W.truth(games.get(root).run.sim.battle, run.trackers[saved.focal], opp, know) : Array.isArray(team) ? W.imposed(run.trackers[saved.focal], team) : null;  // belief.py, evaluation only; `team` (evidence.py): a team drawn later in the same battle
+    if (Array.isArray(team) && !truth) return {id, sampled: false, reason: 'another Pokemon was seen here'};
+    const taken = team ? new Map() : null;
+    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth, taken)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
     if (battle.requestState === 'move') startOfTurn(battle);  // legality again for the drawn abilities and items
     battle.makeRequest(battle.requestState);
     battle.sentLogPos = battle.log.length;
@@ -158,8 +164,9 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     trackers[opp] = t;
     // replies.py: what each action of the opponent means
     const names = named && Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } });
+    if (look) return {id, sampled: true, obs, names, ...(team === true ? {team: W.particle(battle, opp, taken)} : {})};  // only to ask the opponent: nothing is kept
     const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
-    return {id, sampled: true, obs, refused, names};
+    return {id, sampled: true, obs, refused, names, ...(truth && truth.why.length ? {untold: truth.why} : {})};
   }
   if (op === 'hfork') {
     const saved = roots.get(root);

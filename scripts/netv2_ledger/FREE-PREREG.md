@@ -1,0 +1,22 @@
+# FREE: does our search trust our own network too much?
+
+Written 2026-12-16, before any game of these arms. The user's question: should the search be stripped of its assumptions? PERSONA removed one (the opponent plays like us) and gained. This tests the mirror image,
+the assumption about ourselves. The search never looks at a move to which our network gives less than 1%, and it adds 0.01 x log(prior) to the value of the others. A move that the network wrongly
+dismisses can therefore never be played, however good the playouts would show it to be.
+
+**Arms**, all the search MIX of PERSONA (64 worlds, 8 turns, half human simulated opponent) against the same opponent (P3 with its 4-turn search), same 1,000 seat-swapped pairs (seeds 8268600 + shard):
+- MIX: the finished arm of PERSONA, not played again.
+- WIDE: every legal move is searched; the term 0.01 x log(prior) stays (a move at 0.01% starts 0.09 behind a certain one).
+- FREE: every legal move is searched and the prior counts for nothing. The playouts alone choose.
+
+The opponent is the same in all three arms: its own search keeps its 1% and its 0.01 (audits/R48-ceiling-free.md found that it did not, before any game).
+
+Both cost two to three times as much time per decision as MIX. The risk is known: more candidates with the same 64 worlds means that a lucky bad move is chosen more often.
+
+**Rule**, on paired differences to MIX with 97.5% intervals (two arms), at least 98% of the pairs in all arms and no errors. First line that applies:
+1. An arm has its lower bound above 0: PASS (the better one, if both). It then plays Foul Play (504 pairs, as FPMIX), and goes to the arena only if its estimate there against MIX is at least 0 and its
+   slowest decisions fit the arena's 45 s clock.
+2. The upper bounds of both arms are below +1: the pruning is harmless, keep MIX, closed.
+3. Otherwise OPEN, keep MIX.
+Separately, for the question "strip everything": if FREE minus WIDE has its 95% upper bound below 0, the network's prior is worth keeping.
+Also reported, without a rule: how often a move below 1% is chosen.

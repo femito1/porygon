@@ -1,0 +1,16 @@
+**BLOCKING**
+
+- **CEILING — Illusion and ITEMS conditioning still fail together.** Both oracle arms withheld the real Gengar’s set when its name had only been worn by Zoroark, even after Zoroark switched out unrevealed. But when Gengar had genuinely appeared earlier and Zoroark later entered disguised as it, the worlds applied Gengar’s set to the active disguise. I reproduced ITEMS silently dropping the revealed Dark Pulse with no `untold` count. The same filter can silently relax revealed Tera. [worlds.js](scripts/netv2_ledger/worlds.js:79) · [encoder_v2.js](fastenv/js/encoder_v2.js:125)
+- **FREE — the opponent changes across arms.** `--min-prob` widens P3’s real search in WIDE and FREE, and `--tau 0` also removes P3’s prior in FREE. The comparisons therefore cannot isolate changes to our search. The cutoff also drops legal actions below 10⁻⁹, so neither arm guarantees the registered full menu. Admitted priors are positive, so `log(0)` is avoided. [deep.py](scripts/netv2_ledger/deep.py:240) · [deep.py](scripts/netv2_ledger/deep.py:258)
+- **FREE — the rule needs explicit precedence and a Foul Play gate.** The paired 97.5% intervals are sound for the two MIX comparisons. A small, precise gain can trigger both ADOPT and KEEP. Specify which wins and what Foul Play result permits arena deployment. The scorer also omits the registered paired FREE − WIDE interval. [FREE-PREREG.md](scripts/netv2_ledger/FREE-PREREG.md:14) · [deep_score.py](scripts/netv2_ledger/deep_score.py:96)
+
+**Non-blocking**
+
+- The original Trick pool failure is fixed. ITEMS drew from Life Orb sets while Gengar held the acquired Choice Specs. Both oracle arms restored Trace on switch-out. Shared simulator approximations remain: the importer can invent a Choice lock after Trick and lose a Trace that is still waiting to copy. CEILING now has explicit rule precedence and reports paired SEEN − ITEMS. [importer.js](scripts/netv2_ledger/importer.js:309) · [worlds.js](scripts/netv2_ledger/worlds.js:88) · [CEILING-PREREG.md](scripts/netv2_ledger/CEILING-PREREG.md:16)
+- Without `know`, local Showdown observations and snapshots matched `HEAD` byte-for-byte across both focal seats. The mask excludes known-illegal switches, and I reproduced a speculative switch being rejected and retried. All 832 forks ran locally. The 768 limit splits groups between roots, so one 13-action root exceeds it. [deep.py](scripts/netv2_ledger/deep.py:89) · [pilot_host.js](scripts/netv2_early_turn/pilot_host.js:133)
+- Synthetic shard checks accepted legacy MIX and rejected swaps among registered arms. The standalone checker still accepts self-consistent foreign labels such as `free-ITEMS-0`, which aggregation then crashes on. A prior of 0.996% rounds to 1.00% and escapes the below-1% count. A zero-root report also divides by zero. [deep_tasks.py](scripts/netv2_ledger/deep_tasks.py:17) · [deep_score.py](scripts/netv2_ledger/deep_score.py:70)
+
+**CEILING — NO GO.**  
+**FREE — NO GO.**
+
+Read-only review. The archived MIX shards and Rust/GPU runtime were unavailable for verification.

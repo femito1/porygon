@@ -57,8 +57,10 @@ function restat(battle, p) {
 
 /** Redraw side `opp`'s hidden information in `battle` from tracker `t` (the other side's view). `keepFainted`: a fainted Illusion user no
  * longer stands in the way (deep.py; off in the one-turn search that is already deployed). `truth` (belief.py, evaluation only): {seen, unseen}: the opponent's real
- * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same. */
-function resample(battle, t, opp, prng, keepFainted = false, truth = null) {
+ * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same.
+ * With `items` only the real (original) item and ability of the seen Pokemon are known: the set is drawn among those that have them. A Pokemon that is missing from `truth.seen`
+ * is drawn as usual. `truth.why` counts what could not be told. */
+function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null) {
   const side = battle.sides[opp];
   const L = E.lib(9);
   const seen = new Set();
@@ -72,14 +74,29 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null) {
     const e = L.species.get(E.setSpecies(9, mon.species));
     if (!e || !e.sets.length) return false;  // no library entry: the draw would keep the true set
     const sets = E.consistentRevealed(e.sets, v.revealed, v.ability, v.item, v.tera);
-    const drawn = sets[draw(prng, sets.map(x => x.n))], s = truth && truth.seen ? truth.seen.get(key) : drawn;
-    if (!s) return false;
+    let told = truth && truth.seen && truth.seen.get(key);
+    if (told && !(v.revealed.every(m => told.moves.includes(m)) && (v.tera === null || v.tera === toID(told.tera)))) {
+      truth.why.push('a disguise or a borrowed move: what was shown does not fit the real set');
+      if (truth.strict) return false;
+      told = null;
+    }
+    let pool = sets;
+    if (told && truth.items) {
+      // from the whole library: after Trick the item in view is not the one the set came with
+      const has = x => toID(x.item) === toID(told.item) && toID(x.ability) === toID(told.ability);
+      const same = E.consistentRevealed(e.sets.filter(has), v.revealed, null, null, v.tera);
+      if (same.length) pool = same;
+      else truth.why.push(`no library set of ${mon.species} with ${told.item} and ${told.ability}`);
+    }
+    const drawn = pool[draw(prng, pool.map(x => x.n))], s = told && !truth.items ? told : drawn;
+    if (kept) kept.set(key, s);
     rebuildMoves(battle, p, s.moves, new Set(v.revealed));
     if (v.ability === null && p.ability === p.baseAbility) {
       p.set.ability = s.ability;
       p.baseAbility = p.ability = toID(s.ability);
       p.abilityState = battle.initEffectState({id: p.ability, target: p});
     }
+    if (told && v.ability !== null) p.baseAbility = told.base;  // a copied ability (Trace) ends with the switch: the one in view stays the current one only
     if (v.item === null && p.item && mon.item === 'unknown_item') {
       p.set.item = s.item;
       p.item = toID(s.item);
@@ -129,15 +146,40 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null) {
   return true;
 }
 
-/** The real sets of side `opp` for `resample`: of the Pokemon that tracker `t` has seen ('seen'), or of all ('all'). */
+/** The real sets of side `opp` for `resample`: of the Pokemon that tracker `t` has seen ('seen'), only their item and ability ('items'), or of all ('all'). */
 function truth(battle, t, opp, know) {
-  assert(['seen', 'all'].includes(know));
-  const mons = battle.sides[opp].pokemon, of = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+  assert(['seen', 'items', 'all'].includes(know));
+  const why = [], mons = battle.sides[opp].pokemon;
+  // a name that was only ever worn by a disguised Illusion user belongs to a Pokemon that has not been seen
+  const known = mons.filter(p => t.oppTeam.has(p.fullname) && (p.previouslySwitchedIn > 0 || (why.push('a disguise: its real owner has not been seen'), false)));
+  const of = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
   return {
-    seen: new Map(mons.filter(p => t.oppTeam.has(p.fullname)).map(p => [p.fullname, {moves: p.set.moves.map(toID), ability: p.set.ability, item: p.set.item,
+    why, items: know === 'items',
+    seen: new Map(known.map(p => [p.fullname, {moves: p.set.moves.map(toID), ability: p.set.ability, base: p.baseAbility, item: p.set.item,
       tera: p.set.teraType, evs: of.map(k => p.set.evs[k]), ivs: of.map(k => p.set.ivs[k])}])),
     unseen: know === 'all' ? mons.filter(p => !t.oppTeam.has(p.fullname)).map(p => structuredClone(p.set)) : null,
   };
+}
+
+const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+
+/** The team that `resample` has drawn (`taken`: its map of the sets of the seen Pokemon), complete enough to be put into an earlier position of the same battle by `imposed`. */
+function particle(battle, opp, taken) {
+  return battle.sides[opp].pokemon.map(p => {
+    const s = taken.get(p.fullname), {name, species, level, gender, shiny} = p.set;
+    if (!s) return {key: p.fullname, set: structuredClone(p.set)};
+    return {key: p.fullname, set: {name, species, level, gender, shiny, moves: s.moves.slice(), ability: s.ability, item: s.item, teraType: s.tera ? s.tera.charAt(0).toUpperCase() + s.tera.slice(1) : p.set.teraType,
+      evs: Object.fromEntries(STATS.map((k, i) => [k, s.evs[i]])), ivs: Object.fromEntries(STATS.map((k, i) => [k, s.ivs[i]]))}};
+  });
+}
+
+/** A `particle` as `truth` for the position of tracker `t`; null if a Pokemon seen there is not in it. */
+function imposed(t, team) {
+  const of = new Map(team.map(x => [x.key, x.set]));
+  if (![...t.oppTeam.keys()].every(k => of.has(k))) return null;
+  return {why: [], strict: true, items: false, unseen: team.filter(x => !t.oppTeam.has(x.key)).map(x => structuredClone(x.set)),
+    seen: new Map([...t.oppTeam.keys()].map(k => [k, of.get(k)]).map(([k, s]) => [k, {moves: s.moves.map(toID), ability: s.ability, base: toID(s.ability), item: s.item, tera: s.teraType,
+      evs: STATS.map(x => s.evs[x]), ivs: STATS.map(x => s.ivs[x])}]))};
 }
 
 /** Why `resample` refused (asked afterwards, for the record). */
@@ -189,4 +231,4 @@ function randomSwitch(battle, opp, prng) {
   return bench.length ? `switch ${bench[Math.floor(prng.random() * bench.length)][1] + 1}` : 'pass';
 }
 
-module.exports = {resample, truth, refusal, reply, randomSwitch, hpInBucket};
+module.exports = {resample, truth, particle, imposed, refusal, reply, randomSwitch, hpInBucket};
