@@ -343,6 +343,7 @@ async def main():
     p.add_argument("--log-dir", help="search: record decisions and replays here (porygon.decisions)")
     p.add_argument("--format", default=inference.FORMAT)
     p.add_argument("--universes", type=int, default=16, help="honest: worlds per decision")
+    p.add_argument("--deep", type=json.loads, help="honest: playout search (netv2_ledger/deepplayer.py) with these settings, as JSON")
     p.add_argument("--honest-seed", type=int, default=0, help="honest: search seed")
     a = p.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
@@ -372,7 +373,11 @@ async def main():
         from scripts.netv2_ledger.extplayer import HonestPlayer, HonestSearcher
         assert v2, "--player honest needs a v2 net"
         for i, _ in enumerate(a.opponents):
-            searcher = HonestSearcher(policy, universes=a.universes, temperature=a.temperature, seed=a.honest_seed * 1000 + i)
+            if a.deep is not None:
+                from scripts.netv2_ledger.deepplayer import DeepSearcher
+                searcher = DeepSearcher(policy, temperature=a.temperature, seed=a.honest_seed * 1000 + i, **a.deep)
+            else:
+                searcher = HonestSearcher(policy, universes=a.universes, temperature=a.temperature, seed=a.honest_seed * 1000 + i)
             players.append(HonestPlayer(searcher, account_configuration=AccountConfiguration(f"{prefix}x{i}", None), **common))
     for i, _ in enumerate(a.opponents if a.player not in ("spec", "honest") else []):
         acc = AccountConfiguration(f"{prefix}x{i}", None)

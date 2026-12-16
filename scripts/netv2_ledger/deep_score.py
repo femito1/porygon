@@ -11,9 +11,9 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deep_tasks import ARMS, PHASES, task  # noqa: E402
+from deep_tasks import ARMS, PHASES, SCREEN, task  # noqa: E402
 
-FLAGS = ("mean", "replace", "imported", "minrep", "true_worlds", "no_search")
+FLAGS = ("mean", "replace", "imported", "minrep", "true_worlds", "no_search", "fast")
 
 
 def rows(path):
@@ -54,7 +54,7 @@ def interval(x):
 
 def score(root, phase, arm=None):
     net = hashlib.sha256((Path(root) / "net.pt").read_bytes()).hexdigest()
-    arms, (_, shards, size) = (list(ARMS) if phase == "screen" else [arm, "BASE"]), PHASES[phase]
+    arms, (_, shards, size) = (list(SCREEN) if phase == "screen" else [arm, "BASE"]), PHASES[phase]
     data, info, why = {a: {} for a in arms}, {a: Counter() for a in arms}, {a: Counter() for a in arms}
     for f in glob.glob(f"{root}/done/{phase}-*.jsonl.gz"):
         name = re.fullmatch(r"(.*)\.jsonl\.gz", Path(f).name)[1]

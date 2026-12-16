@@ -49,3 +49,20 @@ could give a broken Illusion its disguise back. All three were fixed before any 
 were missing from rebuilt battles, that a transformed active crashed the fork, and three holes in the scorer. Fixed: delayed effects are rebuilt, transformed actives are refused, and
 every shard is checked against the settings registered for its name. BASE keeps the importer of the search that is online.
 The third look found a Wish that expired unseen and a replacement searched one turn short (it now gets 4 full turns after the replacement): both fixed.
+
+## Screen result and the confirmation as it is run (written 2026-12-16 01:30Z, after the screen, before any confirmation game)
+
+Screen, all 640 pairs complete in all arms, against the raw network: BASE 56.25, D1 61.09 (+4.84 [1.80, 7.89]), D4 65.78 (+9.53 [6.49, 12.58]), D4R 66.33 (+10.08 [6.96, 13.20]), D8 66.56 (+10.31 [7.39, 13.23]). **D8 is picked.**
+
+Two changes to the plan above:
+1. The confirmed arm is **D8F**: D8 with its worlds played in the Rust simulator (`--fast`, rust/pikanode), because that is what would go online. At the same 136 positions (16 worlds, 4 turns: 73; 32 worlds, 8 turns: 63) both
+   simulators gave the same numbers. Both arms run on the current code, with the importer faults found during the screen fixed (a Wish whose user left, partial trapping, No Retreat, traps that outlive the trapper).
+2. **1,000 pairs per arm instead of 3,000**, seeds 8268100 + k, 100 shards. 3,000 were meant for a gain of 2 points; at 1,000 the half-width is about 2.4 and half of the screen's gain would still be found. The rules stay.
+
+**The known weak point.** In these games the opponent is the very network that the search uses to predict it. The gain against anybody else can be much smaller. So:
+
+**FPDEEP, Foul Play.** D8F (64 worlds, 8 turns, mean) as an online client (`deepplayer.py`), fixed 200k iterations, 504 pairs, 8 games at a time (the earlier arms: 4; teams depend only on the order of the battles), seed **8274960**: the teams on which this network has already played raw (61.01) and with the one-turn search
+(66.57, FP-HONEST-PREREG.md). No time limit that could cut a search short. Paired with the one-turn arm:
+- **DEEPER PAYS against a foreign bot** if the 95% lower bound of the paired difference is above 0; **NO GAIN** if the upper bound is below +1; otherwise inconclusive at this size.
+
+The online bot changes to D8F if the confirmation says ADOPT and FPDEEP's upper bound is not below 0.
