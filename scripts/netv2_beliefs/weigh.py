@@ -97,7 +97,7 @@ def make(a):
 
 
 def score(a):
-    rows, games, info, why, use = [], {}, Counter(), Counter(), []
+    rows, games, info, why, use, trick = [], {}, Counter(), Counter(), [], []
     for f in sorted(a.score.glob("*.jsonl"), key=lambda f: int(f.stem)):
         r = [json.loads(x) for x in f.open()]
         assert r[-1].get("end") and not r[-1]["errors"], f
@@ -106,6 +106,8 @@ def score(a):
         pilot = [json.loads(x) for x in (a.pilot / "done" / f.name).open()]
         games.update({(f.stem, x["id"]): len(games) + j for j, x in enumerate(y for y in pilot if y["kind"] == "game")})
         truth = {(x["id"], x["turn"]): x["truth"] for x in pilot if x["kind"] == "root"}
+        assert len({(x["id"], x["turn"]) for x in r[:-1]}) == len(r) - 1 == r[-1]["roots"], f"{f}: a decision was counted twice"
+        tricks = {(x["id"], x["turn"]): x["trick"] for x in map(json.loads, (a.tricks / f.name).open())} if a.tricks else {}
         for x in r[:-1]:
             t, legal = truth[x["id"], x["turn"]], list(x["p"])
             p = np.array([x["p"][k] for k in legal])
@@ -113,9 +115,9 @@ def score(a):
             scored = ~np.isnan(real)
             now = (p * np.where(scored, real, 0)).sum() / p[scored].sum()
             use.append((x["past"], x["ess"] or TEAMS))
-            line = [games[f.stem, x["id"]]]
-            for arm in ARMS:
-                d = np.array([x[arm][k] for k in legal]) - p
+            line, shift = [games[f.stem, x["id"]]], {arm: np.array([x[arm][k] for k in legal]) - p for arm in ARMS}
+            trick.append(tricks.get((x["id"], x["turn"]), False))
+            for d in (*shift.values(), shift["told"] - shift["shuffled"]):
                 missing = d[~scored]  # a move without a stored value counts as `now` in the estimate, as a loss or a win in the bounds
                 line += [(d * np.where(scored, real - now, 0)).sum(), np.minimum(missing * -now, missing * (1 - now)).sum(), np.maximum(missing * -now, missing * (1 - now)).sum(), .5 * np.abs(d).sum()]
             rows.append(line)
@@ -128,12 +130,15 @@ def score(a):
         total = 100 * np.bincount(z[:, 0].astype(int), weights=d, minlength=n) / RATE
         lo, hi = np.quantile(g @ total / n, [.025, .975])
         unit = 100 / RATE / n
-        print(f"{name:20s} {total.mean():+6.2f} [{lo:+6.2f}, {hi:+6.2f}] points per 100 games; {total.mean() + unit * low:+6.2f} to {total.mean() + unit * high:+6.2f} if the moves without a value were the worst or the best; policy moved {100 * moved:.1f}%")
+        print(f"{name:20s} {total.mean():+7.3f} [{lo:+7.3f}, {hi:+7.3f}] points per 100 games; {total.mean() + unit * low:+6.2f} to {total.mean() + unit * high:+6.2f} if the moves without a value were the worst or the best; policy moved {100 * moved:.1f}%")
 
-    for j, arm in enumerate(ARMS):
+    for j, arm in enumerate((*ARMS, "told - shuffled")):
         c = z[:, 1 + 4 * j:5 + 4 * j]
         show(arm, c[:, 0], c[:, 1].sum(), c[:, 2].sum(), c[:, 3].mean())
-    show("told - shuffled", z[:, 1] - z[:, 5], z[:, 2].sum() - z[:, 7].sum(), z[:, 3].sum() - z[:, 6].sum(), np.nan)
+    if a.tricks:
+        ok = ~np.array(trick)
+        show("told, no item swaps", z[:, 1] * ok, (z[:, 2] * ok).sum(), (z[:, 3] * ok).sum(), (z[:, 4] * ok).mean())
+        print(f"decisions after the opponent was handed an item by Trick or Switcheroo: {100 * (~ok).mean():.1f}%")
 
 
 if __name__ == "__main__":
@@ -145,5 +150,6 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--score", type=Path)
+    ap.add_argument("--tricks", type=Path, help="tricks.py")
     args = ap.parse_args()
     score(args) if args.score else make(args)

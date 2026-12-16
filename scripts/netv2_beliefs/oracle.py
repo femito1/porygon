@@ -91,7 +91,7 @@ def score(a):
     print(f"policy moved by {100 * z[:, 3].mean():.1f}%; mass on moves outside the stored menu {100 * z[:, 4].mean():.2f}%, over 5% in {100 * (~inside).mean():.1f}% of the decisions; critic's squared error against the true value {z[:, 5].mean():.4f} -> {z[:, 6].mean():.4f}")
 
 
-if __name__ == "__main__":
+def arguments():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--net", type=Path)
     ap.add_argument("--pilot", type=Path, required=True)
@@ -99,5 +99,9 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--score", type=Path)
-    args = ap.parse_args()
+    return ap.parse_args()
+
+
+if __name__ == "__main__":
+    args = arguments()
     score(args) if args.score else make(args)
