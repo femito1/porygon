@@ -15,7 +15,6 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from porygon.v2.model import batch_to_tensors, load, save
-from porygon.v2.spec import v21_view
 
 
 def read(files):
@@ -85,11 +84,11 @@ def main():
     shrink = reliability(d["prior"][tr], d["menu"][tr], d["halves"][tr])
     d["target"] = targets(d["prior"], d["menu"], d["q"], a.beta / shrink)  # the same as shrinking the differences of Q
     net = load(a.net, a.device)
-    visible = getattr(net, "own_tera_visible", False)
+    assert not getattr(net, "own_tera_visible", False)  # the saved observations are exactly what such a network got when the labels were made
 
     def batch(j):
         obs = {n: d["obs"][n][j].copy() for n in d["obs"].dtype.names}
-        return batch_to_tensors(obs if visible else v21_view(obs), a.device), torch.from_numpy(d["target"][j]).to(a.device), torch.from_numpy(d["value"][j]).float().to(a.device)
+        return batch_to_tensors(obs, a.device), torch.from_numpy(d["target"][j]).to(a.device), torch.from_numpy(d["value"][j]).float().to(a.device)
 
     @torch.no_grad()
     def test(rows, parent=None):
