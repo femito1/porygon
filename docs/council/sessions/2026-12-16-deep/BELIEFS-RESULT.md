@@ -20,7 +20,17 @@ Verdict by the rule: **OPEN** (estimate above +1.5, lower bound not above 0). St
   a loss to a win, the bounds are about 42 points wide. The estimate rests on their being about average.
 - It says nothing about a network *trained* with such knowledge, nor about the unseen part of the team.
 
-## Are the random sets we trained on those of the arena? Yes
+## Starting training games from human positions: parked, not refuted
+
+Codex proposed it (`audits/R52-beliefs-training.md`), a test of whether our mistakes are larger in such positions was drafted, and Codex then advised dropping it (`audits/R53-starts.md`). Checked afterwards, its reasons are weaker than its verdict:
+- too few positions: the arithmetic is right (+-0.66 against a target of 0.94), and solved by about 3,000 a side;
+- hindsight from the true battle: true, but it is in both groups, so it does not by itself spoil their difference;
+- matching on the critic's value can remove the positions of interest: right, and solved by matching on turn and Pokemon left only;
+- neither answer settles whether such training helps from turn one: right, as for any cheap test before training. It could only be a veto.
+It is parked because the bot hardly needs positions that its own play does not reach unless the skill carries over, which nothing shows yet. It may be taken up again.
+
+## Do the arena's levels and moves agree with our sets file? Nearly
 
 `scripts/netv2_bench/season.js` on 1,850 recorded arena games against the sets file of our checkout (2026-11-09): 132 of 21,055 Pokemon (0.6%) have another level, always by one (Mudsdale, Iron Thorns, Rotom-Mow,
-Avalugg); 170 of 41,298 moves used (0.4%) are outside our pool, many of them called or copied moves (Ditto, Medicham). Only used moves can be checked, not items or abilities.
+Avalugg); 170 of 41,298 moves used (0.4%) are outside our pool, many of them called or copied moves (Ditto, Medicham). It compares the last switch-in of each
+name and the moves used with the species' whole move pool: it cannot show whether set combinations, frequencies, items or abilities agree.

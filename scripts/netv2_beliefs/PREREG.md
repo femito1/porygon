@@ -15,4 +15,13 @@ Limits: certain knowledge (0 or 1) is rare in training for hidden moves, so a fa
 Note after the first scoring, which gave no number (division by zero): where the told network chooses moves outside the stored menu, their value is unknown; that mass now counts for nothing instead of being
 shared out over the menu. The result without those decisions is shown beside it.
 
-**Step 2**: the same with the chances from EVIDENCE's weighted teams (nothing the player could not know). Registered separately.
+## Step 2, registered 2026-12-16 before any of its results (`weigh.py`)
+
+Same decisions, same raw network. 64 opposing teams are drawn as in the search and weighed by the opponent's orders so far (both networks, temperature 1, 5% floor, trust 0.5, all frozen by EVIDENCE). Only the
+chance of each hidden move of a seen Pokemon changes: the usual one times (weighted share of the teams with the move / plain share), at most 1, in its usual slot. Arms: `told`; `shuffled` (the same weights
+given to the teams at random); `real` (the true moves: cheats, the most this change could do).
+Measure: expected stored true value of the policy, arm minus the policy as it is; moves without a stored value count as the present average, and the bounds with them lost or won are shown; 95% over games.
+- `told` at least +1 with its lower bound above 0, and `told - shuffled` above 0: register a match of the raw network with and without it.
+- upper bound of `told` below +1: closed for this network as it is.
+- otherwise OPEN; no training on this ground in either case.
+Limit: the opponent in these games is our own network, whose orders our networks explain unusually well. A failure here is therefore telling; a pass needs real opponents.

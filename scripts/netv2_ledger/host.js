@@ -100,7 +100,7 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look, exact}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look, exact, tables}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -144,6 +144,18 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     }
     if (mons.some(p => p.illusion)) why.add('copy or disguise');
     return {id, obs, same: view(t), unclean: [...why]};
+  }
+  if (op === 'tilt') {  // scripts/netv2_beliefs/weigh.py: what a player would see if only the chances of hidden moves were other ones, every move in its usual slot
+    const {run} = games.get(id), t = run.trackers[focal], mons = [...t.oppTeam].map(([key, m]) => [key, m, E.oppView(t, m)]);
+    const shown = f => {
+      for (const [key, m, v] of mons) m.v2view = {...v, probs: v.probs.map((p, j) => (v.known[j] ? p : f(key, v.mids[j], p)))};
+      const obs = view(t);
+      for (const [, m, v] of mons) m.v2view = v;
+      return obs;
+    };
+    const real = W.truth(run.sim.battle, t, 1 - focal, 'seen').seen;  // evaluation only
+    return {id, same: shown((k, m, p) => p), obs: tables.map(x => shown((k, m, p) => Math.min(1, p * (x[k]?.[m] ?? 1)))),
+      real: shown((k, m, p) => (real.has(k) ? Number(real.get(k).moves.includes(m)) : p)), hidden: Object.fromEntries(mons.map(([key, , v]) => [key, v.mids.filter((m, j) => !v.known[j])]))};
   }
   if (op === 'stream') return {id, stream: games.get(id).run.streams[focal]};  // deep.py --streams
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }

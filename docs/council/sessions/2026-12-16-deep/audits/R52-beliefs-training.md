@@ -34,3 +34,10 @@ Completed-game shares depend on game length. The log groups P4 and best together
 **My pick outside the ledger.** Start 25% of PPO decisions from turn-eight positions reconstructed from high-rated human games, then play fresh continuations against the usual pool for terminal wins. This gives PPO practice in positions its own opening play rarely reaches. Compare human starts, self-play starts at the same turn, and ordinary starts at 10M decisions plus 2M cooldown each, about **6.3 A40-hours** before the same external screen. The failure mode is better recovery from positions the bot rarely reaches while its opening gets worse. Judge from turn one. [host.js:238](scripts/netv2_ledger/host.js:238)
 
 Read-only. The exact G9P4 lifetime split was unavailable, and all proposed budgets and gates are untested.
+
+# Claude's check of these claims, 2026-12-16
+
+- WRONG: "16.75% P4, 16.75% own best". The frozen folder of the running G9P4 job holds three files, P4 and two earlier bests, and the draw is uniform (`src/porygon/fastenv_v2.py`, `_new_pool_battle`): P4 gets about a third of
+  the frozen third, some 11% of the games at equal lengths, and about 7% of the learner's decisions, not 11%. Codex assumed one best and did not say so in its summary.
+- Right, recomputed: 42 points of bound from 2.55% of unvalued choices. It needs every one of them to be a certain win or a certain loss in the same direction: a bound, not an expectation.
+- Right: the told network was certain of items that were gone (39.9% of the decisions).
