@@ -98,7 +98,7 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
@@ -121,10 +121,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const slot = target === null ? -1 : t.lastRequest.side.pokemon.findIndex(p => p.ident === target && !p.active);  // a transformed active can shadow a name
     return {id, choice: slot >= 0 ? `switch ${slot + 1}` : E.actionToChoice(t, action)};
   }
-  if (op === 'names') {  // replies.py: what each action of side `focal` means in saved world `id`
-    const r = roots.get(id), t = (r.root || r).trackers[focal];
-    return {id, names: Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } })};
-  }
+  if (op === 'stream') return {id, stream: games.get(id).run.streams[focal]};  // deep.py --streams
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
   // players can be played by the network from their own point of view (ops fork and step)
@@ -159,8 +156,10 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const trackers = [];
     trackers[saved.focal] = run.trackers[saved.focal];
     trackers[opp] = t;
+    // replies.py: what each action of the opponent means
+    const names = named && Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } });
     const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
-    return {id, sampled: true, obs, refused};
+    return {id, sampled: true, obs, refused, names};
   }
   if (op === 'hfork') {
     const saved = roots.get(root);

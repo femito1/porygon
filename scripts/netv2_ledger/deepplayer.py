@@ -10,18 +10,21 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+from porygon.v2.model import load
 from scripts.netv2_ledger.deep import PackedHost, evaluate, playouts
 from scripts.netv2_ledger.ledger import rng
 
 
 class DeepSearcher:
     """`weights`: weight of the mean win probability after 1, 2, 3 ... turns; its length is the depth. `finish`: play to the end of the battle, whose
-    result is the only estimate."""
+    result is the only estimate. `other`: file of a second network that plays the simulated opponent in every odd world; `first`, `later`: the temperature of that
+    opponent (deep.playouts)."""
 
     def __init__(self, net, *, weights=(1.0,), finish=False, worlds=128, chunk=32, seconds=12.0, replace=False, tau=0.01, min_prob=0.01,
-                 temperature=0.5, seed=0, device="cpu"):
+                 temperature=0.5, seed=0, device="cpu", first=None, later=None, other=None):
         self.net, self.weights, self.finish, self.worlds, self.chunk, self.seconds = net, np.array(weights), finish, worlds, chunk, seconds
         self.replace, self.tau, self.min_prob, self.temperature, self.seed, self.device, self.n = replace, tau, min_prob, temperature, seed, device, 0
+        self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None}
         self.proc = subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.host = PackedHost(self.proc, bool(getattr(net, "own_tera_visible", False)), True)
@@ -61,7 +64,7 @@ class DeepSearcher:
                 break
             n = min(self.chunk, self.worlds - tried)
             q = playouts(self.net, self.host, {root: (focal, menu, (self.n, tried), turn)}, worlds=n, depth=400 if self.finish else len(self.weights),
-                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline, least=0)[root]
+                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline, least=0, **self.foe)[root]
             if q is None and time.monotonic() > deadline:
                 self.stats["cut_short"] += 1
                 break

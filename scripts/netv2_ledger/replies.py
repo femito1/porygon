@@ -1,7 +1,7 @@
 """How well does the network that plays the opponent in our search predict what opponents really do? At each recorded move request of our arena games, sets are drawn as in the search, and
 the network chooses for the opponent from its side of each drawn world; the mean over the worlds is scored on the order that the opponent then gave. All opponents together; nothing is fitted
 to any of them. An order that did not show (it fainted or was stopped first) or was forced is left out.
-python -m scripts.netv2_ledger.replies NET STREAMS GAMES BOT_NAME OUT.jsonl [DEVICE]"""
+python -m scripts.netv2_ledger.replies NET STREAMS GAMES BOT_NAME|seat OUT.jsonl [DEVICE]"""
 import gzip
 import json
 import os
@@ -36,7 +36,7 @@ def order(lines, seat):
         mine = p[2].startswith(f"p{seat + 1}")
         if p[1] in ("upkeep", "turn", "win", "tie"):
             return None
-        if mine and p[1] in ("faint", "drag", "cant"):
+        if mine and (p[1] in ("faint", "drag", "cant", "replace") or (p[1] == "-start" and p[3] == "Encore")):  # Encore replaces the order given before
             return None
         if mine and p[1] == "-terastallize":
             tera = True
@@ -61,15 +61,20 @@ def key(choice):
 
 def main():
     net, name, out, device = load(Path(sys.argv[1]), sys.argv[6] if len(sys.argv) > 6 else "cpu").eval(), sys.argv[4], open(sys.argv[5], "x"), sys.argv[6] if len(sys.argv) > 6 else "cpu"
-    info = Counter()
+    info, done = Counter(), set()
     with subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
         host = PackedHost(proc, bool(getattr(net, "own_tera_visible", False)), True)
         for number, f in enumerate(sorted(Path(sys.argv[2]).glob("*.json.gz"))[-int(sys.argv[3]):]):
             stream, focal, jobs = [], None, []
             log = [m for _, m in json.load(gzip.open(f))]
             foe = None
+            if sys.argv[4] == "seat":  # our own games (deep.py --streams)
+                name = f"p{int(f.name.split('.')[0][-1]) + 1}"
             for at, m in enumerate(log):
                 if m.startswith("ANSWER"):
+                    if (number, m.rsplit("|", 1)[-1]) in done:  # a second answer to the same request
+                        continue
+                    done.add((number, m.rsplit("|", 1)[-1]))
                     after = [x for later in log[at + 1:at + 12] if not later.startswith("ANSWER") for x in later.split("\n")[1:]]
                     if focal is not None and (o := order(after, 1 - focal)) is not None:
                         known = {to_id(p[2].split(": ", 1)[1]) for y in stream for x in y.split("\n") if len(p := x.split("|")) > 2 and p[1] in ("switch", "drag") and p[2].startswith(f"p{2 - focal}")}
@@ -92,17 +97,13 @@ def main():
                 roots = {r["id"]: r for r in host.call("ext", batch=[{"id": i, "stream": stream[:n], "focal": focal, "username": name} for i, (n, *_) in part.items()])}
                 ok = [i for i, r in roots.items() if "error" not in r and r["move"]]
                 info["not a move request or not read"] += len(part) - len(ok)
-                made = host.call("world", batch=[{"id": f"{i}@{k}", "root": i, "seed": words(77, number, int(i[1:]), k, 0), "worldSeed": words(77, number, int(i[1:]), k, 1)} for i in ok for k in range(WORLDS)])
+                made = host.call("world", batch=[{"id": f"{i}@{k}", "root": i, "seed": words(77, number, int(i[1:]), k, 0), "worldSeed": words(77, number, int(i[1:]), k, 1), "named": True} for i in ok for k in range(WORLDS)])
                 good = [w for w in made if w.get("sampled") and w.get("obs")]
                 info["worlds failed"] += len(made) - len(good)
-                names = host.call("names", batch=[{"id": w["id"], "focal": 1 - focal} for w in good]) if good else []
                 seen = {}
-                for w, c, (legal, p, v) in zip(good, names, evaluate(net, host, [w["obs"] for w in good], device, 1.0) if good else [], strict=True):
+                for w, (legal, p, v) in zip(good, evaluate(net, host, [w["obs"] for w in good], device, 1.0) if good else [], strict=True):
                     i = w["id"].split("@")[0]
-                    if "error" in c:
-                        info["names failed"] += 1
-                        continue
-                    (_, want, known), keys = part[i], [key(c["names"][a]) for a in legal]
+                    (_, want, known), keys = part[i], [key(w["names"][a]) for a in legal]
                     keys = [("switch", "new", False) if k and k[0] == "switch" and k[1] not in known else k for k in keys]
                     row = []
                     for t in TEMPS:

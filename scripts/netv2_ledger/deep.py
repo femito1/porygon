@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -52,14 +53,37 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None):
+def retemper(p, power):
+    """Probabilities at temperature T, as they would be at temperature T / power."""
+    if power == 1:
+        return p
+    q = p ** power
+    return q / q.sum()
+
+
+def evaluate_by(nets, which, host, observations, device, temp):
+    """`evaluate`, observation i by nets[which[i]]."""
+    result = [None] * len(observations)
+    for n, net in enumerate(nets):
+        at = [i for i, w in enumerate(which) if w == n]
+        for i, r in zip(at, evaluate(net, host, [observations[i] for i in at], device, temp) if at else [], strict=True):
+            result[i] = r
+    return result
+
+
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None, first=None, later=None, other=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
+    `first`, `later`: temperature of the simulated opponent in its first reply, and after that (`temp` if None).
+    `other`: a second network; in every odd world it plays the opponent (its critic is never used).
     `know` ('seen' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen or for all (belief.py, never to play).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
+    first, later = first or temp, later or temp
+    nets = [net] if other is None else [net, other]
+    foe = lambda k: int(k) % len(nets)  # noqa: E731 - which network plays the opponent in world k
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
     roots, size = [], 0
@@ -81,13 +105,14 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         forks = []
         if made:
             asked = [w for w in made if w["obs"]]  # nobody asks the opponent when only we replace a fainted Pokemon
-            views = {w["id"]: ev for w, ev in zip(asked, evaluate(net, host, [w["obs"] for w in asked], device, temp) if asked else [], strict=True)}
+            views = {w["id"]: ev for w, ev in zip(asked, evaluate_by(nets, [foe(w["id"].rsplit("@", 1)[1]) for w in asked], host, [w["obs"] for w in asked], device, temp), strict=True)}
             for w in made:
                 r, k = w["id"].rsplit("@", 1)
                 focal, menu, key, _ = jobs[r]
                 reply = []
                 if w["id"] in views:
                     legal, p, _ = views[w["id"]]
+                    p = retemper(p, temp / first)
                     reply = [{"side": 1 - focal, "action": int(rng(seed, 6, *key, int(k)).choice(legal, p=p))}]
                 forks += [{"id": f"{w['id']}:{x}", "root": w["id"], "seed": words(seed, 3, *key, int(k)),
                            "choices": sorted([{"side": focal, "action": x}, *reply], key=lambda c: c["side"])} for x, _ in menu]
@@ -123,13 +148,13 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
             flat = [(s, d["side"], d["obs"]) for s in live for d in s["decisions"]]
             go, drop = {}, []
             if flat:
-                for (s, side, _), (legal, p, v) in zip(flat, evaluate(net, host, [o for *_, o in flat], device, temp), strict=True):
+                for (s, side, _), (legal, p, v) in zip(flat, evaluate_by(nets, [0 if d == jobs[split(s["id"])[0]][0] else foe(split(s["id"])[1]) for s, d, _ in flat], host, [o for *_, o in flat], device, temp), strict=True):
                     r, k, _ = split(s["id"])
                     focal, _, key, _ = jobs[r]
                     if s["joint"] and side == focal and s["turn"] > last.get(s["id"], turns[r]):
                         last[s["id"]] = s["turn"]
                         trail[s["id"]].append(v)
-                    x = int(rng(seed, 4, *key, int(k), step, side).choice(legal, p=p))
+                    x = int(rng(seed, 4, *key, int(k), step, side).choice(legal, p=p if side == focal else retemper(p, temp / later)))
                     go.setdefault(s["id"], []).append({"side": side, "action": x})
             for i in [i for i in go if len(trail[i]) >= depth]:
                 del go[i]
@@ -161,11 +186,19 @@ def main():
     ap.add_argument("--tau", type=float, default=0.01)
     ap.add_argument("--min-prob", type=float, default=0.01)
     ap.add_argument("--temperature", type=float, default=0.5)
+    ap.add_argument("--first", type=float, default=0.5, help="temperature of the simulated opponent in its first reply")
+    ap.add_argument("--later", type=float, default=0.5, help="and after that")
+    ap.add_argument("--foe-depth", type=int, default=0, help="the opponent searches too: so many turns (the last one counts), --foe-worlds worlds; 0: the raw network")
+    ap.add_argument("--foe-worlds", type=int, default=32)
+    ap.add_argument("--foe-net", type=Path, help="the opponent's network (default: --net)")
+    ap.add_argument("--other", type=Path, help="a second network: it plays the simulated opponent in every odd world")
+    ap.add_argument("--streams", type=Path, help="write what the searching player saw, in the form of recorded arena games (for replies.py)")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     net = load(a.net, a.device).eval()
+    foe_net, other = (load(x, a.device).eval() if x else y for x, y in ((a.foe_net, net), (a.other, None)))
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -174,7 +207,8 @@ def main():
         def emit(r):
             print(json.dumps(r, allow_nan=False), file=out, flush=True)
 
-        emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": hashlib.sha256(a.net.read_bytes()).hexdigest()})
+        emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": hashlib.sha256(a.net.read_bytes()).hexdigest(),
+              **{f"{k}_sha": hashlib.sha256(x.read_bytes()).hexdigest() for k, x in (("foe_net", a.foe_net), ("other", a.other)) if x}})
         errors, void, why = 0, [0, 0], Counter()
         for start in range(0, a.pairs, a.batch):
             ids = [(p, seat) for p in range(start, min(a.pairs, start + a.batch)) for seat in (0, 1)]
@@ -183,30 +217,46 @@ def main():
             stats = {i: [0, 0] for i in focal}
             states = host.call("new", batch=[{"id": f"{p}:{s}", "seed": words(a.seed, 0, p, 3 + s),
                                               "teamSeeds": [words(a.seed, 0, p, 1), words(a.seed, 0, p, 2)]} for p, s in ids])
-            step = 0
+            step, saw = 0, {i: [[], []] for i in focal}
             while states:
                 for s in states:
                     if "error" in s:
                         errors += 1
                         emit({"kind": "error", **s})
                     elif "terminal" in s:
+                        errors += not s["terminal"]  # cut off by the host
                         z = .5 if not s["terminal"] or s["winner"] not in SEATS else float(s["winner"] == SEATS[focal[s["id"]]])
                         emit({"kind": "game", "id": s["id"], "turn": s["turn"], "score": z, "searched": stats[s["id"]][0], "changed": stats[s["id"]][1]})
                 states = [s for s in states if "decisions" in s]
                 if not states:
                     break
                 flat = [(s, d["side"], d["obs"]) for s in states for d in s["decisions"]]
-                chosen, jobs = {}, {}
-                for (s, side, _), (legal, p, v) in zip(flat, evaluate(net, host, [o for *_, o in flat], a.device, a.temperature), strict=True):
+                chosen, jobs, foes = {}, {}, {}
+                for (s, side, _), (legal, p, v) in zip(flat, evaluate_by([net, foe_net], [int(d != focal[s["id"]]) for s, d, _ in flat], host, [o for *_, o in flat], a.device, a.temperature), strict=True):
                     i = s["id"]
                     chosen.setdefault(i, {})[side] = int(gens[i].choice(legal, p=p))
                     menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= a.min_prob]
                     if side == focal[i] and len(menu) >= 2 and (s["joint"] or (a.replace and max(legal) < 6)):
                         jobs[i] = (side, menu, (*map(int, i.split(":")), step), s["turn"] + (not s["joint"]))  # a replacement first completes its own turn
                         s["value"] = v
+                    if a.foe_depth and side != focal[i] and len(menu) >= 2 and s["joint"]:
+                        foes[f"{i}~foe"] = (side, menu, (*map(int, i.split(":")), step, 1), s["turn"])
+                if a.streams:
+                    for r in host.call("stream", batch=[{"id": s["id"], "focal": focal[s["id"]]} for s in states if s["joint"]]):
+                        saw[r["id"]] = [r["stream"], [*saw[r["id"]][1], len(r["stream"])]]
                 host.call("isave", batch=[{"id": i, "root": i, "focal": focal[i]} for i in jobs])
-                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why)
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other)
                 host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
+                if foes:
+                    host.call("isave", batch=[{"id": r.split("~")[0], "root": r, "focal": j[0]} for r, j in foes.items()])
+                    theirs = playouts(foe_net, host, foes, worlds=a.foe_worlds, depth=a.foe_depth, temp=a.temperature, device=a.device, seed=a.seed, why=why)
+                    host.call("forget", batch=[{"id": r, "root": r} for r in foes])
+                    for r, (seat, menu, _, turn) in foes.items():
+                        if theirs[r] is not None:
+                            score = {x: float(theirs[r][x][:, -1].mean()) + a.tau * np.log(p) for x, p in menu}
+                            best = max(score, key=score.get)
+                            emit({"kind": "foe", "id": r.split("~")[0], "turn": turn, "p": round(dict(menu)[best], 4)})
+                            chosen[r.split("~")[0]][seat] = best
                 for s in states:
                     i = s["id"]
                     if i not in jobs:
@@ -224,6 +274,12 @@ def main():
                     chosen[i][seat] = best
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])
                 step += 1
+            for i, (stream, at) in saw.items() if a.streams else ():
+                log = []
+                for n, m in enumerate(stream):
+                    log += [[0, f"ANSWER |{n}"]] * (n in at) + [[0, ">battle\n" + m]]
+                with gzip.open(a.streams / f"{a.seed}-{i.replace(':', '-')}.json.gz", "wt") as f:
+                    json.dump(log, f)
         emit({"kind": "end", "errors": errors, "void_roots": void[0], "void_switches": void[1], "why": dict(why.most_common())})
         proc.stdin.close()
 

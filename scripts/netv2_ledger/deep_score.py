@@ -1,5 +1,5 @@
 """deep_score.py check FILE NAME NET : is this shard complete, and the registered arm NAME (PHASE-ARM-K) claims to be?
-deep_score.py score DIR screen | confirm ARM : scores and paired differences to BASE (DEEP-PREREG.md). Every file is checked again."""
+deep_score.py score DIR screen | confirm ARM | persona : scores and paired differences to BASE (DEEP-PREREG.md). Every file is checked again."""
 import glob
 import gzip
 import hashlib
@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deep_tasks import ARMS, PHASES, SCREEN, task  # noqa: E402
+from deep_tasks import NETS, PHASES, SCREEN, task  # noqa: E402
 
 FLAGS = ("mean", "replace", "imported", "minrep", "true_worlds", "no_search", "fast")
 
@@ -33,6 +33,9 @@ def check(r, name, net):
     assert c["kind"] == "config" and c["seed"] == str(seed) and c["pairs"] == str(n), "seed or size"
     assert (c["sha"]["net"] if isinstance(c["sha"], dict) else c["sha"]) == net, "network"
     assert ("worlds" in c) == (module == "deep") and all(c.get(k) == v for k, v in want.items()), "arm settings"
+    assert all(c.get(k, v) == want.get(k, v) for k, v in (("first", "0.5"), ("later", "0.5"), ("foe_depth", "0"), ("foe_worlds", "32"))), "the simulated or the real opponent"
+    assert all(c.get(k, "None") == want.get(k, "None") and c.get(f"{k}_sha") == NETS.get(want.get(k)) for k in ("foe_net", "other")), "the second networks"
+    assert name.split("-")[0] != "persona" or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"
     assert all(c.get(k, "False") == want.get(k, "False") for k in FLAGS), "arm flags"
     assert c["tau"] == "0.01" and c["min_prob"] == "0.01" and c["temperature"] == "0.5", "search settings"
     assert sorted(x["id"] for x in r if x["kind"] == "game") == sorted(f"{p}:{s}" for p in range(n) for s in (0, 1)), "games"
@@ -54,7 +57,9 @@ def interval(x):
 
 def score(root, phase, arm=None):
     net = hashlib.sha256((Path(root) / "net.pt").read_bytes()).hexdigest()
-    arms, (_, shards, size) = (list(SCREEN) if phase == "screen" else [arm, "BASE"]), PHASES[phase]
+    arms, (_, shards, size) = (list(SCREEN) if phase == "screen" else ["MIX", "R11", "R55"] if phase == "persona" else [arm, "BASE"]), PHASES[phase]
+    base, foe = ("R55", "its searching foe") if phase == "persona" else ("BASE", "raw"), {a: [] for a in arms}
+    base, rival = base
     data, info, why = {a: {} for a in arms}, {a: Counter() for a in arms}, {a: Counter() for a in arms}
     for f in glob.glob(f"{root}/done/{phase}-*.jsonl.gz"):
         name = re.fullmatch(r"(.*)\.jsonl\.gz", Path(f).name)[1]
@@ -65,6 +70,8 @@ def score(root, phase, arm=None):
         for x in r:
             if x["kind"] == "game":
                 info[a].update(games=1, searched=x["searched"], changed=x["changed"])
+            elif x["kind"] == "foe":
+                foe[a].append(x["p"])
             elif x["kind"] == "end":
                 info[a].update(errors=x["errors"], moves=x.get("void_roots", 0), switches=x.get("void_switches", 0))
                 why[a].update(x.get("why", {}))
@@ -75,9 +82,21 @@ def score(root, phase, arm=None):
         return
     for a in arms:
         i = info[a]
-        print(f"{a:5s} vs raw {interval([data[a][k] for k in common])}   minus BASE {interval([data[a][k] - data['BASE'][k] for k in common]) if a != 'BASE' else '-':24s}"
+        print(f"{a:5s} vs {rival} {interval([data[a][k] for k in common])}   minus {base} {interval([data[a][k] - data[base][k] for k in common]) if a != base else '-':24s}"
               f"   per game: searched {i['searched'] / i['games']:.1f}, changed {i['changed'] / i['games']:.1f}; not searched: {i['moves']} moves, {i['switches']} replacements in {i['games']} games;"
-              f" errors {i['errors']}; failed worlds and forks {dict(why[a].most_common(6))}")
+              f" errors {i['errors']}; failed worlds and forks {dict(why[a].most_common(6))}"
+              + (f"; the foe's order had a probability below 2% in {100 * sum(p < .02 for p in foe[a]) / len(foe[a]):.1f}% of its searches" if foe[a] else ""))
+    if phase == "persona" and enough:
+        verdict({a: [data[a][k] - data[base][k] for k in common] for a in ("MIX", "R11")})
+
+
+def verdict(x):
+    """PERSONA-PREREG.md: the arm with the higher mean among MIX and R11 (MIX if equal), 97.5% intervals; ADOPT goes before KEEP."""
+    ends = {a: (st.mean(d), 2.24 * st.stdev(d) / len(d) ** .5) for a, d in x.items()}
+    best = max(("MIX", "R11"), key=lambda a: ends[a][0])
+    m, h = ends[best]
+    print("97.5% intervals:", {a: [round(100 * v, 2) for v in (m - h, m + h)] for a, (m, h) in ends.items()})
+    print("ADOPT " + best if m - h > 0 else "KEEP R55" if all(m + h < .01 for m, h in ends.values()) else "OPEN")
 
 
 if __name__ == "__main__":
