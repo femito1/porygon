@@ -1,6 +1,6 @@
 """Playout search (deep.py) for a real client: the same interface as extplayer.HonestSearcher. At each decision the position is rebuilt from the
 player's own message stream, hidden teams are drawn, and every plausible move is played on in the Rust simulator with the network on both sides.
-Worlds come in chunks until `worlds` are done or `seconds` have passed, so a slow machine only searches less."""
+Worlds come in chunks until `worlds` are done or the time is up; a chunk that is not finished by then is thrown away."""
 from __future__ import annotations
 
 import os
@@ -28,8 +28,8 @@ class DeepSearcher:
         self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "worlds": 0, "cut_short": 0}
         self.why = Counter()
 
-    def decide(self, stream, focal, username) -> str:
-        start = time.monotonic()
+    def decide(self, stream, focal, username, seconds=None) -> str:
+        deadline = time.monotonic() + min(self.seconds, seconds or self.seconds)
         self.n += 1
         root, host = f"r{self.n}", self.host
         r = host.call("ext", batch=[{"id": root, "stream": stream, "focal": focal, "username": username}])[0]
@@ -39,8 +39,8 @@ class DeepSearcher:
         action = int(rng(self.seed, 7, self.n).choice(legal, p=p))
         self.stats["decisions"] += 1
         menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= self.min_prob]
-        if len(menu) >= 2 and (r["move"] or (self.replace and max(legal) < 6)):
-            score = self.score(root, focal, menu, r["turn"] + (not r["move"]), start)
+        if len(menu) >= 2 and (r["move"] or (self.replace and r["faint"])):
+            score = self.score(root, focal, menu, r["turn"] + (not r["move"]), deadline)
             if score is None:
                 self.stats["fallbacks"] += 1
             else:
@@ -52,21 +52,25 @@ class DeepSearcher:
         host.call("eforget", batch=[{"id": root}])
         return choice
 
-    def score(self, root, focal, menu, turn, start):
-        found, longest = [], 0.0
-        for c in range(0, self.worlds, self.chunk):
+    def score(self, root, focal, menu, turn, deadline):
+        found, tried, longest = [], 0, 0.0
+        while tried < self.worlds:
             t = time.monotonic()
-            if c and t - start + longest > self.seconds:  # another chunk may not fit
+            if t + longest > deadline:  # another chunk would not fit
                 self.stats["cut_short"] += 1
                 break
-            q = playouts(self.net, self.host, {root: (focal, menu, (self.n, c), turn)}, worlds=self.chunk, depth=400 if self.finish else len(self.weights),
-                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish)[root]
-            longest = max(longest, time.monotonic() - t)
+            n = min(self.chunk, self.worlds - tried)
+            q = playouts(self.net, self.host, {root: (focal, menu, (self.n, tried), turn)}, worlds=n, depth=400 if self.finish else len(self.weights),
+                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline)[root]
+            if q is None and time.monotonic() > deadline:
+                self.stats["cut_short"] += 1
+                break
+            longest, tried = max(longest, time.monotonic() - t), tried + n
             if q is not None:
                 found.append(q)
-            elif not found:
-                return None
         n = sum(len(q[menu[0][0]]) for q in found)
+        if 2 * n < tried or not n:
+            return None
         self.stats["worlds"] += n
         mean = {x: np.concatenate([q[x] for q in found]).mean(0) for x, _ in menu}
         return {x: float((mean[x][-1] if self.finish else mean[x] @ self.weights) + self.tau * np.log(p)) for x, p in menu}

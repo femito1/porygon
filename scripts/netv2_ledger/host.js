@@ -38,7 +38,8 @@ function observe(id, game) {
   const {sim, trackers} = game.run;
   if (sim.ended || game.rounds >= MAX_ROUNDS) {
     games.delete(id);
-    const last = {id, turn: sim.turn, terminal: sim.ended, winner: sim.ended ? sim.winner : null};
+    const seat = game.run.pika || !sim.ended ? -1 : sim.battle.sides.findIndex(s => s.name === sim.winner);  // a real client's battle has the players' names
+    const last = {id, turn: sim.turn, terminal: sim.ended, winner: !sim.ended ? null : seat >= 0 ? ['p1', 'p2'][seat] : sim.winner};
     if (game.run.pika) sim.drop();
     return last;
   }
@@ -111,9 +112,15 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const req = t.lastRequest;
     extTrackers.set(id, t);
     roots.set(id, {kind: 'import', stream: stream.slice(), focal, username});
-    return {id, obs: view(t), move: !!(req && req.active && !req.forceSwitch && !req.wait), turn: t.turn};
+    const mon = req && req.side.pokemon;
+    return {id, obs: view(t), move: !!(req && req.active && !req.forceSwitch && !req.wait), turn: t.turn,
+      faint: !!(req && req.forceSwitch && req.forceSwitch[0] && mon[0].condition.endsWith(' fnt') && !mon.some(r => r.reviving))};
   }
-  if (op === 'echoice') return {id, choice: E.actionToChoice(extTrackers.get(id), action)};
+  if (op === 'echoice') {
+    const t = extTrackers.get(id), target = action < 6 ? [...t.team.keys()][action] : null;
+    const slot = target === null ? -1 : t.lastRequest.side.pokemon.findIndex(p => p.ident === target && !p.active);  // a transformed active can shadow a name
+    return {id, choice: slot >= 0 ? `switch ${slot + 1}` : E.actionToChoice(t, action)};
+  }
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
   // players can be played by the network from their own point of view (ops fork and step)

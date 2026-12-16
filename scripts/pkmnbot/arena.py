@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import gzip
 import json
 import os
@@ -56,7 +57,8 @@ class Search:
 
     def __init__(self, net, seed: int, deep: dict | None = None):
         self.net, self.seed, self.lock, self.deep = net, seed, threading.Lock(), deep
-        self.stats, self.searcher = None, None
+        self.stats, self.searcher, self.owner = None, None, None
+        self.raw = net if next(net.parameters()).device.type == "cpu" else copy.deepcopy(net).cpu()  # the fallback does not wait for the graphics card
         self.start()
         self.stats = self.searcher.stats
 
@@ -67,28 +69,30 @@ class Search:
         if self.stats is not None:
             self.searcher.stats = self.stats
 
-    def decide(self, stream, focal, username) -> str:
-        if not self.lock.acquire(timeout=REPLAY_S / 2):
-            raise RuntimeError("an older search is still running")
+    def decide(self, stream, focal, username, owner, seconds) -> str:
+        if not self.lock.acquire(blocking=False):
+            raise RuntimeError("another search is running")
+        self.owner = owner
         try:
             if not hasattr(self.searcher, "host") or self.searcher.proc.poll() is not None:
                 self.seed += 1
                 self.start()
-            return self.searcher.decide(stream, focal, username)
+            return self.searcher.decide(stream, focal, username, *([seconds] if self.deep is not None else []))
         except Exception:
             self.kill()  # its pipe may hold half an answer: the next decision starts a fresh host
             self.searcher.proc.wait()
             raise
         finally:
+            self.owner = None
             self.lock.release()
 
     def kill(self) -> None:
         if (proc := getattr(self.searcher, "proc", None)) is not None:
             proc.kill()
 
-    def abort(self) -> None:
-        """End the running search, if any: its next call to the host fails."""
-        if self.lock.locked():
+    def abort(self, owner=None) -> None:
+        """End the running search (of `owner` only, if given): its next call to the host fails."""
+        if self.lock.locked() and owner in (None, self.owner):
             self.kill()
 
 
@@ -140,7 +144,7 @@ class ArenaPlayer(HonestPlayer):
         return (battle._last_request or {}).get("rqid", 0)
 
     def raw_order(self, battle) -> str:
-        probs, mask = policy_probs(self.search.net, battle, 0.5)
+        probs, mask = policy_probs(self.search.raw, battle, 0.5)
         if not (mask > 0).any():
             return Player.choose_random_move(battle).message
         return SinglesEnv.action_to_order(np.int64(self.rng.choice(len(probs), p=probs)), battle, strict=False).message
@@ -154,9 +158,9 @@ class ArenaPlayer(HonestPlayer):
             focal = 0 if battle.player_role == "p1" else 1
             try:
                 message = "/choose " + await asyncio.wait_for(
-                    asyncio.to_thread(self.search.decide, list(self.streams[tag]), focal, self.username), budget)
+                    asyncio.to_thread(self.search.decide, list(self.streams[tag]), focal, self.username, (tag, rqid), .6 * budget), budget)
             except Exception as e:  # noqa: BLE001 - never stall the clock
-                self.search.abort()
+                self.search.abort((tag, rqid))
                 self.stats["crashes"] += 1
                 say(f"{tag} turn {battle.turn}: search failed, the raw network moves: {type(e).__name__} {str(e)[:300]}")
         if message is None and refused < 2:
@@ -177,6 +181,7 @@ class ArenaPlayer(HonestPlayer):
                   "slowest_s": round(self.slowest.pop(tag, 0.0), 2), "search_totals": dict(self.stats)}
         say(f"{tag} {outcome} against {foe} in {battle.turn} turns, slowest decision {record['slowest_s']} s")
         self.streams.pop(tag, None)
+        self.refused = {k: n for k, n in self.refused.items() if k[0] != tag}
         self._battles.pop(tag, None)  # a poke-env battle keeps every observation: hundreds of MB a day
         WRITER.submit(self.write, json.dumps(record) + "\n", tag, self.record.pop(tag, []))
 

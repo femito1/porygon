@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -51,10 +52,10 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
-    real battle. `real`: every world is the true battle (to judge a choice, never to make one).
+    real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if under half of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
@@ -96,6 +97,9 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         if states:
             host.call("forget", batch=[{"id": w["id"], "root": w["id"]} for w in made])
         while states:
+            if deadline is not None and time.monotonic() > deadline:
+                host.call("drop", batch=[{"id": s["id"]} for s in states])
+                return {**out, **{r: None for r in jobs if r not in out}}
             live = []
             for s in states:
                 r, k, _ = split(s["id"])
