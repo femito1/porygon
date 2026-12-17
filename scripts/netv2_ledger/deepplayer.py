@@ -76,4 +76,4 @@ class DeepSearcher:
             return None
         self.stats["worlds"] += n
         mean = {x: np.concatenate([q[x] for q in found]).mean(0) for x, _ in menu}
-        return {x: float((mean[x][-1] if self.finish else mean[x] @ self.weights) + self.tau * np.log(p)) for x, p in menu}
+        return {x: float((mean[x][-1] if self.finish else mean[x] @ self.weights) + self.tau * np.log(max(p, 1e-12))) for x, p in menu}

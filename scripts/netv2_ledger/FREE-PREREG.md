@@ -23,3 +23,12 @@ Also reported, without a rule: how often a move below 1% is chosen.
 
 **Amended 2026-12-16 18:30Z, before any finished shard:** both arms together would take about 35 hours. WIDE is dropped (its few started shards are ignored); FREE alone is compared with MIX, with a 95% interval in
 place of 97.5%. The rule is otherwise unchanged. "FREE minus WIDE" falls away, so a failure of FREE will not say whether the pruning or the missing prior was at fault.
+
+## Follow-up FPFREE, written 2026-12-17 after FREE passed and before any of its games
+
+FREE against Foul Play: the teams (seed 8274960, 504 pairs), network, client, code and 200,000 iterations of FPMIX; only `min_prob` 0 and `tau` 0 differ. One repair in `deepplayer.py`: log(prior) is floored at 1e-12, as
+in `deep.py` (a prior that underflows to 0 gave 0 x log 0 = not a number, which can win the `max`). It changes nothing in MIX, whose moves all have at least 1%.
+- The rule above holds: on to the arena if the paired estimate FREE minus FPMIX is at least 0, at least 98% of the pairs are complete, Foul Play's iterations are right, and no decision crashed.
+- Said beforehand: the interval will be about +-3.7, so an estimate at or above 0 does not show a gain against Foul Play; it only admits FREE to a randomised live trial, which decides. If the upper bound is below 0, FREE is closed
+  for play against outsiders.
+- Speed: FREE needs about twice the time of MIX per decision. Online it keeps the limit of 12 s; the share of decisions cut short there must be below 2% in a test before it plays.
