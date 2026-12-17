@@ -2,6 +2,7 @@
 
 Player: the honest one-turn search (scripts/netv2_ledger/extplayer.py), or with --deep JSON the playout search (deepplayer.py) with those settings.
 With --share X too, a randomised comparison: the playout search plays that share of the battles, the one-turn search the others (TRIAL-PREREG.md).
+Or --trial NAME --arms '{"mix": {...}, "free": {...}}': equal shares for any searches, each with its own DeepSearcher settings (null: the one-turn search).
 If the search fails or is slow, the raw network moves.
 ARENA_ENV names a private file (mode 600, outside the repository) with ARENA_BOT_NAME=... and ARENA_BOT_TOKEN=...; the token is never
 printed nor put in the environment of a process. With a token that starts with pka_fake, ARENA_WS points
@@ -39,6 +40,7 @@ from porygon.v2.model import load
 from porygon.v2.player import policy_probs
 from scripts.netv2_ledger.deepplayer import DeepSearcher
 from scripts.netv2_ledger.extplayer import HonestPlayer, HonestSearcher, RawOrder
+from scripts.pkmnbot.arms import pick
 
 from poke_env.environment import SinglesEnv
 
@@ -104,10 +106,10 @@ class Search:
 class ArenaPlayer(HonestPlayer):
     """HonestPlayer for the arena: answers carry their request's id, and a failed search is replaced by the raw network."""
 
-    def __init__(self, searches: dict[str, Search], share: float, results: Path, started, reconnected: bool, **kwargs):
+    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, results: Path, started, reconnected: bool, **kwargs):
         super().__init__(next(iter(searches.values())).searcher, battle_format=FORMAT, max_concurrent_battles=5, log_level=30,
                          open_timeout=6, ping_interval=8, ping_timeout=8, **kwargs)
-        self.searches, self.share, self.results, self.rng = searches, share, results, np.random.default_rng()
+        self.searches, self.share, self.trial, self.results, self.rng = searches, share, trial, results, np.random.default_rng()
         self.started, self.hurry = started, reconnected  # hurry: the first decision after a reconnect
         self.refused: dict[tuple[str, int], int] = {}  # (battle, request) -> choices the arena called invalid
         self.slowest: dict[str, float] = {}
@@ -149,6 +151,8 @@ class ArenaPlayer(HonestPlayer):
         """Which search plays this battle: fixed by its number alone, so also after a reconnect or a restart."""
         if len(self.searches) == 1:
             return next(iter(self.searches))
+        if self.trial:
+            return pick(self.trial, self.searches, tag)
         return "deep" if int(hashlib.sha256(f"trial-1 {tag}".encode()).hexdigest()[:8], 16) < self.share * 2 ** 32 else "one"
 
     @staticmethod
@@ -191,7 +195,7 @@ class ArenaPlayer(HonestPlayer):
         tag, foe = battle.battle_tag, self.foes.pop(battle.battle_tag, None)
         search = self.searches[arm := self.arm(tag)]
         outcome = "win" if battle.won else "tie" if battle.won is None else "loss"
-        record = {"time": int(time.time()), "battle": tag, "arm": arm, "opponent": foe, "outcome": outcome, "turns": battle.turn,
+        record = {"time": int(time.time()), "battle": tag, **({"trial": self.trial} if self.trial else {}), "arm": arm, "opponent": foe, "outcome": outcome, "turns": battle.turn,
                   "slowest_s": round(self.slowest.pop(tag, 0.0), 2), "search_totals": dict(search.stats),
                   **({"why": dict(search.searcher.why.most_common(8))} if hasattr(search.searcher, "why") else {})}
         say(f"{tag} [{arm}] {outcome} against {foe} in {battle.turn} turns, slowest decision {record['slowest_s']} s")
@@ -215,8 +219,8 @@ class ArenaPlayer(HonestPlayer):
 class Session:
     """One connection after another, until told to stop."""
 
-    def __init__(self, searches: dict[str, Search], share: float, name: str, token: str, results: Path, check: bool):
-        self.searches, self.share, self.name, self.token, self.results = searches, share, name, token, results
+    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, name: str, token: str, results: Path, check: bool):
+        self.searches, self.share, self.trial, self.name, self.token, self.results = searches, share, trial, name, token, results
         self.check = check
         self.stopping, self.games, self.client, self.loop = check, {}, None, None  # games: the last list the arena sent, and battles begun since
         self.stopped = time.monotonic()
@@ -224,7 +228,7 @@ class Session:
         self.refusal = ""
 
     def connect(self) -> ArenaPlayer:
-        player = ArenaPlayer(self.searches, self.share, self.results, start_listening=False,
+        player = ArenaPlayer(self.searches, self.share, self.trial, self.results, start_listening=False,
                              started=lambda tag: self.games.setdefault(tag, ""), reconnected=self.client is not None,
                              account_configuration=AccountConfiguration(self.name, None),
                              server_configuration=ServerConfiguration(server(self.token), "https://pkmn.bot/action.php?"))
@@ -329,15 +333,21 @@ def main() -> int:
     ap.add_argument("--results", type=Path, default=Path("arena-results.jsonl"))
     ap.add_argument("--deep", type=json.loads, help='settings of DeepSearcher, for example {"weights": [0, 0, 0, 1], "worlds": 64}')
     ap.add_argument("--share", type=float, default=1.0, help="with --deep: this share of the battles, the one-turn search plays the others")
+    ap.add_argument("--arms", type=json.loads, help="with --trial: name -> settings of DeepSearcher, or null for the one-turn search; equal shares")
+    ap.add_argument("--trial", help="name of the trial: decides with the battle's number which arm plays it")
     a = ap.parse_args()
+    if bool(a.arms) != bool(a.trial) or (a.arms and (a.deep or a.share != 1 or len(a.arms) < 2)):
+        ap.error("--trial and --arms (two or more) belong together, without --deep and --share")
     name, token = credentials()
     seed, searches = int.from_bytes(os.urandom(3), "big"), {}  # all loaded before the first connection
-    if not a.deep or a.share < 1:
+    for arm, deep in (a.arms or {}).items():
+        searches[arm] = Search(load(a.net, "cpu" if deep is None else deep.get("device", "cpu")), seed, deep)
+    if not a.arms and (not a.deep or a.share < 1):
         searches["one"] = Search(load(a.net, "cpu"), seed)
     if a.deep:
         searches["deep"] = Search(load(a.net, a.deep.get("device", "cpu")), seed, a.deep)
     say("network and search ready")
-    return asyncio.run(Session(searches, a.share, name, token, a.results, a.check).run())
+    return asyncio.run(Session(searches, a.share, a.trial, name, token, a.results, a.check).run())
 
 
 if __name__ == "__main__":
