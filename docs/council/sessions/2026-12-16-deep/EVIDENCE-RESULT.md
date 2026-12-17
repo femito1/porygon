@@ -16,6 +16,8 @@ The guess about unseen Pokemon gets slightly worse: the weights carry noise ther
 Not shown: that it wins games. A hostile reviewer gave that 15% (audits/R50-hostile-round.md). It also matters for the network, which sees no past choices at all: here is information about real opponents that
 it is never given. K5 and K6 rejected history at narrower gates, against our own and scripted opponents.
 
+Added 2026-12-17: 59 of the 3,836 positions had their own order counted among the past ones too (one order given to two requests). Without them: next order +1.83% [1.42, 2.25], later moves +6.56% [3.90, 8.98]. The result stands.
+
 ## Other results of the same evening
 - **Narrow leads are not noise** (`scripts/netv2_ledger/lead_test.py`, 2,473 stored decisions): keeping the network's favourite unless a challenger leads by one standard error costs -2.77 [-5.04, -0.60] points per 100 games;
   more caution costs more. Closed.
