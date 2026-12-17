@@ -9,6 +9,10 @@ cut-short searches out of the searches attempted (`cut_short` / (`searched` + `f
 (1,380 decisions, 40 games; `cut_short` 69, `searched` 1,095, `fallbacks` 83). The arena gives 45 s for a decision (its rules.md), so the limit becomes 19 s for both arms, and the search as a whole 32 s before the raw network moves.
 The replay is repeated with 19 s on the same games; its 2% stays. If that fails too, FREE does not play as it is.
 
+**Replay at 19 s, 2026-12-17 ~22:30Z: PASS**, 19 of 1,178 searches cut short (1.61%; `searched` 1,145, `fallbacks` 33, `crashes` 0; 1,380 decisions, 40 games).
+Seconds per decision: mean 6.21, median 6.39, 95% 12.22, longest 19.73, well inside the arena's 45. Same A16, again shared with other work (`council/freespeed-20261217/free19.txt`).
+The speed condition is met; TRIAL 2 now waits only for FPFREE.
+
 **Arms**, chosen for each rated battle by a hash of the trial's name and the battle's number, half and half:
 - `mix`: the playout search that is the arm DEEP of TRIAL 1 (moves of at least 1%, plus 0.01 x log(prior)).
 - `free`: the same search over every legal move; the prior counts for nothing.
