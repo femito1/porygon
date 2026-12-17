@@ -48,7 +48,7 @@ assert websockets.asyncio.client.MAX_REDIRECTS == 1
 ps_client.ws = SimpleNamespace(connect=partial(ps_client.ws.connect, close_timeout=3))  # poke-env leaves 10 s to a dead connection
 FORMAT = "gen9randombattle"
 FINAL = 3  # exit code: do not restart
-SEARCH_S, REPLAY_S, RAW_S = 22.0, 6.0, 6.0  # seconds for the search (right after a reconnect: the clock has been running), then the raw network
+SEARCH_S, REPLAY_S, RAW_S = 32.0, 6.0, 6.0  # seconds for the search (right after a reconnect: the clock has been running), then the raw network; the arena gives 45 for a decision
 WRITER = ThreadPoolExecutor(max_workers=1)  # a slow shared disk must not block the connection
 
 
