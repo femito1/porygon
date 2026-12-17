@@ -20,6 +20,22 @@ Verdict by the rule: **OPEN** (estimate above +1.5, lower bound not above 0). St
   a loss to a win, the bounds are about 42 points wide. The estimate rests on their being about average.
 - It says nothing about a network *trained* with such knowledge, nor about the unseen part of the team.
 
+## Step 2: sharper chances for the hidden moves, from the opponent's orders so far. OPEN, narrowly; nothing follows from it
+
+Scored 2026-12-17, 40 of 40 shards, all 2,473 decisions of 1,000 games. Rule: step 2 of `PREREG.md`. Points per 100 games over the network as it is, 95% over games; the last column is the range if moves without a
+stored value were lost or won.
+
+| arm | estimate | policy moved | range |
+|---|---|---|---|
+| `told`: weighed by the opponent's orders | +0.24 [-0.74, +1.25] | 4.2% | -1.71 to +2.14 |
+| `shuffled`: the same weights on random teams | +0.27 [-0.53, +1.10] | 2.6% | -1.26 to +2.10 |
+| `real`: the true moves (cheats) | +0.17 [-1.59, +1.95] | 11.4% | -8.28 to +9.76 |
+| `told` - `shuffled` | -0.04 [-1.10, +1.06] | 4.3% | -1.56 to +1.15 |
+| `told`, without decisions after an item swap (1.0% of them) | +0.24 [-0.74, +1.25] | 4.1% | -1.70 to +2.14 |
+
+By the rule: not a pass (it needed +1 with a lower bound above 0, and more than `shuffled`), and not closed (the upper bound, 1.25, is above +1). So **OPEN**, no match and no training on this ground. The estimate is no better than
+that of random weights, and even the true moves show no gain, with a wide interval. This concerns the network as trained; whether the *search* gains from the same weights is the INFORMED match, still running.
+
 ## Starting training games from human positions: parked, not refuted
 
 Codex proposed it (`audits/R52-beliefs-training.md`), a test of whether our mistakes are larger in such positions was drafted, and Codex then advised dropping it (`audits/R53-starts.md`). Checked afterwards, its reasons are weaker than its verdict:
