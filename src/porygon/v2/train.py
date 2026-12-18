@@ -43,6 +43,11 @@ logged as loss/distill. Every --grad-ratio-every updates, at the update's starti
 ≤ 4096 fixed held-out / train rows are logged (diag/distill_{val,train}_{ce,top1}): C = 0 monitors without changing
 training. `--distill-reload-every U`: every U updates re-glob and reload if a shard was added, removed or rewritten.
 
+RARE pairs (2026-12-18, `porygon.v2.rare`, scripts/netv2_rare): `--rare GLOB` loads paired terminal labels about rare moves (loaded once, 5% of games
+held out and only monitored). With --rare-coef C > 0 every PPO minibatch adds C · (u²/(2κ) − Δu) on --rare-batch train rows, u = z(a) − z(b) − d₀
+(not during the critic warm-up); C = 0 monitors only. Every --grad-ratio-every updates: diag/rare_{val,train}_{loss,u,agree,pa} at the update's starting
+weights, and on its first minibatch the norms of the PPO and the rare gradients and their cosine (diag/rare_gnorm_ppo, diag/rare_gnorm, diag/rare_cos).
+
 lr: warmup–stable–decay on absolute env steps: linear warmup over --warmup-steps, constant --lr, and (only with
 --cooldown-start) cosine down to --final-lr-frac · lr at --total-steps. Resuming keeps the schedule.
 `--lr-schedule power --lr-horizon H` (Wang's anneal; default `wsd` = the above, unchanged): after the warm-up the lr
@@ -85,6 +90,7 @@ import torch
 import torch.nn.functional as F
 
 from porygon.env import local_server
+from porygon.v2.rare import PairSet, rare_loss, rare_metrics
 from porygon.v2.model import (
     COL, DEFAULT_CFG, Net, batch_to_tensors, load, model_keys, net_from_checkpoint, save,
 )
@@ -496,7 +502,7 @@ HEADS_ONLY = ("value_head.", "aux_")  # what trains during --critic-warmup-steps
 def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio: bool, anchor: Net | None = None,
                anchor_coef: float = 0.0, heads_only: bool = False,
                distill: DistillSet | None = None, ent_coef: float | None = None,
-               monitor: Net | None = None) -> dict[str, float]:
+               monitor: Net | None = None, rare: PairSet | None = None) -> dict[str, float]:
     keys = model_keys(net.gen) + ["drop_seed"]
     tensors = {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in data.items()}
     n = len(data["action"])
@@ -537,6 +543,10 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
         for k, v in distill_metrics(net, distill, device, amp).items():
             m.add(k, v)
     distill_on = distill is not None and args.distill_coef > 0 and args.distill_batch > 0 and not heads_only
+    if rare is not None and measure_ratio:  # RARE pairs at the update's starting weights
+        for k, v in rare_metrics(net, rare, args.rare_kappa, device, amp).items():
+            m.add(k, v)
+    rare_on = rare is not None and args.rare_coef > 0 and args.rare_batch > 0 and not heads_only
 
     def minibatch(idx):
         mb = {k: v[idx] for k, v in tensors.items()}
@@ -595,6 +605,29 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                     ce = ce.mean()
                     (args.distill_coef * ce).backward()
                     m.add("loss/distill", ce.item())
+            if rare_on:  # --rare: one extra pass on paired terminal labels (no drop_seed: no id dropout), added to this step's gradient
+                probe = measure_ratio and epoch == 0 and s == 0
+                if probe:
+                    g_ppo = [None if p.grad is None else p.grad.detach().clone() for p in net.parameters()]
+                rb = batch_to_tensors(rare.sample(args.rare_batch), device)
+                with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
+                    rout = net({k: v for k, v in rb.items() if not k.startswith("rare_")}, aux=False, **attention)
+                rl, _ = rare_loss(rout["logits"], rb, args.rare_kappa)
+                (args.rare_coef * rl).backward()
+                m.add("loss/rare", rl.item())
+                if probe:
+                    dot = n_ppo = n_rare = 0.0
+                    for p, g0 in zip(net.parameters(), g_ppo):
+                        if p.grad is None:
+                            continue
+                        g0 = torch.zeros_like(p.grad) if g0 is None else g0
+                        gr = p.grad.detach() - g0
+                        dot += float((gr * g0).sum())
+                        n_ppo += float((g0 * g0).sum())
+                        n_rare += float((gr * gr).sum())
+                    m.add("diag/rare_gnorm_ppo", n_ppo ** 0.5)
+                    m.add("diag/rare_gnorm", n_rare ** 0.5)
+                    m.add("diag/rare_cos", dot / max(1e-12, (n_ppo * n_rare) ** 0.5))
             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), args.max_grad_norm)
             opt.step()
             for k in ("pg", "ent", "za", "vf", "kl", "clip", "ptop"):
@@ -710,6 +743,11 @@ def parse_args(argv=None):
     a("--distill-batch", type=int, default=512, help="labelled train rows per PPO minibatch")
     a("--distill-val-frac", type=float, default=0.06, help="held-out share of the --distill games (monitored only)")
     a("--distill-reload-every", type=int, default=0, help="re-glob and reload --distill every N updates (0 = never)")
+    a("--rare", help="glob of RARE pair files (scripts/netv2_rare/roots.py): prior-free loss on rare moves + monitor")
+    a("--rare-coef", type=float, default=0.0, help="weight of the RARE loss per minibatch (0 = monitor only)")
+    a("--rare-batch", type=int, default=256, help="RARE train rows per PPO minibatch")
+    a("--rare-kappa", type=float, default=2.0, help="the loss's target: u = kappa x delta")
+    a("--rare-val-frac", type=float, default=0.05, help="held-out share of the RARE games (monitored only)")
     a("--decoupled", action="store_true", help="decoupled PPO: clip vs the update-start policy, truncated IS weights")
     a("--decoupled-rho", type=float, default=2.0, help="decoupled PPO: truncation of pi_prox / pi_behaviour")
     a("--ent-coef", type=float, default=0.01)
@@ -1012,6 +1050,7 @@ class Trainer:
         self.distill = None
         if args.distill:
             self.distill = DistillSet(args.distill, self.gen, args.distill_val_frac, np.random.default_rng(args.seed))
+        self.rare = PairSet(args.rare, self.gen, args.rare_val_frac, np.random.default_rng(args.seed + 1)) if args.rare else None
         self.ema = EMA(self.net, args.ema_decay) if args.ema_decay > 0 else None
         if self.ema is not None and ck is not None and "ema" in ck:
             self.ema.load_state_dict(ck["ema"])
@@ -1061,6 +1100,8 @@ class Trainer:
         if self.distill is not None:
             self.log(f"distill: {self.distill.summary()}; coef {args.distill_coef}, batch {args.distill_batch}, "
                      f"reload every {args.distill_reload_every} updates (0 = never)")
+        if self.rare is not None:
+            self.log(f"rare: {self.rare.summary()}; coef {args.rare_coef}, batch {args.rare_batch}, kappa {args.rare_kappa}")
         if args.stacked_opp and args.collector == "fastenv":
             self.log("stacked-opp: same-architecture pool opponents share one forward per collector step "
                      "(perf/col_opp_fwds = forwards, perf/col_opp_fwd_nets = opponents served)")
@@ -1550,7 +1591,7 @@ class Trainer:
                                 anchor=self.anchor if use_anchor else None, anchor_coef=beta, heads_only=heads_only,
                                 distill=self.distill,
                                 ent_coef=ent_at(a, c["steps"]) if a.ent_schedule == "linear" else None,
-                                monitor=mon)
+                                monitor=mon, rare=self.rare)
                 if mon is not None:
                     self.log(f"kl-monitor @ {c['steps']:,}: KL(pi || {a.kl_monitor.name}) {st['diag/kl_monitor']:.4f}, "
                              f"rows with a legal tera action {st['diag/kl_monitor_tera']:.4f} "
@@ -1670,7 +1711,10 @@ class Trainer:
                 f"beta {g('perf/kl_anchor_coef', '{:.3f}')} warm {g('perf/heads_only', '{:.0f}')} "
                 f"wr_frozen {g('pool/win_rate_frozen', '{:.2f}')} ptop {g('loss/ptop')} plf {plf} mix {mix} "
                 f"dst {g('loss/distill')} dval {g('diag/distill_val_ce')} "
-                f"upd_s {st['perf/update_s']:.1f} | {aux}")
+                + (f"rare {g('loss/rare')} ragree {g('diag/rare_val_agree')}/{g('diag/rare_train_agree')} rpa {g('diag/rare_val_pa')} "
+                   f"rgn {g('diag/rare_gnorm')}/{g('diag/rare_gnorm_ppo')} rcos {g('diag/rare_cos')} "
+                   if any(k.startswith(("loss/rare", "diag/rare")) for k in st) else "")
+                + f"upd_s {st['perf/update_s']:.1f} | {aux}")
 
 
 def main(argv=None):

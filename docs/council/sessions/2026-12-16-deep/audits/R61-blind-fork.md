@@ -24,3 +24,22 @@ Prompt and answer: scratchpad `cx/R61.md`, `cx/R61-out.md` (Codex CLI, read-only
 | Budget: 1 root per 4,096 steps, 6.6%, ~1,500 sps | estimate only; one root per 4,096 steps gives ~15,600 roots in 64M steps, against ~640,000 incidental rare-action samples in PPO over the same steps | arithmetic right, but **thin**: generate roots on a separate allocation instead (no cost to the learner, many more roots) |
 | Primary test 4,096 seat-swapped pairs per arm against Foul Play | FPFREE: 1,008 games in ~11 h on 30 CPUs. 2 × 8,192 games ≈ 180 h | **not affordable as primary**; outsiders P3/P4 (cheap, in-process) primary, Foul Play smaller and secondary |
 | Paired terminal labels keep the critic out of the new loss, but the fork can learn to exploit the frozen self-play opponent | true by construction | yes, the outside match decides |
+
+## R62: Codex attacks my draft (scripts/netv2_rare/PREREG-DRAFT.md). My check of each claim
+
+| Codex's claim | My check | Holds? / what I did |
+|---|---|---|
+| P3 is in G9q's frozen opponent pool, so P3 is not an outsider; make P4 primary | G9q's `pool/frozen/` holds `P3-g9-s2.pt` (listed on the cluster 12-18); P4 is BC on a later data freeze (scripts/netv2_p4/PREREG.txt:7), not in the pool | **yes**: P4 primary, P3 diagnostic |
+| 20,000 P4 pairs per arm give ±0.69 points (SD of a pair difference 0.50) | ±1.96 x 50/√20000 = ±0.69 | arithmetic yes; adopted |
+| Collapse guards of G9q: entropy floor 0.50, ptop 0.60 | train.py guards; G9q now ent 0.63, ptop 0.40 (train.log 12-18 02:36) | yes; the draft's 0.30 replaced by 0.50 |
+| `real=True` needs the live game (host deletes finished games), terminal.py samples roots by Bernoulli, so replay the prefix | my generator takes the root and runs both searches while the game is live at that decision, then the game goes on (roots.py) | not needed for roots.py |
+| A first-choice refusal can retry and still score; mark such pairs invalid | deep.py `log` gives per move [worlds that ended, worlds that refused the first choice] | yes: the loader drops any row with a refusal or an unfinished battle (rare.py) |
+| Selection by the critic changes the objective to critic-chosen rare moves; measure what it buys against uniform rare picks on the same roots | true by construction | adopted: `--pick uniform`, same seed → same root positions |
+| Loss u²/(2κ) − Δu instead of tanh: gradient −Δ at the start, restores toward u = κΔ (the log-odds shift of KL-regularised improvement) | d/du = u/κ − Δ: −Δ at u = 0, zero at u = κΔ; tanh saturates and never pulls back | **yes, adopted** (κ = 2); unit-tested (tests/test_v2_rare.py) |
+| C from the gradient norm ratio, B = 256 | train.py logs diag/rare_gnorm, rare_gnorm_ppo, rare_cos on the first minibatch of each measured update | adopted: the smoke sets C |
+| Rows without `drop_seed` get no id dropout (model.py) | model.py `_drop_masks`: `seed is None` → no masks | yes: label rows carry no drop_seed, like S's stored logits |
+| Damage features are computed by the model when not given | model.py: `dmg is None` → `self.damage_features(obs)` | yes |
+| Observation view: own-Tera flag of S decides the packed fields | S's `own_tera_visible` is None, so PackedHost runs with own_tera False and no v21_view applies | yes, no mismatch |
+| host.js and fastenv encode with the same `encodeFields`; byte-equal on 849 rows (Codex's local probe) | not rerun by me; tests/test_fastenv_parity.py exists | taken as Codex's probe; the smoke compares the loss at u = 0 |
+| Pin the uncooled checkpoint at ~5.39B as S for both arms and the labels; 64M steps each, one after the other on the A40 while G9P4 is parked (22-25 A40 hours) | S = G9q `ckpt_05385020676.pt`, copied to `council/rare-20261218/S-ckpt.pt` (sha 90743d7f…), loads with `porygon.v2.model.load` | adopted |
+| Throughput 0.5-2 s per root, 65,536 rows in 11-46 h | measured: 51 kept roots from 64 games in 119 s on one CPU (~1,500 per hour per process) | Codex too slow by ~3x; 6 processes on the A16 started 12-18 02:59Z (seeds 101-106, 20,000 games each) |
