@@ -23,7 +23,7 @@ def rows(path):
 
 def facts(run):
     run = Path(run)
-    n = {k: int(v) for k, v in re.findall(r"(1000 single-option|N/2|N|decisions) (\d+)", (run / "ITERS_OK").read_text())}
+    n = {k: int(v) for k, v in re.findall(r"(1000 single-option|N/2|N|decisions|restarts) (\d+)", (run / "ITERS_OK").read_text())}
     logs = sorted(run.glob("vs-*.log"))
     said = {f.name: ast.literal_eval(m[-1]) for f in logs if (m := re.findall(r"honest search: (\{.*\})", f.read_text()))}
     stats, first = list(said.values()), [f.name for f in logs if f.name.startswith("vs-0-")]  # later rounds only play games that are missing, or find nobody to play
@@ -36,7 +36,7 @@ def facts(run):
     sound = lambda b: [n[:2] for n in seats(b)] == ["ho", "fp"] and (not b["winner"] or b["winner"] in seats(b))  # noqa: E731
     agree = sum((b := of.get(r["battle"])) is not None and sound(b) and seats(b) == [r["player"], r["opponent"]] and won(b, r["player"]) == r["outcome"] for r in ours)
     end = ["timeout" if r["status"] == "timeout" else r["end"].split("|")[-1] for r in ours]  # our own time limit may leave no message of the server's
-    return {"mismatch": (run / "ITERS_MISMATCH").exists(), "foe_decisions": n["decisions"],
+    return {"mismatch": (run / "ITERS_MISMATCH").exists(), "foe_decisions": n["decisions"], "foe_restarts": n.get("restarts", 0),
             "games": len(server), "rooms": len(of), "results": len(ours), "result_rooms": len({r["battle"] for r in ours}), "agree": agree,
             "whole_pairs": sum(sorted(g) == [0, 1] for g in games_of_pairs(server).values()), 
             "ours_off_board": sum(e.startswith(("timeout", "hon", "All players")) for e in end), "theirs_off_board": sum(not e.startswith(("played", "timeout", "hon")) for e in end),

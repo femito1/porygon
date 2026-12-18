@@ -339,6 +339,7 @@ async def main():
     p.add_argument("--noreply-timeout", type=float, default=60, help="ready: fixed sleep if the server does not answer")
     p.add_argument("--start-poll", type=float, default=0.1, help="seconds between checks for the battle start (was 0.5)")
     p.add_argument("--battle-timeout", type=float, default=1800)
+    p.add_argument("--no-totals", action="store_true", help="do not print how many games were won (runs that are scored once, at the end)")
     p.add_argument("--results", default="foulplay_results.jsonl", help="per-battle JSONL (appended)")
     p.add_argument("--log-dir", help="search: record decisions and replays here (porygon.decisions)")
     p.add_argument("--format", default=inference.FORMAT)
@@ -400,9 +401,10 @@ async def main():
     tot = {k: sum(r[k] for r in results) for k in results[0]}
     n = tot["win"] + tot["loss"] + tot["tie"]
     se = np.sqrt(max(tot["win"], 1) * max(n - tot["win"], 1) / max(n, 1) ** 3)
-    print(f"{desc} vs Foul Play: won {tot['win']}/{n} = {tot['win'] / max(n, 1):.1%} (±{1.96 * se:.1%})  "
-          f"losses {tot['loss']}, ties {tot['tie']}, timeouts {tot['timeout']}, "
-          f"not accepted {tot['no_accept']}, {time.time() - start:.0f}s")
+    if not a.no_totals:
+        print(f"{desc} vs Foul Play: won {tot['win']}/{n} = {tot['win'] / max(n, 1):.1%} (±{1.96 * se:.1%})  "
+              f"losses {tot['loss']}, ties {tot['tie']}, timeouts {tot['timeout']}, "
+              f"not accepted {tot['no_accept']}, {time.time() - start:.0f}s")
     w = [t["pre_wait"] for t in TIMINGS]
     acc = [t["t_start"] - t["t_challenge"] for t in TIMINGS if "t_start" in t]
     states = {k: sum(t["pre_state"] == k for t in TIMINGS) for k in {t["pre_state"] for t in TIMINGS}}

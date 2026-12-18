@@ -16,10 +16,11 @@ OUT=$L/runs/$JOB; STATUS=$OUT/STATUS
 mkdir -p "$L/runs"; mkdir "$OUT" || { echo "$OUT exists: not played twice" >&2; exit 1; }
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STATUS"; }
 fail() { say "FAILED $*"; exit 1; }
-registered() {  # the list made again must be the registered one: no file changed, gone or added
-  bash "$L/code/scripts/netv2_ledger/fp_replay_register.sh" "$L" > "$OUT/now.sha256" && cmp "$OUT/now.sha256" "$L/REGISTRATION.sha256" || fail "registration: files changed"
+registered() {  # registered start|end : the list made again must be the registered one (no file changed, gone or added); it is kept, and the scorer wants its committed hash in both jobs
+  bash "$L/code/scripts/netv2_ledger/fp_replay_register.sh" "$L" > "$OUT/$1.sha256" && cmp "$OUT/$1.sha256" "$L/REGISTRATION.sha256" || fail "registration: files changed"
+  say "files at the $1: $(sha256sum < "$OUT/$1.sha256" | cut -d' ' -f1)"
 }
-registered
+registered start
 say "registered files as listed; $(nproc) cores, $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
 TMPDIR=$(mktemp -d /tmp/fpr.XXXX) || exit 1
 export HC=$L/code TMPDIR SLURM_SUBMIT_DIR=$B
@@ -40,6 +41,6 @@ fit() { "$PY" "$HC/scripts/netv2_ledger/fp_replay.py" --audit "$1" "$2" >> "$STA
 for arm in $ORDER; do play "$arm" 24 $((SEED + 1)) "$OUT/pilot/$arm"; done
 fit "$OUT/pilot" 24 || fail "pilot: not fit, nothing played"
 for arm in $ORDER; do play "$arm" "$N" "$SEED" "$OUT/$arm"; done
-registered
+registered end
 fit "$OUT" "$N" || fail "not fit to be scored"
 say "COMPLETE"

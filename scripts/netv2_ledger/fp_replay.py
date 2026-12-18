@@ -1,8 +1,9 @@
 """FREE minus MIX against Foul Play (FREE-PREREG.md).
-    python fp_replay.py RUNS                  RUNS holds the two registered jobs, one/ and two/, each with free/ and mix/: the score
+    python fp_replay.py RUNS SHA256           RUNS holds the two registered jobs, one/ and two/, each with free/ and mix/; SHA256 is the committed hash of REGISTRATION.sha256: the score
     python fp_replay.py --audit JOB GAMES     the faults of one job's arms, no result
 Both jobs must have ended with COMPLETE (fp_replay_run.sh writes it after the pilots, the games, the comparison of the files with the registered list and the audit), with the registered
-settings word for word and no pair of teams in common. Nothing about a result is printed unless every arm of both jobs passes fp_audit.py against the other arm of its job and is what was registered. A tie counts one half."""
+settings word for word, the committed list of files before and after the games, and no pair of teams in common. Nothing about a result is printed unless every arm of both jobs passes fp_audit.py against the other arm of its job and is what was registered. A tie counts one half."""
+import hashlib
 import math
 import re
 import sys
@@ -40,14 +41,18 @@ def audit(job, games):
     for arm, a in f.items():
         n = max(a["decisions"], 1)
         print(f"{job} {arm}: {a['games']} games; of {n} decisions {a['cut_short'] / n:.2%} cut short, {a['killed'] / n:.2%} killed, {a['skipped'] / n:.2%} skipped, {a['fallbacks'] / n:.2%} the network's own for want of worlds, {a['crashes']} crashed, "
-              f"{a['no_clock'] / n:.2%} without the clock; off the board: ours {a['ours_off_board']}, theirs {a['theirs_off_board']}; {'fit' if not bad[arm] else 'NOT FIT: ' + ', '.join(bad[arm])}")
+              f"Foul Play started again {a['foe_restarts']} times, {a['no_clock'] / n:.2%} without the clock; off the board: ours {a['ours_off_board']}, theirs {a['theirs_off_board']}; {'fit' if not bad[arm] else 'NOT FIT: ' + ', '.join(bad[arm])}")
     return f, bad
 
 
-def other_design(job, seed, order):
-    """What the job's status, the arms' manifests and the folder dates say against the registration."""
+def other_design(job, seed, order, sha):
+    """What the job's status, its two lists of files, the arms' manifests and the folder dates say against the registration."""
     runs, status, folder = runs_of(job), Path(job) / "STATUS", Path(job).resolve().parent.parent
     bad = [] if status.exists() and status.read_text().splitlines()[-1].endswith("Z COMPLETE") else ["the job did not end with COMPLETE"]
+    for moment in ("start", "end"):
+        made = Path(job) / f"{moment}.sha256"
+        if not made.exists() or hashlib.sha256(made.read_bytes()).hexdigest() != sha:
+            bad.append(f"not the registered files at the {moment}")
     for arm, run in runs.items():
         if not any(line.startswith(ARGS.format(folder, GAMES, seed, CUT[arm])) for line in (run / "manifest.txt").read_text().splitlines()):
             bad.append(f"{arm}: other settings")
@@ -55,12 +60,12 @@ def other_design(job, seed, order):
     return bad + ([] if when[order[0]] < when[order[1]] else ["arms in the other order"])
 
 
-def main(runs):
+def main(runs, sha):
     jobs, fit, teams = {name: Path(runs) / name for name in JOBS}, True, []
     record = {}
     for name, job in jobs.items():
         f, bad = audit(job, GAMES)
-        wrong = other_design(job, *JOBS[name])
+        wrong = other_design(job, *JOBS[name], sha)
         if wrong:
             print(f"{job}: not the registered job: {', '.join(wrong)}")
         fit &= not wrong and not any(bad.values())
@@ -89,4 +94,4 @@ def main(runs):
 if __name__ == "__main__":
     if sys.argv[1] == "--audit":
         sys.exit(any(audit(sys.argv[2], int(sys.argv[3]))[1].values()))
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))

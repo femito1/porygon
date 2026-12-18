@@ -1,6 +1,6 @@
 """fpcal iteration check: every per-state MCTS iteration count Foul Play logs must be the fixed budget.
 
-    python fp_iters_check.py N LOG [LOG ...]      exit 0 = all counts OK, 1 = a mismatch (printed), 2 = usage
+    python fp_iters_check.py [--final] N LOG [LOG ...]      exit 0 = all counts OK, 1 = a mismatch (printed), 2 = usage
 
 Reads Foul Play's INFO logs (one instance per file, decisions in order). A decision is the block from
 "Sampling K battles at X ms each" to "Choice: ...". Each "Iterations i: V" line in it must be
@@ -14,7 +14,8 @@ Reads Foul Play's INFO logs (one instance per file, decisions in order). A decis
 Why this exists: the first fpcal job (1173956) voided both arms because its check rejected those forced states;
 the fixed-iteration launcher itself had taken effect (its fp0.logs show only N, N/2 and these 1000s).
 Every state must be logged exactly twice, by the worker and by the main process (12-18, Codex R68: missing lines went unseen).
-An unfinished trailing decision (the instance is still searching) is not checked; one cut off by a restart is, except for the number of its lines. Prints one summary line.
+An unfinished trailing decision (the instance is still searching) is not checked; one cut off by a restart is, except for the number of its lines, and so is the trailing one
+with --final (the instances have been stopped; 12-18, Codex R70). Prints one summary line, with the number of restarts.
 """
 import re
 import sys
@@ -27,7 +28,7 @@ CHOICE = re.compile(r"\bChoice: ")
 FORCED = 1000
 
 
-def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
+def check(n: int, paths: list[str], final: bool = False) -> tuple[list[str], Counter]:
     half = (n // 2 + 999) // 1000 * 1000
     bad: list[str] = []
     seen: Counter = Counter()
@@ -53,7 +54,12 @@ def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
             seen["decisions" if whole else "cut off"] += 1
 
         for line in lines:
-            if m := SAMPLING.search(line):
+            if line == "restarting":  # written by the loop that starts the instance again
+                seen["restarts"] += 1
+                if block is not None:
+                    judge(False)
+                    block = None
+            elif m := SAMPLING.search(line):
                 if block is not None:  # the instance was restarted in the middle of a decision
                     judge(False)
                 states, want, block, visited = int(m.group(1)), n if m.group(2) == "1000" else half if m.group(2) == "500" else -1, [], {}
@@ -69,14 +75,19 @@ def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
             elif CHOICE.search(line):
                 judge(True)
                 block = None
+        if final and block is not None:
+            judge(False)
     return bad, seen
 
 
 def main() -> None:
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    if final := args[:1] == ["--final"]:
+        args = args[1:]
+    if len(args) < 2:
         raise SystemExit(2)
-    n = int(sys.argv[1])
-    bad, seen = check(n, sys.argv[2:])
+    n = int(args[0])
+    bad, seen = check(n, args[1:], final)
     summary = ", ".join(f"{k} {v}" for k, v in sorted(seen.items()))
     if bad:
         print(f"expected {n} or {(n // 2 + 999) // 1000 * 1000} (or 1000 on a single-option state), saw: "

@@ -1,4 +1,5 @@
 """fp_audit.py must refuse every damaged run that its earlier versions accepted (Codex R65, R65b, R68, R69) or could not see (games lost on the clock)."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -101,6 +102,10 @@ def test_a_pilot_may_lose_one_game_to_the_clock(tmp_path):
         assert faults_of(facts(run), good, 24) == want
 
 
+LIST = "00  code/a.py\n"
+SHA = hashlib.sha256(LIST.encode()).hexdigest()
+
+
 def replay(tmp_path, monkeypatch):
     monkeypatch.setattr(fp_replay, "GAMES", 200)
     for job, (seed, order) in fp_replay.JOBS.items():
@@ -108,6 +113,8 @@ def replay(tmp_path, monkeypatch):
             run = tmp_path / "runs" / job / arm / f"foulplay-net-20261219-{order.index(arm)}00000-1-200000"
             run.parent.mkdir(parents=True)
             (run.parents[1] / "STATUS").write_text("2026-12-19T00:00:00Z started\n2026-12-20T00:00:00Z COMPLETE\n")
+            for moment in ("start", "end"):
+                (run.parents[1] / f"{moment}.sha256").write_text(LIST)
             write(run)
             (run / "manifest.txt").write_text("kind: x\n" + fp_replay.ARGS.format(tmp_path.resolve(), 200, seed, fp_replay.CUT[arm]) + "fp-parallelism 1)\n")
             games, ours = ([json.loads(x) for x in (run / f).read_text().splitlines()] for f in ("battles.jsonl", "results-0.jsonl"))
@@ -122,7 +129,7 @@ def replay(tmp_path, monkeypatch):
 
 
 def test_the_replay_pools_the_pairs_of_both_jobs(tmp_path, monkeypatch, capsys):
-    assert fp_replay.main(replay(tmp_path, monkeypatch)) == 0
+    assert fp_replay.main(replay(tmp_path, monkeypatch), SHA) == 0
     out = capsys.readouterr().out
     assert "free: 60.00" in out and "mix: 50.00" in out and "FREE minus MIX: +10.00" in out and "over 200 pairs" in out
 
@@ -140,6 +147,11 @@ def damage(runs, how):
         for arm in ("free", "mix"):
             f = next(two.glob(f"{arm}/*/battles.jsonl"))
             f.write_text("".join(line.replace('"two"', '"one"') if i > 1 else line for i, line in enumerate(f.read_text().splitlines(True))))
+    elif how == "not the registered files at the start":  # the job compared its files with another list than the committed one
+        for moment in ("start", "end"):
+            (two / f"{moment}.sha256").write_text(LIST.replace("00", "01"))
+    elif how == "not the registered files at the end":
+        (two / "end.sha256").unlink()
     elif how == "arms in the other order":
         for arm in ("free", "mix"):
             run = next(two.glob(f"{arm}/*"))
@@ -150,11 +162,11 @@ def damage(runs, how):
         f.write_text(f.read_text().replace(how, OTHER[how]))
 
 
-@pytest.mark.parametrize("how", ["a client did not report", "99 pairs of teams in both jobs", "arms in the other order", "the job did not end with COMPLETE", *OTHER])
+@pytest.mark.parametrize("how", ["a client did not report", "99 pairs of teams in both jobs", "arms in the other order", "the job did not end with COMPLETE", "not the registered files at the start", "not the registered files at the end", *OTHER])
 def test_the_replay_shows_no_result_of_an_unfit_pair_of_jobs(tmp_path, monkeypatch, capsys, how):
     runs = replay(tmp_path, monkeypatch)
     damage(runs, how)
-    assert fp_replay.main(runs) == 1
+    assert fp_replay.main(runs, SHA) == 1
     out = capsys.readouterr().out
     assert ("mix: other settings" if how in OTHER else how) in out and "NOT FIT: no score" in out and "FREE minus MIX" not in out and "60.00" not in out
 
@@ -174,11 +186,11 @@ def test_every_state_is_logged_twice(tmp_path, lines, code):
     assert subprocess.run([sys.executable, "-I", check, "200000", log], capture_output=True).returncode == code
 
 
-def iterations(tmp_path, text):
+def iterations(tmp_path, text, *flags):
     log = tmp_path / "fp0.log"
     log.write_text(text)
     check = Path(fp_replay.__file__).parents[1] / "wsp/fpcal/fp_iters_check.py"
-    return subprocess.run([sys.executable, "-I", check, "200000", log], capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-I", check, *flags, "200000", log], capture_output=True, text=True)
 
 
 @pytest.mark.parametrize("ms,count,code", [(1000, 200000, 0), (500, 100000, 0), (1000, 100000, 1), (500, 200000, 1), (250, 50000, 1)])
@@ -191,6 +203,31 @@ def test_a_decision_cut_off_by_a_restart_is_checked_too(tmp_path):
     for first, code in ((200000, 0), (100000, 1)):
         done = iterations(tmp_path, f"{start}Iterations 0: {first}\nrestarting\n{start}{end}")
         assert done.returncode == code and "cut off 1" in done.stdout
+
+
+def test_the_last_block_is_judged_once_nothing_runs(tmp_path):
+    start, end = "Sampling 1 battles at 1000ms each\n", "Iterations 0: 200000\nIterations 0: 200000\nChoice: surf\n"
+    wrong = f"{start}{end}{start}Iterations 0: 100000\n"
+    assert iterations(tmp_path, wrong).returncode == 0 and iterations(tmp_path, wrong, "--final").returncode == 1  # still searching, and stopped
+    assert iterations(tmp_path, wrong + "ended with 17\nrestarting\n").returncode == 1
+    done = iterations(tmp_path, f"{start}{end}restarting\n{start}Iterations 0: 200000\n", "--final")
+    assert done.returncode == 0 and "restarts 1" in done.stdout and "cut off 1" in done.stdout
+
+
+def lane():
+    """The lines of fp9_deep.sbatch that keep one Foul Play instance running."""
+    text = (Path(fp_replay.__file__).parent / "fp9_deep.sbatch").read_text()
+    return text[text.index('  (cd "$FP" && while true'):text.index("  LOOPS+=($!)\ndone")]
+
+
+def test_an_instance_that_fails_is_started_again(tmp_path):
+    (tmp_path / "bin").mkdir()
+    for name, text in (("python", "#!/bin/bash\necho run; exit 17\n"), ("sleep", "#!/bin/bash\n[ $(grep -c restarting fp0.log) -lt 3 ] || kill $PPID\n")):
+        (tmp_path / "bin" / name).write_text(text)
+        (tmp_path / "bin" / name).chmod(0o755)
+    script = f"set -euo pipefail; PATH={tmp_path}/bin:$PATH FP={tmp_path} FP_VENV=. LOGS={tmp_path} i=0 PORT=1 SLURM_JOB_ID=1 FP_PYTHONPATH= WRAP=w FP_ITERS=1 FORMAT=f FP_PAR=1\n{lane()}\nwait $! || true"
+    subprocess.run(["bash", "-c", script], timeout=20, check=True)
+    assert (tmp_path / "fp0.log").read_text() == "run\nended with 17\nrestarting\n" * 3
 
 
 def test_time_limits_and_idle_games_are_charged_to_the_right_side(tmp_path):
