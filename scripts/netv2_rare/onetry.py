@@ -37,17 +37,37 @@ def numbers(est, d):
     one = cov ** 2 / (truth * (signal + noise))  # squared correlation of ONE try with the true difference
     eight = truth / (truth + d.var(1, ddof=1).mean() / 8)  # of the present label
     return {"mean": est.mean() - d.mean(), "sd noise": noise ** .5, "sd signal": max(signal, 0) ** .5, "sd truth": truth ** .5, "corr of true means": cov / (signal * truth) ** .5,
-            "slope truth on true mean": cov / signal, "r2 one try": one, "r2 8-pair label": eight, "tries worth one label": (eight / (1 - eight)) / (one / (1 - one))}
+            "slope truth on true mean": cov / signal, "r2 one try": one, "r2 8-pair label": eight, "tries worth one label": eight / one,  # each try at a NEW position (self-play): whatever is not predictable acts as noise, so the error of a fit goes with 1 / (n r2)
+            "the same, one position tried again and again": (cov ** 2 / (signal * truth) / one - 1) / max(cov ** 2 / (signal * truth) / eight - 1, 1e-9)}  # Codex R74: here the critic's own error does not average out
 
 
 def main():
-    rows = [r for f in sorted(glob.glob(sys.argv[1])) for line in open(f) if line.endswith("\n") for r in [json.loads(line)] if r["kind"] == "root" and len(r["ra"]) == 8]
+    rows, seen, out = [], set(), {"duplicate": 0, "unfinished or refused": 0}
+    for f in sorted(glob.glob(sys.argv[1])):
+        with open(f) as lines:
+            cfg = json.loads(next(lines))
+            assert cfg["kind"] == "config" and cfg["pick"] == "uniform" and cfg["pairs"] == "8", f
+            for line in lines:
+                if not line.endswith("\n"):
+                    break  # still being written
+                r = json.loads(line)
+                if r["kind"] != "root":
+                    continue
+                key = cfg["seed"], r["id"]
+                if key in seen:
+                    out["duplicate"] += 1
+                elif len(r["ra"]) != 8 or any(r["ends"][str(r[m])] != [8, 0] for m in "ab"):  # as rare.py: a refused first choice was another move
+                    out["unfinished or refused"] += 1
+                else:
+                    rows.append(r)
+                seen.add(key)
     v = np.array([r["v"] for r in rows])
     ra, rb = (np.array([r[k] for r in rows]) for k in ("ra", "rb"))
     d = ra - rb
     n = len(rows)
     gen = np.random.default_rng(1)
     draws = [gen.integers(n, size=n) for _ in range(400)]
+    print(f"left out: {out}")
     print(f"{n} roots; true mean of rare minus policy move {d.mean():+.4f}; critic at the root minus result of b {v.mean() - rb.mean():+.4f}")
     for lam in LAMBDAS:
         a, b = (np.array([[lam_return(t, lam) for t in r[k]] for r in rows]) for k in ("ta", "tb"))
@@ -55,10 +75,16 @@ def main():
             got = numbers(est, d)
             boot = [numbers(est[i], d[i]) for i in draws]
             print(f"lambda {lam} {name}: " + "; ".join(f"{k} {x:.3f} [{np.nanpercentile([o[k] for o in boot], 2.5):.3f}, {np.nanpercentile([o[k] for o in boot], 97.5):.3f}]" for k, x in got.items()))
-        # who wins the pick: the true worth (other worlds) of the 5% of roots with the highest ONE try
-        one, rest = (a - v[:, None])[:, 0], d[:, 1:].mean(1)
-        top = np.argsort(-one)[: max(1, n // 20)]
-        print(f"   top 5% by one try: truly {rest[top].mean():+.4f} +- {rest[top].std(ddof=1) / len(top) ** .5:.4f}; top 5% by 7 results of other worlds: {d[:, 0][np.argsort(-rest)[:max(1, n // 20)]].mean():+.4f}")
+        # the true worth (other seven worlds) of the 5% of roots with the highest ONE try, each world choosing in turn
+        est = a - v[:, None]
+
+        def top(i, by):
+            k = max(1, len(i) // 20)
+            return np.mean([(d[i].sum(1) - d[i, w])[np.argsort(-by(i, w), kind="stable")[:k]].mean() / 7 for w in range(8)])
+
+        one = lambda i, w: est[i, w]  # noqa: E731
+        boot = [top(i, one) for i in draws]
+        print(f"   top 5% by one try: truly {top(np.arange(n), one):+.4f} [{np.percentile(boot, 2.5):+.4f}, {np.percentile(boot, 97.5):+.4f}]")
 
 
 if __name__ == "__main__":
