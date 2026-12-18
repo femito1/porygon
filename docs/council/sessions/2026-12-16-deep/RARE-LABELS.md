@@ -41,3 +41,38 @@ and the held-out agreement is 0.044, where "always avoid" would have 0.17 (0.278
 **Codex R72: NOT FUTILE**, checked by me. Right: the sum sees only the probability conditional on a or b; ×30 is a guess; the oracle is a scenario and no ceiling; and the lessons reach further than rare moves,
 since two references b, b′ for the same a also teach the gap between b and b′ (κ·(Q(b) − Q(b′))), which can matter at 50/50 decisions. My answer: there PPO already has a full-strength signal from far more games,
 and the measured agreement shows no such learning so far. So: "weak by design", not "proved futile". Stopping early would be legitimate if written down as ended after the fact, without a verdict.
+
+## Can the network learn these lessons at all? (2026-12-18 20:19-20:40Z, while arm `rare` trains, before any match) [M]
+
+`scripts/netv2_rare/learn.py`, `stack.py`. A fresh head on S predicts Δ directly (squared error, no κ, nothing else to learn); 161,602 rows for training, 11,015 choose the epoch, 43,429 for the test, split by game. "Share" = part of the true variance of Δ explained on the test games.
+The search numbers (the candidate search's scores, 16 worlds) come from other worlds than the label, so nothing leaks from one into the other.
+
+| What predicts Δ | share | true Δ of the 5% it likes best |
+|---|---|---|
+| simple numbers, no search (prior, value, turn, d₀) | 2.3% [1.8, 2.8] | +0.005 ± 0.004 |
+| **the same and the search's scores** | **13.3% [11.4, 15.0]** | **+0.044 ± 0.006** |
+| network, new head only | 5.6% [4.7, 6.6] | +0.003 ± 0.005 |
+| network, last block and head | 6.3% [5.1, 7.4] | +0.006 ± 0.005 |
+| network, everything | 6.2% [5.1, 7.2] | +0.001 ± 0.005 |
+| search and network together | 14.0% [12.0, 15.7] | +0.050 ± 0.005 |
+
+(± is one standard error.) Every network variant is best after one epoch and memorises from then on. The network adds 0.65 [0.42, 0.88] points of share to the search, so it knows almost nothing the search does not.
+
+Reading: from the position the network can tell how bad a dismissed move is, not which dismissed moves are good. Which ones are good shows up by looking ahead. So the fork's weak κ is not its only problem: with these 160,000 lessons the raw network has little to learn from, whatever κ.
+Not shown: that far more lessons would not help (`curve.py` measures how the share grows with their number), and that the limit is the network and not the noise of eight pairs a label.
+
+## Is there a better way to choose from the search's scores? (2026-12-18, post hoc) [M]
+
+`scripts/netv2_blind/rule.py` on the 2,972 BLIND positions, where every legal move was searched twice, 64 worlds x 8 turns: one run chooses, the other judges. Hundredths of a win per decision, against the network's top move:
+
+| rule | gain | against FREE |
+|---|---|---|
+| FREE (highest score) | +0.99 [0.86, 1.11] | |
+| only moves with prior of 1% or more | +0.41 [0.33, 0.48] | -0.58 [-0.69, -0.49] |
+| highest score + 0.001·log prior | +1.04 [0.91, 1.16] | +0.05 [0.03, 0.07] |
+| + 0.01·log prior (what MIX adds) | +0.61 [0.51, 0.72] | -0.37 [-0.44, -0.30] |
+| dismissed moves must lead by 0.01 | +1.03 [0.90, 1.15] | +0.05 [0.03, 0.07] |
+| best of 18 numbers, fitted on other games | +1.02 [0.90, 1.14] | +0.03 [0.00, 0.06] |
+
+A dismissed move that leads by less than 0.01 is really worse (-0.4), by 0.02-0.04 better by 1.7, by more than 0.08 better by 10.8. But the rule as a whole has 5% to gain at most here (best of 16 settings tried, so a little less): no match for that. The noise of one mean (0.014) is small against the spread of the moves (0.068).
+What is left to gain in the search is not in how it picks, but in whether its playouts are true (who the opponent is, how both sides play on).

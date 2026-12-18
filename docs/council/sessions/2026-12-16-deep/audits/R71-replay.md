@@ -11,3 +11,15 @@ Codex: A (FREE against MIX, replayed against Foul Play) FIX FIRST; B (eval.sh, s
 | B3. Win rates per shard are in the logs before the one look; P3 prints a verdict it has no rule for | True (spd_h2h.py prints `summary` per shard) | Cut out of logs and records; P3 and the smoke print no verdict |
 
 Confirmed by Codex as right: the pilot and arm sizes, the order in which everything is stopped, the two hash lists, and R70 5b.
+
+# R73 (2026-12-18 20:29-20:45Z): the repairs checked again, commits 7fa12e97 and 2c17fc0c
+
+Codex: A FIX FIRST, B FIX FIRST. Checked by me:
+
+| Claim | My check | Done |
+|---|---|---|
+| A2. `room` voids a sound arm if `df` itself fails, or if the disk is short for a moment; FREE plays longer and so meets such faults more often | True that a failing `df` voids. `/tmp` on dove04 is local memory with 86 GB free; `df` on it does not hang. A void sends the whole job back to be played again (the registered way for a fault outside the player), and nobody has seen a result then, so it costs time and does not pick results: the fault does not depend on who wins, only weakly on how long a game takes | Nothing. A change would throw away the trial of the launcher that is running for an event that has not been seen once |
+| A3. A worker that changes its command line, hangs in the kernel, or is started by a worker of another name escapes `reap` | True for a made-up process. Foul Play's workers are plain forks that keep the command line (seen on the node) and nothing in Foul Play sets it; a late writer can only void an arm, never hide a fault | Nothing |
+| B1. Games of other pairs or another seed can pass, if both arms carry the same wrong seeds; a copied game inside a pair can pass | Seeds: true. A copied game: only by editing the file; the program that writes the rows fills two slots and stops if one is filled twice | score.py now works out the battle seed and both team seeds of every pair itself (the same mix as spd_host.js, tested against it) |
+| B4. A shard without the Showdown version, or an old-format file beside the shards, can never be scored | True | A shard without it is not published. An old file gives the refusal with its reason and a person removes it |
+| B5. The arithmetic is the registered one | Agreed | |

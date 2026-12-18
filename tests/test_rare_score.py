@@ -10,6 +10,8 @@ import pytest
 
 HERE = Path(__file__).resolve().parents[1] / "scripts" / "netv2_rare"
 PAIRS, PER, SEED = 40, 20, 5
+sys.path.insert(0, str(HERE))
+from score import words  # noqa: E402
 
 
 def match(tmp):
@@ -27,7 +29,7 @@ def match(tmp):
             rows = []
             for p in range(k * PER, (k + 1) * PER):
                 win = ["A", "A" if arm == "rare" and p % 4 else "B"]
-                rows.append({"exp": arm, "pair": p, "seed": [p], "team_seed": [p], "score": sum(w == "A" for w in win) / 2, "games": [{"winner": w, "void": False, "truncated": False} for w in win]})
+                rows.append({"exp": arm, "pair": p, "seed": words(SEED, p, 0), "team_seed": [words(SEED, p, 1), words(SEED, p, 2)], "score": sum(w == "A" for w in win) / 2, "games": [{"winner": w, "void": False, "truncated": False} for w in win]})
             (d / "games.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     return nets
 
@@ -53,7 +55,8 @@ def change(**kw):
 
 
 @pytest.mark.parametrize("name, f", [
-    ("games.jsonl", lambda rows: rows[1:]), ("games.jsonl", lambda rows: rows + rows[:1]), ("games.jsonl", change(exp="other")), ("games.jsonl", change(score=0.0)), ("games.jsonl", change(team_seed=[99])),
+    ("games.jsonl", lambda rows: rows[1:]), ("games.jsonl", lambda rows: rows + rows[:1]), ("games.jsonl", change(exp="other")), ("games.jsonl", change(score=0.0)), ("games.jsonl", change(team_seed=[99])), ("games.jsonl", lambda rows: [rows[0], {**rows[1], "seed": rows[0]["seed"]}, *rows[2:]]),
+    ("games.jsonl", lambda rows: [{**r, "seed": words(SEED + 1, r["pair"], 0)} for r in rows]),
     ("games.jsonl", lambda rows: [{**rows[0], "games": rows[0]["games"][:1]}, *rows[1:]]),
     ("games.jsonl", lambda rows: [{**r, "score": 0.5, "games": [{"winner": "tie", "void": True, "truncated": False}] * 2} for r in rows]),
     ("meta.json", change(seed=6)), ("meta.json", change(b="v2:other.pt,temperature=0.5")), ("meta.json", change(status="running")), ("meta.json", change(versions={"spd_host_sha1": "x", "spd_h2h_sha1": "p", "pokemon_showdown_commit": "c"})),
@@ -76,3 +79,11 @@ def test_the_launcher_holds_the_hash_of_this_scorer_and_hides_win_rates():
     cut = re.search(r"sed '(s/A win.*?)'", text)[1]
     line = "shard 0: A win rate 76.0% ± 5.8% (pair-mean 95% interval, 100 pairs = 200 games; naive ±5.9%; 0 ties); 200 games in 13 s"
     assert subprocess.run(["sed", cut], input=line, capture_output=True, text=True).stdout == "shard 0: (win rate withheld); 200 games in 13 s"
+
+
+def test_the_seeds_are_those_of_the_simulator():
+    """spd_host.js itself, run by node"""
+    js = (HERE.parent / "wsp" / "spd_host.js").read_text()
+    body = js[js.index("const M64"):js.index("let PAIRS")]
+    want = json.loads(subprocess.run(["node", "-e", body + "console.log(JSON.stringify([[121820, 0, 0], [121820, 19999, 2], [121821, 777, 1]].map(x => seedWords(...x))))"], capture_output=True, text=True, check=True).stdout)
+    assert want == [words(121820, 0, 0), words(121820, 19999, 2), words(121821, 777, 1)]

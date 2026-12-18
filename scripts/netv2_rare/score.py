@@ -1,6 +1,6 @@
 """python score.py OUT PAIRS PER SEED NET_A NET_CONTROL OPPONENT [--no-rule]   the rule of PREREG.md, printed only if every registered game is there.
 OUT/{rare,control}/shard-KKKK/ as published by eval.sh: games.jsonl (spd_h2h rows), meta.json (its settings), nets.sha256 (hashes of both nets before and after play).
-A void or cut-off game counts one half, as registered, and more than 1 in 1,000 of them is a fault. Anything missing, played with other nets, settings or code, or by different seeds in the two arms: exit 1 with the reason and no number.
+A void or cut-off game counts one half, as registered, and more than 1 in 1,000 of them is a fault. Anything missing, played with other nets, settings, code or seeds: exit 1 with the reason and no number.
 Score per pair: the arm's mean over the two games (win 1, tie or void 0.5). rare - control joined by pair, in points, with the 95% interval of the pair differences."""
 import hashlib
 import json
@@ -12,6 +12,16 @@ import numpy as np
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def words(seed, pair, which):
+    """seedWords of scripts/wsp/spd_host.js: the battle's seed (0) and both team seeds (1, 2) of a pair"""
+    m = 2**64 - 1
+    x = ((seed << 40 | pair << 2 | which) + 0x9e3779b97f4a7c15) & m
+    x = (x ^ x >> 30) * 0xbf58476d1ce4e5b9 & m
+    x = (x ^ x >> 27) * 0x94d049bb133111eb & m
+    x ^= x >> 31
+    return [x >> s & 0xffff for s in (0, 16, 32, 48)]
 
 
 def arm(d, pairs, per, seed, net, opp):
@@ -33,6 +43,7 @@ def arm(d, pairs, per, seed, net, opp):
         for r in rows:
             g = r["games"]
             need(r["exp"] == m["exp"] and len(g) == 2 and all(x["winner"] in ("A", "B", "tie") and not ((x["void"] or x["truncated"]) and x["winner"] != "tie") for x in g), f"pair {r['pair']}: wrong experiment, or a void game with a winner")
+            need([r["seed"], *r["team_seed"]] == [words(seed, r["pair"], w) for w in range(3)], f"pair {r['pair']}: not the battle and teams of this pair and seed")
             void += sum(x["void"] or x["truncated"] for x in g)
             need(r["score"] == np.mean([1.0 if x["winner"] == "A" else 0.0 if x["winner"] == "B" else 0.5 for x in g]), f"pair {r['pair']}: score and winners disagree")
             out[r["pair"]] = r
@@ -46,8 +57,8 @@ def main(argv):
     out, pairs, per, seed, net, control, opp = [x for x in argv if x != "--no-rule"]
     pairs, per, seed = int(pairs), int(per), int(seed)
     (rare, c1, v1), (ctrl, c2, v2) = arm(f"{out}/rare", pairs, per, seed, net, opp), arm(f"{out}/control", pairs, per, seed, control, opp)
-    if c1 != c2 or any(rare[p][x] != ctrl[p][x] for p in range(pairs) for x in ("seed", "team_seed")):
-        raise SystemExit("NOT SCORED: the arms differ in code or seeds")
+    if c1 != c2:
+        raise SystemExit("NOT SCORED: the arms differ in code")
     a, c = (np.array([r[p]["score"] for p in range(pairs)]) * 100 for r in (rare, ctrl))
     d = a - c
     half = 1.96 * d.std(ddof=1) / np.sqrt(pairs)

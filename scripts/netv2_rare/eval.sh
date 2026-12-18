@@ -22,7 +22,7 @@ trap 'rc=$?; [ "$rc" = 0 ] || say "FAILED ($rc) at line $LINENO"' EXIT
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 [ "$(sum "$P4")" = 48926a2c88fe211aaa71b44d267eed3f1512033c14030ff2e2badf4407cae16d ]
 [ "$(sum "$P3")" = 620146b08a5302ffd52e03463f42cb9455e549f4ed986b5bb1c660f7b355d622 ]
-[ "$(sum "$D/eval/score.py")" = 5b5b75f40ac8a51bb2bc31c73f1b30fb921e903f6814b285c0f3cbd9b15e148d ]
+[ "$(sum "$D/eval/score.py")" = 5aaa821594b360d3b36e8a4c6655f5a7e43171c74c85ba47e3da8751d964ac21 ]
 if [ "$MODE" != smoke ]; then  # both arms ended at N, and the finals are the ones named when they were published
   [ -e "$D/ARMS_DONE" ] && [ ! -e "$D/FAILED" ]
   done=$(grep 'ARMS_DONE: ' "$D/STATUS" | tail -1); sa=$(sum "$A") sc=$(sum "$C")
@@ -44,7 +44,7 @@ for ((k = from; k <= to; k++)); do
     "$PY" scripts/wsp/spd_h2h.py run --a "v2:$net,temperature=0.5" --b "v2:$opp,temperature=0.5" --pairs $per --shard "$k" --seed $seed --format gen9randombattle \
       --workers "$W" --battles 48 --device cuda --v2-src "$S/src" --out "$play" --progress 300 2>&1 < /dev/null | sed 's/A win rate.*ties)/(win rate withheld)/' > "$new/log"
     { sum "$net"; sum "$opp"; } >> "$new/nets.sha256"
-    "$PY" -I -c 'import json, sys; m = json.load(open(sys.argv[1])); m.pop("summary"); json.dump(m, open(sys.argv[2], "w"), indent=1)' "$play/$name.meta.json" "$new/meta.json"
+    "$PY" -I -c 'import json, sys; m = json.load(open(sys.argv[1])); m.pop("summary"); assert m["versions"]["pokemon_showdown_commit"]; json.dump(m, open(sys.argv[2], "w"), indent=1)' "$play/$name.meta.json" "$new/meta.json"
     cp "$play/$name.jsonl" "$new/games.jsonl"; [ "$(wc -l < "$new/games.jsonl")" = $per ]
     if mv -T "$new" "$to_dir" 2>/dev/null; then say "$arm shard $k done"; else rm -rf "${new:?}"; [ -d "$to_dir" ]; say "$arm shard $k: another job was first"; fi
   done
