@@ -1,6 +1,6 @@
-# RARE: teach the network the moves it dismisses, with a signal its own prior cannot shrink (DRAFT, not registered)
+# RARE: teach the network the moves it dismisses, with a signal its own prior cannot shrink
 
-Draft 2026-12-18, after BLIND (REAL: docs/council/sessions/2026-12-16-deep/BLIND-RESULT.md) and Codex's design (audits/R61-blind-fork.md). Nothing has run.
+Registered 2026-12-18, after BLIND (REAL: docs/council/sessions/2026-12-16-deep/BLIND-RESULT.md) and three Codex rounds (audits/R61-blind-fork.md: R61 design, R62 attack, R63 code review), before any training step. Label generation runs since 02:59Z; no label has been looked at beyond the smoke's 51 roots.
 
 **Why the network keeps dismissing better moves.** In policy-gradient training a move's logit moves, in expectation, by π(a)·A(a): a move at 1% learns a hundred times slower than one at 100%,
 whatever its advantage (Mei et al. 2020, the plateau of softmax policy gradient). Exploring more does not help once the importance weights are right; it only lowers the variance.
@@ -16,18 +16,25 @@ The hidden assumption removed here: that the policy-gradient signal is a fair ju
    A row is dropped if a world refused either forced first choice or a battle did not end.
 5. Each row: the focal observation, a, b, Δ, d₀ = z_S(a) − z_S(b) (logits), the K results of each. One JSON-lines file per generator process; training reads a frozen list of finished files.
 
-**Loss** (`train.py --rare GLOB --rare-coef C --rare-batch 256 --rare-kappa 2`): each PPO minibatch adds C · mean(u²/(2κ) − Δu), u = z(a) − z(b) − d₀, over B rows (train split; 5% of games held out and only monitored).
+**Label set**: frozen once by `freeze.sh` (complete lines only; each file's config must be net S, `--pick critic`, `--pairs 8`), the counts written here at the freeze; nothing is added later.
+
+**Loss** (`train.py --rare GLOB --rare-coef C --rare-batch 64 --rare-kappa 2`): each PPO minibatch adds C · mean(u²/(2κ) − Δu), u = z(a) − z(b) − d₀, over B = 64 rows (train split; 5% of games held out and only monitored).
+B = 64, not 256: 64M steps are ~1,560 updates x 30 minibatches, so 64 rows a minibatch is ~3M draws, about ten passes over a set of ~300,000 rows; 256 would be forty (DISTILL2 memorised).
 The gradient on the logit gap is −Δ at the start and zero at u = κΔ, the log-odds shift of KL-regularised policy improvement (Codex R62). It does not contain π(a).
 C: 0.10 x the median ratio of PPO's gradient norm to the (unweighted) rare term's, on 12 calibration updates at C = 1 from S (diag/rare_gnorm_ppo, diag/rare_gnorm; run_fork.sh).
 
-**Arms**, both from the same G9q checkpoint (S = `ckpt_05385020676.pt`, sha 90743d7f…, also the label net), optimizer state, constant lr 7e-5, the same PPO recipe as G9q, the same label shards in the same order, for N = 64M env steps, one after the other on the A40 while G9P4 is parked:
-- `rare`: C = 0.1 (to be set by the smoke: the new term's gradient norm about 10% of PPO's).
+**Arms** (`run_fork.sh`, from `runs/g9/INLINE_CMD` on the A40 while G9P4 is parked; it resumes by itself), both from the same G9q checkpoint (S = `ckpt_05385020676.pt`, sha 90743d7f…, also the label net) with its optimizer state and counters,
+G9q's recipe (the args stored in S; constant lr 7e-5, fp32), G9q's own code (src-24c633f + the hook only, `train-24c633f.patch`; G9q's fastenv/js), the same `--seed`, the same pinned pool (G9q's snapshots up to S0 and its 14 frozen nets, POOL_MANIFEST.txt),
+in-training evaluation off (so no new best_model enters the frozen pool in either arm), N = 64M env steps each, `rare` first:
+- `rare`: C from the calibration.
 - `control`: C = 0 (the rows are loaded and monitored, nothing else).
 
 **Test** (one look, frozen endpoints at N):
-- Primary: raw networks at temperature 0.5, seat-swapped pairs on the same teams, `rare` and `control` each against P4 (human clone on data G9q never trained against; P3 is in G9q's frozen pool), 20,000 pairs per arm.
-  Score: rare − control, joined by pair, 95% interval of the within-pair differences (half-width about 0.7 points).
-- Diagnostic: the same against P3, 4,000 pairs per arm.
+- Primary: raw networks at temperature 0.5, `rare` and `control` each against P4 (`pkmnbot/P4.pt`, sha 48926a2c…; human clone on data G9q never trained against; P3 is in G9q's frozen pool), 20,000 duplicate pairs per arm,
+  `scripts/wsp/spd_h2h.py run --a v2:ARM,temperature=0.5 --b v2:P4,temperature=0.5 --format gen9randombattle --seed 121820` (the same pairs and teams for both arms).
+  Score: `score.py RARE_DIR CONTROL_DIR 20000`: rare − control joined by pair (seeds checked), 95% interval of the pair differences (half-width about 0.7 points); all 20,000 pairs complete in both arms.
+- Diagnostic: the same against P3 (`runs/pretrain/P3-g9-s2.pt`), 4,000 pairs per arm, seed 121821.
+- Comparator (no rule): Δ of critic-picked against uniformly picked rare moves on the roots both kept (`council/rare-20261218/uniform`).
 - Learning check (no rule): held-out rows' agreement sign(u)·sign(Δ) and the mean probability of a, against the train rows (memorising, as DISTILL2 did, shows as train ≫ held out).
 - Secondary: BLIND rerun on 1,000 held-out arena games with each net: share of blind picks, and the blind gain to the end.
 - Tertiary: Foul Play at 200k iterations, raw, 500 pairs per arm (time allowing).

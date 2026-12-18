@@ -1,4 +1,4 @@
-"""RARE labels (PREREG-DRAFT.md): critic-free evidence about moves the network dismisses, from its own self-play.
+"""RARE labels (PREREG.md): critic-free evidence about moves the network dismisses, from its own self-play.
 
 Games of the frozen net S against itself at temperature 1 (the training temperature). In each game one seat (game id mod 2) gets one root: its first
 decision with at least 2 legal actions at or after a turn drawn from [--first-turn, --last-turn]. There:
