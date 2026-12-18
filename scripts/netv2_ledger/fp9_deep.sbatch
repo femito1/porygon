@@ -64,6 +64,12 @@ stop_foes() {  # the watch and Foul Play with its restart loops; their logs do n
   for ((t = 0; t < 60; t++)); do pkill -u "$USER" -f "run.py --websocket-uri .* --ps-username fp${SLURM_JOB_ID}x" || return 0; sleep 1; done
   echo "Foul Play does not stop" >&2; return 1
 }
+reap() {  # search workers that outlive their killed parent: they would write into the log of the next start
+  while pkill -KILL -u "$USER" -f "run.py --websocket-uri .* --ps-username fp${SLURM_JOB_ID}x$1 "; do sleep 0.2; done
+}
+room() {  # Python drops log lines without a word when the disk is full, and the check would not see them missing
+  [ "$(df --output=avail -k "$LOGS" | tail -1)" -ge "${LOG_ROOM_KB:-1000000}" ] || { echo "$(date -u +%FT%T) under 1 GB left for Foul Play's logs" > "$OUT/ITERS_MISMATCH"; return 1; }
+}
 trap 'stop_foes || true; stop_server; stop_clients
       rm -f "$OUT/teams"; for f in "$LOGS"/fp*.log; do gzip -c "$f" > "$OUT/$(basename "$f").gz" || true; done; rm -rf "$LOGS"' EXIT
 for ((t = 0; ; t++)); do  # the server of the arm before may still be closing
@@ -86,7 +92,7 @@ for ((i = 0; i < K; i++)); do
   (cd "$FP" && while true; do PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$FP_PYTHONPATH" "$FP_VENV"/bin/python "$WRAP" --iters-per-s "$FP_ITERS" run.py \
      --websocket-uri "ws://localhost:$PORT/showdown/websocket" --ps-username "fp${SLURM_JOB_ID}x$i" \
      --bot-mode accept_challenge --pokemon-format "$FORMAT" --search-time-ms 1000 --search-parallelism "$FP_PAR" \
-     --run-count 1000000 --log-level INFO || echo "ended with $?"; echo "restarting"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
+     --run-count 1000000 --log-level INFO || echo "ended with $?"; reap "$i"; echo "restarting"; sleep 10; done) < /dev/null >> "$LOGS/fp$i.log" 2>&1 &
   LOOPS+=($!)
 done
 for ((i = 0; i < K; i++)); do  # importing on a slow shared disk can take minutes
@@ -101,6 +107,7 @@ CHECK=$HC/scripts/wsp/fpcal/fp_iters_check.py
 [ -f "$CHECK" ] || { echo "no $CHECK" >&2; exit 1; }
 iters_check() {  # iters_check [--final]: 0 all right, 1 a mismatch, 2 all right but not written down
   local msg new=$OUT/ITERS_OK.$BASHPID
+  room || return 1
   if msg=$("$PY" -I "$CHECK" "$@" "$FP_ITERS" "$LOGS"/fp*.log 2>&1); then { echo "$(date -u +%FT%T) $msg" > "$new" && mv "$new" "$OUT/ITERS_OK"; } || return 2; return 0; fi
   echo "$(date -u +%FT%T) $msg" > "$OUT/ITERS_MISMATCH"; return 1
 }

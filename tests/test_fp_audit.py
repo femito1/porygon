@@ -1,4 +1,5 @@
 """fp_audit.py must refuse every damaged run that its earlier versions accepted (Codex R65, R65b, R68, R69) or could not see (games lost on the clock)."""
+import os
 import hashlib
 import json
 import subprocess
@@ -214,10 +215,15 @@ def test_the_last_block_is_judged_once_nothing_runs(tmp_path):
     assert done.returncode == 0 and "restarts 1" in done.stdout and "cut off 1" in done.stdout
 
 
+def function(name):
+    text = (Path(fp_replay.__file__).parent / "fp9_deep.sbatch").read_text()
+    return text[(at := text.index(f"\n{name}() {{") + 1):text.index("\n}\n", at) + 3]
+
+
 def lane():
     """The lines of fp9_deep.sbatch that keep one Foul Play instance running."""
     text = (Path(fp_replay.__file__).parent / "fp9_deep.sbatch").read_text()
-    return text[text.index('  (cd "$FP" && while true'):text.index("  LOOPS+=($!)\ndone")]
+    return function("reap") + text[text.index('  (cd "$FP" && while true'):text.index("  LOOPS+=($!)\ndone")]
 
 
 def test_an_instance_that_fails_is_started_again(tmp_path):
@@ -228,6 +234,23 @@ def test_an_instance_that_fails_is_started_again(tmp_path):
     script = f"set -euo pipefail; PATH={tmp_path}/bin:$PATH FP={tmp_path} FP_VENV=. LOGS={tmp_path} i=0 PORT=1 SLURM_JOB_ID=1 FP_PYTHONPATH= WRAP=w FP_ITERS=1 FORMAT=f FP_PAR=1\n{lane()}\nwait $! || true"
     subprocess.run(["bash", "-c", script], timeout=20, check=True)
     assert (tmp_path / "fp0.log").read_text() == "run\nended with 17\nrestarting\n" * 3
+
+
+def test_a_worker_that_outlives_its_killed_parent_writes_nothing_after_the_restart(tmp_path):
+    job = f"7{os.getpid()}"
+    (tmp_path / "run.py").write_text("import os, signal, time\nif os.fork() == 0:\n    time.sleep(1); print('Iterations 0: 5', flush=True); os._exit(0)\ntime.sleep(.2); os.kill(os.getpid(), signal.SIGKILL)\n")
+    start = f"{sys.executable} {tmp_path}/run.py --websocket-uri w --ps-username fp{job}x1"
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", *start.replace("x1", "x10").split()[1:], "--end"])  # x10 is not x1
+    script = f"SLURM_JOB_ID={job}\n{function('reap')}\n{start} --end || echo ended with $?; reap 1; echo restarting; sleep 1.5"
+    (tmp_path / "arm.sh").write_text(script)  # from a file, as the launcher: a command line that holds the pattern would be killed too
+    said = subprocess.run(["bash", tmp_path / "arm.sh"], timeout=20, check=True, capture_output=True, text=True).stdout
+    assert said == "ended with 137\nrestarting\n" and other.poll() is None
+    other.kill()
+
+
+def test_a_full_log_disk_stops_the_arm(tmp_path):
+    script = f"LOGS={tmp_path} OUT={tmp_path}\n{function('room')}\nLOG_ROOM_KB=1 room && ! LOG_ROOM_KB=99999999999999 room && grep -q 'under 1 GB' {tmp_path}/ITERS_MISMATCH"
+    subprocess.run(["bash", "-c", script], timeout=20, check=True)
 
 
 def test_time_limits_and_idle_games_are_charged_to_the_right_side(tmp_path):

@@ -21,3 +21,23 @@ The two picked the same move in 334 roots.
 - A fit on a few simple numbers alone explains 13% of that true variance on held-out roots. Where it predicts more than 2 points: +4.06 +- 1.08 (2,061 of 54,345).
 
 **What this does not show.** That the network learns it, or that a network that learns it wins more games. The labels are from our network against itself. The thresholds were chosen after seeing the labels.
+
+## Is the fork strong enough to show anything? (2026-12-18 20:15-20:25Z, while arm `rare` trains, before any match)
+
+`scripts/netv2_rare/kappa.py` on the frozen labels [M for the labels, E for the totals per game]. The loss stops at u = κΔ with κ = 2, about ±0.26 for a true Δ of 0.13,
+while the rare moves lie at d₀ = −5.6 (median). Gain of one such decision at temperature 0.5, in points per 100 games:
+
+| κ | Δ from half the playouts, judged on the other half | Δ from simple numbers, held out | a made-up oracle that knows every Δ |
+|---|---|---|---|
+| 2 (the fork) | +0.0016 | +0.0021 | +0.017 |
+| 80 | +0.34 | +0.08 | +2.95 |
+| 160 | +0.50 | +0.13 | +3.42 |
+
+With about 30 such decisions a game, κ = 2 is worth about +0.06, and +0.5 for the oracle, under the +1 the rule asks for. Nobody compared κ with d₀ when it was chosen (Codex R62 proposed it, I adopted it).
+
+The log of the arm (145 of about 1,540 updates) agrees that little is learnt: the rare loss rose from 0 to about +0.32 (PPO's own drift of these logits is several times the target),
+and the held-out agreement is 0.044, where "always avoid" would have 0.17 (0.278 positive, 0.391 negative, 0.331 zero).
+
+**Codex R72: NOT FUTILE**, checked by me. Right: the sum sees only the probability conditional on a or b; ×30 is a guess; the oracle is a scenario and no ceiling; and the lessons reach further than rare moves,
+since two references b, b′ for the same a also teach the gap between b and b′ (κ·(Q(b) − Q(b′))), which can matter at 50/50 decisions. My answer: there PPO already has a full-strength signal from far more games,
+and the measured agreement shows no such learning so far. So: "weak by design", not "proved futile". Stopping early would be legitimate if written down as ended after the fact, without a verdict.
