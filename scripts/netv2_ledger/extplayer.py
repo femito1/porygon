@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import subprocess
 import threading
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -24,19 +26,24 @@ class RawOrder(BattleOrder):
 
     @property
     def message(self) -> str:
-        return "/choose " + self.choice
+        return "/choose " + self.choice if self.choice else ""  # poke-env sends nothing for an empty message
 
 
 class HonestSearcher:
     def __init__(self, net, *, universes=16, tau=0.01, min_prob=0.01, temperature=0.5, seed=0, device="cpu", search=True):
         self.net, self.universes, self.tau, self.min_prob, self.temperature = net, universes, tau, min_prob, temperature
         self.seed, self.device, self.search, self.n = seed, device, search, 0
+        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "no_clock": 0}
+        self.raw = {}  # raw["choice"]: what the network alone plays, known before the search starts
+        self.start()
+
+    def start(self):
         self.proc = subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.host = Host(self.proc, bool(getattr(net, "own_tera_visible", False)))
-        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0}
+        self.host = Host(self.proc, bool(getattr(self.net, "own_tera_visible", False)))
 
-    def decide(self, stream, focal, username) -> str:
+    def decide(self, stream, focal, username, seconds=None) -> str:
+        """`seconds`: with less than 2 left the network alone plays (this search takes about one and cannot be cut)."""
         self.n += 1
         root = f"r{self.n}"
         host = self.host
@@ -47,8 +54,9 @@ class HonestSearcher:
         g = rng(self.seed, 7, self.n)
         action = int(g.choice(legal, p=p))
         self.stats["decisions"] += 1
+        self.raw["choice"] = host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
         menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= self.min_prob]
-        if self.search and r["move"] and len(menu) >= 2:
+        if self.search and r["move"] and len(menu) >= 2 and (seconds is None or seconds >= 2):
             q = self.score(root, focal, menu, opp)
             if len(q) >= 2:
                 best = max(q, key=lambda x: q[x][0] + self.tau * np.log(q[x][1]))
@@ -111,33 +119,82 @@ SERVER_ONLY = {"init", "title", "j", "J", "l", "L", "n", "N", "raw", "html", "uh
                "notify", "tempnotify", "tempnotifyoff", "expire", "timestamp", "smogtours", "bigerror"}
 
 
+TIME_LEFT = re.compile(r"Time left: (\d+) sec this turn")  # sent to each player alone, right after its request, while the battle timer runs
+
+
+def allowance(left) -> float:
+    """Seconds for a decision when the server's clock gives us `left` for it. Showdown adds 10 a turn to a bank of at most 300: at 56 or less this spends
+    no more than it gets, so the bank settles there and a battle of any length can be played. Without a reading: well under the 10."""
+    return 4.0 if left is None else 8 + (left - 40) / 8 if left >= 40 else left / 5
+
+
 class HonestPlayer(Player):
     def __init__(self, searcher: HonestSearcher, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.searcher = searcher
+        self.prepare(searcher)
+
+    def prepare(self, searcher):
+        self.searcher, self.stats = searcher, searcher.stats
         self.streams: dict[str, list[str]] = defaultdict(list)
-        self.stats = searcher.stats
+        self.asked: dict[str, float] = {}  # when the battle's latest request came
+        self.clock: dict[str, tuple[float, int]] = {}  # when the server last told the time left, and what
         # One host pipe per searcher: a decision still running when its battle ends must not overlap the next battle's (FPFREE: 375 crashes).
         self.lock = threading.Lock()
 
-    def decide(self, *args):
+    def decide(self, battle, raw, until, *args):
+        """In a thread. `raw` gets the network's own choice as soon as it is known; `until`: when the search must end (time.monotonic())."""
         with self.lock:
-            return self.searcher.decide(*args)
+            if battle.finished or raw.get("late"):
+                return None
+            self.searcher.raw = raw
+            try:
+                if self.searcher.proc.poll() is not None:
+                    self.searcher.start()
+                return self.searcher.decide(*args, until - time.monotonic())
+            except Exception:
+                self.searcher.proc.kill()  # half an answer may be in its pipe, and worlds in its memory: the next decision starts a fresh host
+                self.searcher.proc.wait()
+                raise
 
     async def _handle_battle_message(self, split_messages):
-        tag = split_messages[0][0].lstrip(">").strip()
+        tag, now = split_messages[0][0].lstrip(">").strip(), time.monotonic()
+        for m in split_messages[1:]:
+            if len(m) > 2 and m[1] == "request" and m[2]:
+                self.asked[tag] = now
+            elif len(m) > 2 and m[1] == "inactive" and (left := TIME_LEFT.match(m[2])):
+                self.clock[tag] = now, int(left[1])
         lines = ["|".join(m) for m in split_messages[1:] if m and len(m) > 1 and m[1] not in SERVER_ONLY]
         if lines and not tag.startswith("game"):
             self.streams[tag].append("\n".join(lines))
         await super()._handle_battle_message(split_messages)
 
+    async def time_left(self, tag, asked):
+        """What the server's clock showed for this request; None if it says nothing within half a second."""
+        for _ in range(50):
+            if tag in self.clock and self.clock[tag][0] >= asked:
+                return self.clock[tag][1]
+            await asyncio.sleep(.01)
+        self.stats["no_clock"] += 1
+        return None
+
     async def choose_move(self, battle):
-        focal = 0 if battle.player_role == "p1" else 1
-        stream = list(self.streams[battle.battle_tag])
+        tag, focal, raw = battle.battle_tag, 0 if battle.player_role == "p1" else 1, {}
+        if battle.finished:  # poke-env asks again when the server rejects a choice that came after the end; nobody waits for that answer
+            return RawOrder("")
+        stream, asked = list(self.streams[tag]), self.asked.get(tag, time.monotonic())
+        left = await self.time_left(tag, asked)
+        share = allowance(left)
+        patience = asked + min(2 * share + 10, (left or 60) - 6) - time.monotonic()  # a host that hangs must not cost the game
         try:
-            choice = await asyncio.to_thread(self.decide, stream, focal, self.username)
+            choice = await asyncio.wait_for(asyncio.to_thread(self.decide, battle, raw, asked + share, stream, focal, self.username), max(patience, 1))
         except Exception as e:  # noqa: BLE001 - never stall the battle timer
-            self.stats["crashes"] += 1
-            print(f"honest search crashed in {battle.battle_tag}: {e!r}", flush=True)
-            return self.choose_random_move(battle)
-        return RawOrder(choice)
+            raw["late"] = True
+            self.stats["killed" if isinstance(e, asyncio.TimeoutError) else "crashes"] += 1
+            if self.searcher.raw is raw:  # not if it still waits for another battle's decision
+                self.searcher.proc.kill()
+            print(f"honest search failed in {tag} with {left} s on the clock: {e!r}", flush=True)
+            choice = raw.get("choice")
+            if choice is None and not battle.finished:
+                return self.choose_random_move(battle)
+        print(f"decision {tag} turn {battle.turn} left {left} took {time.monotonic() - asked:.1f}")
+        return RawOrder("" if battle.finished else choice or "default")

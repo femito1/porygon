@@ -14,7 +14,8 @@ E.setOwnTeraVisible(true);
 const tally = new Map(), shown = new Map(), bump = k => tally.set(k, (tally.get(k) || 0) + 1);
 const legal = t => { const m = new Uint8Array(E.nActions(9)); E.actionMask(t, m); return Array.from(m.keys()).filter(a => m[a]); };
 const view = t => { const obs = E.allocate(E.fields(9), 1); E.encodeFields(t, obs, 0); return Buffer.concat(E.fields(9).map(([n]) => Buffer.from(obs[n].buffer, obs[n].byteOffset, obs[n].byteLength))); };
-const clean = s => s.split('\n').filter(l => l && !l.startsWith('|t:|') && !l.startsWith('|debug|') && l !== '|' && !/^\|detailschange\|.*\[silent\]$/.test(l)).join('\n');
+// hints are left out: Showdown prints some only once per battle, and a loaded position does not know which were printed
+const clean = s => s.split('\n').filter(l => l && !l.startsWith('|t:|') && !l.startsWith('|debug|') && !l.startsWith('|-hint|') && l !== '|' && !/^\|detailschange\|.*\[silent\]$/.test(l)).join('\n');
 let steps = 0, tPS = 0, tRS = 0;
 const now = () => Number(process.hrtime.bigint()) / 1e3;
 
@@ -46,9 +47,17 @@ function differ(a, b, x, y) {  // messages of one step, then the state of both b
   return null;
 }
 
+/** A generated team; with ONLY=Cramorant,Minior one that holds at least one of these (the next such team of the generator). */
+function team(g, k) {
+  for (let n = 0; ; n++) {
+    const t = Teams.generate(F, {seed: [seed0, g, k, 6 + n]});
+    if (!process.env.ONLY || t.some(p => process.env.ONLY.split(',').some(x => p.species.startsWith(x)))) return t;
+  }
+}
+
 for (let g = 0; g < games; g++) {
   const prng = new PRNG([seed0, g, 1, 2]);
-  const run = new TrackedBattle(F, [seed0, g, 3, 4], [0, 1].map(k => Teams.generate(F, {seed: [seed0, g, 5 + k, 6]})));
+  const run = new TrackedBattle(F, [seed0, g, 3, 4], [0, 1].map(k => team(g, 5 + k)));
   const game = {run, rounds: 0, retries: [0, 0]};
   for (let n = 0; n < 400 && !run.sim.ended; n++) {
     const sides = run.sim.pendingSides();

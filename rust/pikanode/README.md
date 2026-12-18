@@ -10,6 +10,12 @@
 
 Cluster copy: `/vol/bitbucket/fr1226/pikapro` (`src`, toolchain, `build.sh`); `sync.sh` copies, builds and validates.
 
-Measured 2026-12-15 (100 games, seed 41): all 842 sampled worlds that load are identical to the end; another 9% (Minior, Cramorant, Slow Start) are played in Showdown instead.
-True battles: 720 of 723; the 3 others differ in one line when a Terastallized Ogerpon or Terapagos faints, which changes nothing in the battle.
-Showdown 715 us per choice with both trackers, pikapro 125 us. Codex's audit of the first version found the missing state (Trace, the last move's result), now included.
+Measured 2026-12-18 (8 runs of 40 or 60 games, seeds 911-916, 941, 942; six of them only with teams that hold Minior, Cramorant, Morpeko, Palafin, Eiscue, Mimikyu, Terapagos or Regigigas):
+- 1,715 sampled worlds, the kind the search uses: 1,714 identical to the end, 1 played in Showdown instead.
+- 1,438 true battles: 1,419 identical, 19 played in Showdown (locked move 10, Transform 4, Truant 3, Illusion 1, a type 1). None differs.
+- Hints are not compared: Showdown prints some once per battle, and a loaded position does not know which were printed. Our trackers ignore them.
+
+Showdown about 2,300 us per choice with both trackers, pikapro 410 us, on a busy machine (2026-12-15, quiet: 715 and 125).
+
+Until 2026-12-18 the loader refused every position with Minior, Cramorant or an active Slow Start (9% of sampled worlds), which made those playouts about six times slower,
+and a Terastallized Ogerpon or Terapagos differed in one line when it fainted. Codex's audit of the first version found the missing state (Trace, the last move's result), now included.

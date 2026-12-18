@@ -1,9 +1,8 @@
-"""A decision still running when its battle ends must not overlap the next battle's on the same host pipe (FPFREE, 2026-12-18: 375 crashed
-decisions, replies split at pipe-buffer boundaries between two threads)."""
+"""The client of the Foul Play runs (extplayer.HonestPlayer): decisions never share the host pipe (FPFREE, 2026-12-18: 375 crashed decisions, replies split at
+pipe-buffer boundaries between two threads), the server's clock bounds them (26 games lost on it), and a host that hangs costs neither the game nor the next decision."""
 import asyncio
 import threading
 import time
-from collections import defaultdict
 from types import SimpleNamespace
 
 import pytest
@@ -11,18 +10,47 @@ import pytest
 extplayer = pytest.importorskip("scripts.netv2_ledger.extplayer")
 
 
-class SlowSearcher:
+class Proc:
     def __init__(self):
-        self.stats = {"crashes": 0}
-        self.inside, self.most, self.guard = 0, 0, threading.Lock()
+        self.dead = threading.Event()
 
-    def decide(self, stream, focal, username):
+    def kill(self):
+        self.dead.set()
+
+    def poll(self):
+        return -9 if self.dead.is_set() else None
+
+    def wait(self):
+        self.dead.wait()
+
+
+class SlowSearcher:
+    """`hangs`: how many decisions wait for an answer that never comes; `fails`: how many raise."""
+
+    def __init__(self, hangs=0, fails=0):
+        self.stats = {"crashes": 0, "killed": 0, "no_clock": 0}
+        self.inside, self.most, self.guard, self.hangs, self.fails, self.starts, self.seconds, self.raw = 0, 0, threading.Lock(), hangs, fails, 0, [], {}
+        self.start()
+
+    def start(self):
+        self.proc, self.starts = Proc(), self.starts + 1
+
+    def decide(self, stream, focal, username, seconds):
+        self.seconds.append(seconds)
         with self.guard:
             self.inside += 1
             self.most = max(self.most, self.inside)
+        self.raw["choice"] = "move 2"
         time.sleep(0.05)
         with self.guard:
             self.inside -= 1
+        if self.hangs:
+            self.hangs -= 1
+            self.proc.dead.wait()
+            raise RuntimeError("simulator host stopped")
+        if self.fails:
+            self.fails -= 1
+            raise ValueError("half an answer")
         return "move 1"
 
 
@@ -30,17 +58,83 @@ class Player(extplayer.HonestPlayer):
     username = "me"
 
     def __init__(self, searcher):  # no server: only what choose_move uses
-        self.searcher, self.streams, self.stats, self.lock = searcher, defaultdict(list), searcher.stats, threading.Lock()
+        self.prepare(searcher)
+
+    def see(self, tag, left):
+        self.asked[tag] = time.monotonic()
+        self.clock[tag] = self.asked[tag], left
+
+
+def battle(tag="battle-1", finished=False):
+    return SimpleNamespace(player_role="p1", battle_tag=tag, finished=finished, turn=3)
+
+
+def play(player, *battles):
+    async def run():
+        return [o.message for o in await asyncio.gather(*(player.choose_move(b) for b in battles))]
+    return asyncio.run(run())
 
 
 def test_decisions_of_one_player_never_overlap():
-    searcher = SlowSearcher()
-    player = Player(searcher)
-    battles = [SimpleNamespace(player_role="p1", battle_tag=f"battle-{i}") for i in range(4)]
+    player = Player(SlowSearcher())
+    for i in range(4):
+        player.see(f"battle-{i}", 300)
+    assert play(player, *(battle(f"battle-{i}") for i in range(4))) == ["/choose move 1"] * 4
+    assert player.searcher.most == 1 and not any(player.stats.values())
 
-    async def run():
-        return await asyncio.gather(*(player.choose_move(b) for b in battles))
 
-    orders = asyncio.run(run())
-    assert searcher.most == 1 and searcher.stats["crashes"] == 0
-    assert all(o.message == "/choose move 1" for o in orders)
+def test_nothing_is_searched_or_sent_for_a_finished_battle():
+    """Codex R65: after `win`, a late "[Invalid choice]" makes poke-env ask for another decision in the old room."""
+    player = Player(SlowSearcher())
+    assert play(player, battle(finished=True)) == [""] and player.searcher.most == 0
+
+
+def test_battle_that_ends_during_the_search_gets_no_message():
+    class Ends(SlowSearcher):
+        def decide(self, *args):
+            b.finished = True
+            return super().decide(*args)
+    b, player = battle(), Player(Ends())
+    player.see("battle-1", 300)
+    assert play(player, b) == [""]
+
+
+def test_a_hanging_host_costs_neither_the_game_nor_the_next_decision():
+    player = Player(SlowSearcher(hangs=1))
+    player.see("battle-1", 7)  # seven seconds left: it may wait for one
+    t = time.monotonic()
+    assert play(player, battle()) == ["/choose move 2"]  # the network's own choice
+    assert time.monotonic() - t < 3 and player.stats["killed"] == 1
+    player.see("battle-1", 300)
+    assert play(player, battle()) == ["/choose move 1"] and player.searcher.starts == 2
+
+
+def test_a_failed_search_plays_the_networks_choice_on_a_fresh_host():
+    player = Player(SlowSearcher(fails=1))
+    for answer in ("/choose move 2", "/choose move 1"):
+        player.see("battle-1", 300)
+        assert play(player, battle()) == [answer]
+    assert player.stats["crashes"] == 1 and player.searcher.starts == 2
+
+
+def test_the_server_clock_sets_the_time():
+    player = Player(SlowSearcher())
+    player.see("battle-1", 56)
+    play(player, battle())
+    player.asked["battle-1"] = time.monotonic()  # a new request, and no word of the clock: the old reading does not count
+    play(player, battle())
+    assert player.searcher.seconds[0] == pytest.approx(10, abs=.2) and 3 < player.searcher.seconds[1] < 4 and player.stats["no_clock"] == 1
+    assert extplayer.TIME_LEFT.match("Time left: 300 sec this turn | 300 sec total | 60 sec grace")[1] == "300"
+    assert not extplayer.TIME_LEFT.match("someone has 120 seconds left.")
+
+
+@pytest.mark.parametrize("overhead", [0.0, 2.0])
+def test_the_bank_never_runs_out(overhead):
+    """Showdown's rules: 10 s a turn (5 after turn 100, about 2.5 after 200) on a bank of at most 300, charged in steps of 5 s. Every decision takes all it may, and then some."""
+    bank, least = 360, 360
+    for turn in range(1, 1000):
+        if turn > 1:
+            bank = max(bank, min(bank + (10 if turn <= 100 else 5 if turn <= 200 else 5 * (turn % 2)), 300))
+        bank -= 5 * int((extplayer.allowance(min(bank, 300)) + overhead) // 5)
+        least = min(least, bank)
+    assert least >= 10

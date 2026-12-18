@@ -120,10 +120,13 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
         }
         Ok(s)
     };
+    // the team was built from the base species; a forme that ends on switching out (Meteor Minior, Gulping Cramorant, Hangry Morpeko) goes on top of it
     let species = dex.species_by_name(text(j, "species")).ok_or("species")?;
-    if species != m.species { return Err(format!("forme {}", text(j, "species"))); }
-    if matches!(text(j, "baseAbility"), "shieldsdown" | "gulpmissile") { return Err(format!("forme of {}", text(j, "baseAbility"))); } // not the forme the set names
-    m.set_stats = stats("setStats", num(j, "maxhp") as u16)?;
+    if dex.species_by_name(text(j, "baseSpecies")).ok_or("base species")? != m.species { return Err(format!("forme {}", text(j, "baseSpecies"))); }
+    m.set_species = dex.species_by_name(text(j, "setSpecies")).ok_or("set species")?;
+    m.forme_regression = flag(j, "regression").then_some(m.set_species);  // fainting gives it back its set's species
+    let temporary = species != m.species;
+    if temporary { m.change_species(dex, species); } else { m.set_stats = stats("setStats", num(j, "maxhp") as u16)?; }  // the engine's set_stats are the base species'
     m.stats = stats("stats", num(j, "maxhp") as u16)?;
     m.hp = num(j, "hp") as u16;
     m.ability = dex.ability_by_name(text(j, "ability")).ok_or("ability")?;
@@ -133,7 +136,7 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
     m.ate_berry = flag(j, "ateBerry");
     m.tera_type = Type::from_name(text(j, "teraType")).ok_or("tera type")?;
     m.terastallized = flag(j, "terastallized");
-    m.types = m.tera_types().unwrap_or(m.base_types);
+    m.types = m.tera_types().unwrap_or(if temporary { dex.species(species).types } else { m.base_types });
     m.status = match text(j, "status") {
         "" | "fnt" => Status::None,
         "brn" => Status::Burn,
@@ -199,7 +202,7 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
     }
     let shown = types(list(j, "apparentType"))?;
     m.volatile_counters.tera_apparent = m.terastallized && shown == TypeSet::mono(m.tera_type);
-    m.volatile_counters.apparent_types = (!m.volatile_counters.tera_apparent && shown != m.species_types).then_some(shown);
+    m.volatile_counters.apparent_types = (!m.volatile_counters.tera_apparent && shown != dex.species(species).types).then_some(shown);
     m.volatile_counters.added_type = Type::from_name(text(j, "addedType"));
     for v in list(j, "volatiles") { volatile(dex, side, m, v)?; }
     Ok(())

@@ -92,10 +92,11 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
     const drawn = pool[draw(prng, pool.map(x => x.n))], s = told && !truth.items ? told : drawn;
     if (kept) kept.set(key, s);
     rebuildMoves(battle, p, s.moves, new Set(v.revealed));
-    if (v.ability === null && p.ability === p.baseAbility) {
+    const fixed = p.ability === 'neutralizinggas' && p.set.ability === 'neutralizinggas' || /^(Ogerpon-.*Tera|Terapagos-.*)$/.test(p.baseSpecies.name);  // shown, or given by its forme
+    if (v.ability === null && p.ability === p.baseAbility && !fixed) {
       p.set.ability = s.ability;
+      if (p.ability !== toID(s.ability)) p.abilityState = battle.initEffectState({id: toID(s.ability), target: p});  // the same ability keeps its state (Slow Start's turns)
       p.baseAbility = p.ability = toID(s.ability);
-      p.abilityState = battle.initEffectState({id: p.ability, target: p});
     }
     if (told && v.ability !== null) p.baseAbility = told.base;  // a copied ability (Trace) ends with the switch: the one in view stays the current one only
     if (v.item === null && p.item && mon.item === 'unknown_item') {

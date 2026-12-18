@@ -96,7 +96,7 @@ def choice_evidence(nets, host, past, teams, key, seed, device, why):
     return total
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
@@ -106,6 +106,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
     `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
+    `early`: at the deadline the only group of roots is scored after all: a playout that is not finished keeps its last win probability for the turns it misses.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     first, later = first or temp, later or temp
@@ -158,9 +159,6 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         if states:
             host.call("forget", batch=[{"id": w["id"], "root": w["id"]} for w in made])
         while states:
-            if deadline is not None and time.monotonic() > deadline:
-                host.call("drop", batch=[{"id": s["id"]} for s in states])
-                return {**out, **{r: None for r in jobs if r not in out}}
             live = []
             for s in states:
                 r, k, _ = split(s["id"])
@@ -180,6 +178,14 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                     trail[s["id"]] += [z] * (depth - len(trail[s["id"]]))
                 else:
                     live.append(s)
+            if deadline is not None and live and time.monotonic() > deadline:
+                host.call("drop", batch=[{"id": s["id"]} for s in live])
+                if not early or finish or len(groups) > 1:
+                    return {**out, **{r: None for r in jobs if r not in out}}
+                why["cut short"] += 1
+                for t in trail.values():
+                    t += t[-1:] * (depth - len(t))
+                break
             flat = [(s, d["side"], d["obs"]) for s in live for d in s["decisions"]]
             go, drop = {}, []
             if flat:

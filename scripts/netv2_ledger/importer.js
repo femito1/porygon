@@ -23,7 +23,7 @@ const VOL = {
   CURSE: ['curse'], NIGHTMARE: ['nightmare'], SALT_CURE: ['saltcure'], TAR_SHOT: ['tarshot'], GLAIVE_RUSH: ['glaiverush', 2],
   CHARGE: ['charge'], TORMENT: ['torment'], HEAL_BLOCK: ['healblock', 2], EMBARGO: ['embargo', 5], THROAT_CHOP: ['throatchop', 2],
   NO_RETREAT: ['noretreat'], OCTOLOCK: ['octolock'], SYRUP_BOMB: ['syrupbomb', 3], GASTRO_ACID: ['gastroacid'], SMACK_DOWN: ['smackdown'],
-  TRAPPED: ['trapped'], MUST_RECHARGE: ['mustrecharge', 2], SLOW_START: ['slowstart', 5], FLASH_FIRE: ['flashfire'],
+  TRAPPED: ['trapped'], MUST_RECHARGE: ['mustrecharge', 2], FLASH_FIRE: ['flashfire'],
   DESTINY_BOND: ['destinybond'], MINIMIZE: ['minimize'], DEFENSE_CURL: ['defensecurl'], LASER_FOCUS: ['laserfocus', 2],
   DISABLE: ['disable', 4], ATTRACT: ['attract'], FORESIGHT: ['foresight'], MIRACLE_EYE: ['miracleeye'], IMPRISON: ['imprison'],
   POWER_TRICK: ['powertrick'], AUTOTOMIZE: ['autotomize'], DRAGON_CHEER: ['dragoncheer'],
@@ -45,7 +45,7 @@ const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RA
   'TELEPATHY', 'OBLIVIOUS', 'OWN_TEMPO', 'IMMUNITY', 'INSOMNIA', 'VITAL_SPIRIT', 'LIMBER', 'WATER_VEIL', 'WATER_BUBBLE', 'FLOWER_VEIL',
   'SWEET_VEIL', 'AROMA_VEIL', 'HEALER', 'HYDRATION', 'SHED_SKIN', 'LIGHTNING_ROD', 'STORM_DRAIN', 'BAD_DREAMS', 'EMERGENCY_EXIT',
   'WIMP_OUT', 'RIPEN', 'SAFETY_GOGGLES', 'PROTECTIVE_PADS', 'PURSUIT', 'GULP_MISSILE', 'BURN_UP', 'POWER_SHIFT', 'POWER_SPLIT',
-  'GUARD_SPLIT', 'SPEED_SWAP', 'SKETCH', 'MIMIC', 'LOCK_ON', 'MIND_READER', 'BIDE', 'STICKY_WEB', 'PSYCHIC_TERRAIN',
+  'SLOW_START', 'GUARD_SPLIT', 'SPEED_SWAP', 'SKETCH', 'MIMIC', 'LOCK_ON', 'MIND_READER', 'BIDE', 'STICKY_WEB', 'PSYCHIC_TERRAIN',
   'ELECTRIC_TERRAIN', 'MISTY_TERRAIN', 'GRASSY_TERRAIN', 'TYPEADD', 'TYPECHANGE']);
 
 function parseStream(stream, dex) {
@@ -53,6 +53,8 @@ function parseStream(stream, dex) {
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
     active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
     slots: new Map(), transformed: new Set(),  // slots: 'p1|wish' -> who set it and when
+    formes: new Map(), details: new Map(),  // the forme it is in until it leaves the field (Minior-Meteor, Cramorant-Gulping, Morpeko-Hangry), and the one it comes back in (Palafin-Hero, Ogerpon-Teal-Tera)
+    gas: new Set(),  // who has shown Neutralizing Gas: the tracker keeps it as a field effect only
     trapper: new Map()};  // trapped Pokemon -> who traps it, until that one leaves the field
   const leaves = w => { for (const [v, by] of [...S.trapper]) if (by === w) S.trapper.delete(v); };
   const who = id => id.slice(0, 2) + ': ' + id.slice(id.indexOf(':') + 2);  // 'p1a: Name' -> 'p1: Name'
@@ -71,7 +73,7 @@ function parseStream(stream, dex) {
         case 'switch': case 'drag': {
           const w = who(e[2]);
           leaves(S.active.get(w.slice(0, 2))); S.trapper.delete(w);
-          S.active.set(w.slice(0, 2), w); S.transformed.delete(w);
+          S.active.set(w.slice(0, 2), w); S.transformed.delete(w); S.formes.delete(w); S.details.set(w, e[3].split(', ')[0]);
           if (S.tox.has(w)) S.tox.set(w, 0);
           S.since.set(w, at); S.moved.set(w, 0); S.last.delete(w); S.lostItem.delete(w); S.types.delete(w);
           for (const k of [...S.starts.keys()]) if (k.startsWith(w + '|')) S.starts.delete(k);
@@ -108,6 +110,10 @@ function parseStream(stream, dex) {
         }
         case 'faint': leaves(who(e[2])); break;
         case '-transform': S.transformed.add(who(e[2])); break;
+        case '-formechange': S.formes.set(who(e[2]), e[3].split(', ')[0]); break;
+        case 'detailschange': S.formes.delete(who(e[2])); S.details.set(who(e[2]), e[3].split(', ')[0]); break;
+        case '-terastallize': if (S.formes.get(who(e[2])) === 'Morpeko-Hangry') S.details.set(who(e[2]), 'Morpeko-Hangry'); break;  // it stays hungry, without a message
+        case '-ability': if (e[3] === 'Neutralizing Gas') S.gas.add(who(e[2])); break;
         case '-damage':
           if (e.includes('[from] psn') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
           break;
@@ -175,8 +181,11 @@ const elapsed = (at, turn) => Math.max(0, at.turn === 0 ? turn - 1 : turn - at.t
 
 function speciesName(battle, id) { return battle.dex.species.get(id).name; }
 
-function spreadFor(dex, set, r) {
-  const sp = dex.species.get(set.species);
+/** The species a Pokemon had at the start of the battle: Palafin for Palafin-Hero, Ogerpon-Wellspring for Ogerpon-Wellspring-Tera. */
+function original(dex, name) { const sp = dex.species.get(name); return sp.battleOnly ? dex.species.get(sp.battleOnly) : sp; }
+
+function spreadFor(dex, set, r, forme) {
+  const sp = dex.species.get(forme || set.species);  // a request shows the stats of the forme it is in
   const max = Number(r.condition.split(' ')[0].split('/')[1]);
   const want = r.stats;
   for (const [atkEv, atk] of [[85, 31], [0, 0]]) for (const [speEv, spe] of [[85, 31], [0, 0]]) for (let hp = 85; hp >= 0; hp -= 4) {
@@ -192,25 +201,25 @@ function spreadFor(dex, set, r) {
   return null;
 }
 
-function ownSets(req, dex) {
+function ownSets(req, dex, S = null) {
   return req.side.pokemon.map(r => {
     const d = r.details.split(', ');
     const level = Number((d.find(x => /^L\d+$/.test(x)) || 'L100').slice(1));
     const gender = d.find(x => x === 'M' || x === 'F') || '';
-    return {name: r.ident.slice(r.ident.indexOf(':') + 2), species: d[0], level, gender, moves: r.moves.slice(),
+    return {name: r.ident.slice(r.ident.indexOf(':') + 2), species: original(dex, d[0]).name, level, gender, moves: r.moves.slice(),
       ability: r.baseAbility, item: r.item, teraType: r.teraType, evs: flat(84), ivs: flat(31)};
-  }).map((set, i) => Object.assign(set, spreadFor(dex, set, req.side.pokemon[i]) || {}));
+  }).map((set, i) => Object.assign(set, spreadFor(dex, set, req.side.pokemon[i], (S && S.formes.get(req.side.pokemon[i].ident.slice(0, 2) + ': ' + set.name)) || req.side.pokemon[i].details.split(', ')[0]) || {}));
 }
 
-function oppSets(battle, t, prng) {
+function oppSets(battle, t, prng, S) {
   const sets = [];
   const order = [...t.oppTeam.entries()].sort((a, b) => Number(b[1].active) - Number(a[1].active));
   for (const [key, m] of order) {
-    const sp = battle.dex.species.get(m.species);
+    const sp = original(battle.dex, S.details.get(key) || m.species);
     if (!sp.exists) no('opponent species');
     const moves = [...m.movesMap().keys()].filter(x => x !== 'struggle' && battle.dex.moves.get(x).exists);
     sets.push({name: key.slice(4), species: sp.name, level: m.level || 80, gender: m.gender || '', moves: moves.length ? moves : ['splash'],
-      ability: m.abilityP || toID(m.possibleAbilities[0] || sp.abilities[0]), item: m.item === 'unknown_item' ? 'leftovers' : (m.item || ''),
+      ability: m.abilityP || (S.gas.has(key) ? 'neutralizinggas' : '') || toID(m.possibleAbilities[0] || sp.abilities[0]), item: m.item === 'unknown_item' ? 'leftovers' : (m.item || ''),
       teraType: m.teraType ? m.teraType.charAt(0) + m.teraType.slice(1).toLowerCase() : sp.types[0], evs: flat(84), ivs: flat(31)});
   }
   const taken = new Set(sets.map(s => battle.dex.species.get(s.species).baseSpecies));
@@ -222,6 +231,28 @@ function oppSets(battle, t, prng) {
     }
   }
   return sets;
+}
+
+/** Put a Pokemon in the formes the log last gave it. The team was built from the species it started with, and starting the battle may have changed the active one. */
+function setForme(battle, p, S, w) {
+  if (S.details.has(w)) {  // the forme it keeps on the bench
+    const base = battle.dex.species.get(S.details.get(w));
+    p.baseSpecies = base;
+    // a Terastal forme, and a Morpeko that was hungry when it Terastallized, go back to the first species on fainting
+    p.formeRegression = !p.fainted && (/-(Tera|Stellar)$/.test(base.name) || base.name === 'Morpeko-Hangry');
+    const now = p.species;  // the public description names the forme it keeps, not the one of the moment
+    p.species = base; p.details = p.getUpdatedDetails(); p.species = now;
+    if (!S.transformed.has(w) || !p.isActive) {
+      if (p.species.name !== base.name) p.setSpecies(base);
+      p.updateMaxHp();
+    }
+    if (/^(Ogerpon-.*Tera|Terapagos-.*)$/.test(base.name)) {
+      p.baseAbility = p.ability = toID(base.abilities['0']);
+      p.abilityState = battle.initEffectState({id: p.ability, target: p});
+    }
+  }
+  const forme = battle.dex.species.get(S.formes.get(w) || p.baseSpecies.name);
+  if (p.isActive && !p.fainted && !S.transformed.has(w) && p.species.name !== forme.name) p.setSpecies(forme);
 }
 
 function setStatus(battle, p, status, S, w, prng) {
@@ -290,7 +321,6 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     const st = p.volatiles[id] = battle.initEffectState({id, name: battle.dex.conditions.get(id).name, target: p, source: foe, sourceSlot: foe.getSlot()});
     const at = S.starts.get(w + '|' + id) || S.starts.get(w + '|' + toID(eff)) || since;
     if (full) st.duration = Math.max(1, full - elapsed(at, turn));
-    if (id === 'slowstart' && elapsed(since, turn) >= 5) { delete p.volatiles[id]; continue; }
     if (id === 'noretreat') p.volatiles['trapped'] = battle.initEffectState({id: 'trapped', name: 'trapped', target: p, source: p, sourceSlot: p.getSlot()});
     if (id === 'substitute') st.hp = Math.floor(p.maxhp / 4);
     if (id === 'confusion') {
@@ -305,7 +335,11 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     if (id === 'leechseed' || id === 'attract' || id === 'trapped') { st.source = foe; st.sourceSlot = foe.getSlot(); }
   }
   if (S.types.has(w)) { const ty = S.types.get(w).split('/'); p.setType(ty); p.apparentType = ty.join('/'); }
-  if (p.volatiles['slowstart'] && !S.starts.has(w + '|slowstart')) delete p.volatiles['slowstart'];
+  // Slow Start counts down in the ability's state at the end of each turn, but not of the one it came in; it starts anew when Neutralizing Gas leaves
+  if (p.ability === 'slowstart') {
+    const at = S.starts.get(w + '|slowstart');
+    p.abilityState.counter = at ? Math.max(0, 5 - (turn - at.turn) + (at.afterUpkeep || at.turn === since.turn ? 1 : 0)) : 0;
+  }
   if (last && p.item && battle.dex.items.get(p.item).isChoice && p.activeMoveActions > 0) {
     p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: last});
   }
@@ -387,8 +421,8 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
   const battle0 = probe.sim.battle;
   const S = parseStream(stream, battle0.dex);
   S.full = full;
-  const mine = ownSets(req, battle0.dex);
-  const theirs = oppSets(battle0, t, prng);
+  const mine = ownSets(req, battle0.dex, S);
+  const theirs = oppSets(battle0, t, prng, S);
   const teams = focal === 0 ? [mine, theirs] : [theirs, mine];
   const run = new TrackedBattle(FORMAT, seed, teams, false);
   run.trackers = [MUTE, MUTE];
@@ -402,6 +436,7 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
     const p = own.pokemon[i];
     const [hp, st] = r.condition.split(' ');
     const [cur, max] = hp.split('/').map(Number);
+    setForme(battle, p, S, r.ident.slice(0, 2) + ': ' + p.name);
     if (!p.transformed) {
       p.maxhp = p.baseMaxhp = max || p.maxhp;
       const stats = {hp: p.maxhp, ...r.stats};
@@ -439,6 +474,7 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
     const p = side.pokemon.find(x => x.fullname === key);
     if (!p) no('opponent name');
     if (m.fainted) { p.hp = 0; p.fainted = true; p.status = ''; }
+    setForme(battle, p, S, key);
     hydrate(battle, p, m, S, key, side, turn, prng, false);
   }
   if (t.oppUsedTera) for (const p of side.pokemon) p.canTerastallize = null;

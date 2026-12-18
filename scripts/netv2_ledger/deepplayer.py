@@ -1,6 +1,6 @@
 """Playout search (deep.py) for a real client: the same interface as extplayer.HonestSearcher. At each decision the position is rebuilt from the
 player's own message stream, hidden teams are drawn, and every plausible move is played on in the Rust simulator with the network on both sides.
-Worlds come in chunks until `worlds` are done or the time is up; a chunk that is not finished by then is thrown away."""
+Worlds come in chunks until `worlds` are done or the time is up; the playouts of a chunk that is not finished by then keep their last win probability."""
 from __future__ import annotations
 
 import contextlib
@@ -26,14 +26,17 @@ class DeepSearcher:
         self.net, self.weights, self.finish, self.worlds, self.chunk, self.seconds = net, np.array(weights), finish, worlds, chunk, seconds
         self.replace, self.tau, self.min_prob, self.temperature, self.seed, self.device, self.n = replace, tau, min_prob, temperature, seed, device, 0
         self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None}
+        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "no_clock": 0, "worlds": 0, "cut_short": 0}
+        self.why, self.raw = Counter(), {}  # raw["choice"]: what the network alone plays, known before the search starts
+        self.start()
+
+    def start(self):
         self.proc = subprocess.Popen([os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.host = PackedHost(self.proc, bool(getattr(net, "own_tera_visible", False)), True)
-        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "worlds": 0, "cut_short": 0}
-        self.why = Counter()
+        self.host = PackedHost(self.proc, bool(getattr(self.net, "own_tera_visible", False)), True)
 
     def decide(self, stream, focal, username, seconds=None) -> str:
-        deadline = time.monotonic() + min(self.seconds, seconds or self.seconds)
+        deadline = time.monotonic() + (self.seconds if seconds is None else min(self.seconds, seconds))
         self.n += 1
         root, host = f"r{self.n}", self.host
         try:
@@ -50,6 +53,7 @@ class DeepSearcher:
         legal, p, _ = evaluate(self.net, host, [r["obs"]], self.device, self.temperature)[0]
         action = int(rng(self.seed, 7, self.n).choice(legal, p=p))
         self.stats["decisions"] += 1
+        raw, self.raw["choice"] = action, host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
         menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= self.min_prob]
         if len(menu) >= 2 and (r["move"] or (self.replace and r["faint"])):
             score = self.score(root, focal, menu, r["turn"] + (not r["move"]), deadline)
@@ -60,7 +64,7 @@ class DeepSearcher:
                 self.stats["searched"] += 1
                 self.stats["changed"] += best != action
                 action = best
-        return host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
+        return self.raw["choice"] if action == raw else host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
 
     def score(self, root, focal, menu, turn, deadline):
         found, tried, longest = [], 0, 0.0
@@ -69,15 +73,15 @@ class DeepSearcher:
             if t + longest > deadline:  # another chunk would not fit
                 self.stats["cut_short"] += 1
                 break
-            n = min(self.chunk, self.worlds - tried)
+            n, cuts = min(self.chunk, self.worlds - tried), self.why["cut short"]
             q = playouts(self.net, self.host, {root: (focal, menu, (self.n, tried), turn)}, worlds=n, depth=400 if self.finish else len(self.weights),
-                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline, least=0, **self.foe)[root]
-            if q is None and time.monotonic() > deadline:
-                self.stats["cut_short"] += 1
-                break
+                         temp=self.temperature, device=self.device, seed=self.seed, why=self.why, limit=4096, finish=self.finish, deadline=deadline, early=True, least=0, **self.foe)[root]
             longest, tried = max(longest, time.monotonic() - t), tried + n
             if q is not None and len(q[menu[0][0]]):
                 found.append(q)
+            if self.why["cut short"] > cuts:
+                self.stats["cut_short"] += 1
+                break
         n = sum(len(q[menu[0][0]]) for q in found)
         if 2 * n < tried or not n:  # the rule of the tested search, over all chunks together
             return None

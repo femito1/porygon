@@ -17,7 +17,7 @@ function position(battle, Teams) {
     const pokemon = side.pokemon.map((p, i) => {
       if (p.transformed) throw new Error('transformed');
       const active = i === 0 && !p.fainted;
-      const out = {species: p.species.name, maxhp: p.baseMaxhp, hp: p.fainted ? 0 : p.hp, setStats: STATS.map(s => p.baseStoredStats[s]), stats: STATS.map(s => p.storedStats[s]),
+      const out = {species: p.species.name, baseSpecies: p.baseSpecies.name, setSpecies: battle.dex.species.get(p.set.species).name, regression: !!p.formeRegression, maxhp: p.baseMaxhp, hp: p.fainted ? 0 : p.hp, setStats: STATS.map(s => p.baseStoredStats[s]), stats: STATS.map(s => p.storedStats[s]),
         ability: p.ability, baseAbility: p.baseAbility, item: p.item, lastItem: p.lastItem || '', ateBerry: !!p.ateBerry, teraType: p.teraType,
         terastallized: !!p.terastallized, status: p.status, stage: p.statusState.stage || 0, sleep: p.statusState.time || 0,
         sleepAlly: !!(p.statusState.source && p.statusState.source.isAlly && p.statusState.source.isAlly(p)), speed: p.speed, swordBoost: !!p.swordBoost, shieldBoost: !!p.shieldBoost,
@@ -43,7 +43,7 @@ function position(battle, Teams) {
     });
     const slot = Object.entries(side.slotConditions[0]).map(([id, st]) => ({id, source: index(st.source), foe: st.source.side === foe, startingTurn: st.startingTurn || 0, hp: Math.floor(st.hp || 0),
       endingTurn: st.endingTurn || 0, move: st.move || ''}));
-    return {name: side.name, team: Teams.pack(side.pokemon.map(p => ({...p.set, name: p.name, species: p.species.name, ability: p.set.ability, gender: p.gender || 'N', level: p.level, teraType: p.teraType,
+    return {name: side.name, team: Teams.pack(side.pokemon.map(p => ({...p.set, name: p.name, species: p.baseSpecies.name, ability: p.set.ability, gender: p.gender || 'N', level: p.level, teraType: p.teraType,
       moves: p.moveSlots.map(m => m.id)}))), pokemon, canTera: !!side.active[0].canTerastallize || (side.active[0].fainted && side.pokemon.some(p => p.canTerastallize)), faintedThisTurn: !!side.faintedThisTurn, faintedLastTurn: !!side.faintedLastTurn, slot,
       conditions: Object.entries(side.sideConditions).map(([id, st]) => ({id, duration: st.duration || 0, layers: st.layers || 1}))};
   });

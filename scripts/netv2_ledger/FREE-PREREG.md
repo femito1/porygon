@@ -50,3 +50,26 @@ FPFREE2 is FPFREE again. Same teams (seed 8274960, 504 pairs), network 363404a1,
 Neither changes a decision that does not crash, so FPMIX (0 crashes) stays the comparison. It runs in its own allocation (training partition, T4, 24 cores instead of 30). Foul Play's iterations are fixed, so fewer cores only make it slower.
 
 The rule is unchanged: `fp_audit.py` must say FIT (no crashed decision), then on to the arena if FREE2 minus FPMIX is at least 0. If the upper bound is below 0, FREE is closed for outsiders. The first run is not pooled with it. If FPFREE2 is again not fit, FREE is not admitted and there is no third run.
+
+## Correction to the cause above (2026-12-18, before any FPFREE2 game)
+
+The paragraph "Cause, from the logs" is incomplete, and FPFREE2 must not start as registered there. Overlapping decisions on one pipe explain the crash messages, but not why decisions were still running when their battles ended.
+- 26 of our games were lost on the clock and one was given up. FPMIX has none. All 26 are in pairs with a crash. I had written that the delays stayed well inside the timer; that was wrong.
+- The 26 games took 205 to 309 s longer than the usual pace for their number of turns. That is consistent with a few very long decisions; no timed-out request was identified.
+- Cramorant is in 12 of the 26 games (15.5 times its usual rate) and Minior-Indigo in 3 (19 times). `rust/pikanode` refused every position with either of them, so those playouts ran in Showdown, about six times slower per choice.
+  This is consistent with slow playouts as the cause, and no more: about 11 of the 26 games have neither Pokemon, and their cause is not known.
+- `seconds: 300` was no safeguard: a challenge battle has at most 300 s on its clock.
+- One way for the overlap to start (Codex R65, shown with a probe of poke-env that I have read but not rerun): after the battle is over, a late "[Invalid choice]" makes poke-env ask for another decision in the old room.
+- Why the host of c2x0 was lost is not established either; the memory kill in the step log is only near it.
+
+Repairs (each claim of Codex and my check: `docs/council/sessions/2026-12-16-deep/audits/R65-fpfree2.md`):
+- Clock: the client reads the time left that the server sends, and gives each decision a share that a battle of any length can afford. At the limit the playouts are scored as far as they came.
+- Reliability: the network's own choice is ready before the search; a host that hangs or fails is replaced; a battle that is over is neither searched nor answered.
+- The loader takes temporary formes. The importer rebuilds temporary and permanent formes and the Slow Start count.
+- `fp_audit.py` refuses damaged or incomplete records, games lost on the clock, and more than 2% of decisions cut short, killed or without a clock reading.
+
+Checks: `formes_check.js` before the repairs had 183 of 1,058 active formes and 93 of 164 Slow Start counts wrong. My first claim "after, none" held for the active Pokemon only. The wider check now has 57 of 164,845 comparisons wrong,
+all the word "shiny" on Morpeko. `validate.js`: 3,153 positions, 3,133 identical to Showdown to the end, 20 refused, none different.
+
+**FPFREE2 as registered above is withdrawn before any game.** The repairs change decisions, so FPMIX is no longer its comparison. Both MIX and FREE must be played again with the repaired code on the same teams.
+That design is to be registered below before any of its games, after the timing, a reliability pilot and Codex's second look.
