@@ -98,6 +98,11 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
       if (p.ability !== toID(s.ability)) p.abilityState = battle.initEffectState({id: toID(s.ability), target: p});  // the same ability keeps its state (Slow Start's turns)
       p.baseAbility = p.ability = toID(s.ability);
     }
+    const shown = p.shown || {};
+    delete p.shown;
+    if (p.ability === 'supremeoverlord' && shown.fallen) p.abilityState.fallen = shown.fallen;
+    if (['protean', 'libero'].includes(p.ability) && shown.turned) p.abilityState[p.ability] = true;
+    if (p.volatiles['unburden'] && p.ability !== 'unburden') delete p.volatiles['unburden'];
     if (told && v.ability !== null) p.baseAbility = told.base;  // a copied ability (Trace) ends with the switch: the one in view stays the current one only
     if (v.item === null && p.item && mon.item === 'unknown_item') {
       p.set.item = s.item;
@@ -105,7 +110,7 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
       p.itemState = battle.initEffectState({id: p.item, target: p});
       if (p.volatiles['choicelock'] && !battle.dex.items.get(p.item).isChoice) delete p.volatiles['choicelock'];
       if (!p.volatiles['choicelock'] && battle.dex.items.get(p.item).isChoice && p.isActive && p.lastMove && p.activeMoveActions > 0) {
-        p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: p.lastMove.id});
+        p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: shown.chosen || p.lastMove.id});
       }
     }
     if (!p.terastallized && s.tera) {
@@ -119,6 +124,12 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
     if (p.hp > 0 && mon.hpFraction !== undefined && mon.hpFraction !== null) {
       p.hp = hpInBucket(mon.hpFraction, p.maxhp, prng);
     }
+  }
+  for (const st of Object.values(side.sideConditions)) {  // the importer's screens: five turns, or eight with a Light Clay
+    if (!st.shown) continue;
+    const setter = side.pokemon.find(x => x.fullname === st.shown.setter);
+    st.duration = (st.shown.clay || setter && (setter.item === 'lightclay' || toID(setter.set.item) === 'lightclay') ? 8 : 5) - st.shown.passed;
+    delete st.shown;
   }
   const hidden = side.pokemon.map((p, i) => [p, i]).filter(([p]) => !seen.has(p));
   const taken = new Set([...seen].map(p => p.species.baseSpecies));

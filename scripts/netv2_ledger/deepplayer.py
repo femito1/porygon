@@ -1,6 +1,6 @@
 """Playout search (deep.py) for a real client: the same interface as extplayer.HonestSearcher. At each decision the position is rebuilt from the
 player's own message stream, hidden teams are drawn, and every plausible move is played on in the Rust simulator with the network on both sides.
-Worlds come in chunks until `worlds` are done or the time is up; the playouts of a chunk that is not finished by then keep their last win probability."""
+Worlds come in chunks until `worlds` are done or the time is up; a chunk that is not finished by then is scored over the turns that all candidates of a world have reached."""
 from __future__ import annotations
 
 import contextlib

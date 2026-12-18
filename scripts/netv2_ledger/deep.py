@@ -106,7 +106,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
     `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
-    `early`: at the deadline the only group of roots is scored after all: a playout that is not finished keeps its last win probability for the turns it misses.
+    `early`: at the deadline the only group of roots is scored after all: each world counts the turns that all its candidates have reached, and the last of them also for the turns that are missing.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     first, later = first or temp, later or temp
@@ -183,8 +183,14 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                 if not early or finish or len(groups) > 1:
                     return {**out, **{r: None for r in jobs if r not in out}}
                 why["cut short"] += 1
-                for t in trail.values():
-                    t += t[-1:] * (depth - len(t))
+                common = {}  # a fork falls behind when somebody faints, and its last value does not know that yet: all candidates of a world are compared over the turns that each of them has
+                for i, t in trail.items():
+                    w = split(i)[:2]
+                    common[w] = min(common.get(w, depth), len(t))
+                why["cut short: worlds without a scored turn"] += sum(h == 0 and w not in bad for w, h in common.items())
+                for i, t in trail.items():
+                    h = common[split(i)[:2]]
+                    t[:] = t[:h] + t[:h][-1:] * (depth - h)
                 break
             flat = [(s, d["side"], d["obs"]) for s in live for d in s["decisions"]]
             go, drop = {}, []

@@ -5,6 +5,7 @@ const STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const KNOWN = {  // volatile -> what is copied besides id and duration
   substitute: ['hp'], confusion: ['time'], encore: ['move'], disable: ['move'], dragoncheer: ['hasDragonType'], protosynthesis: ['bestStat', 'fromBooster'],
   quarkdrive: ['bestStat', 'fromBooster'], stockpile: ['layers', 'def', 'spd'], partiallytrapped: ['boundDivisor'], choicelock: ['move'], stall: ['counter'],
+  lockedmove: ['move', 'trueDuration'], twoturnmove: ['move'],
 };
 
 function position(battle, Teams) {
@@ -32,11 +33,13 @@ function position(battle, Teams) {
         newlySwitched: !!p.newlySwitched, lastMove: p.lastMove ? p.lastMove.id : '', types: changed ? p.types : [], addedType: p.addedType || '', apparentType: p.apparentType.split('/'),
         abilityState: {unnerved: !!a.unnerved, fallen: a.fallen || 0, busted: !!a.busted, counter: a.counter || 0, typeChanged: !!(a.protean || a.libero), gluttony: !!a.gluttony,
           embodied: !!a.embodied, choiceLock: a.choiceLock || '', seek: !!a.seek, berry: a.berry ? a.berry.id : '', berryCounter: a.berry ? a.counter : 0},
-        lastResult: p.moveLastTurnResult === undefined ? '' : String(p.moveLastTurnResult),
-        volatiles: Object.entries(p.volatiles).map(([id, st]) => {
+        lastResult: p.moveLastTurnResult === undefined ? '' : String(p.moveLastTurnResult), thisResult: p.moveThisTurnResult === undefined ? '' : String(p.moveThisTurnResult),
+        volatiles: Object.entries(p.volatiles).filter(([id]) => id !== 'trapper' && !(p.volatiles['twoturnmove'] && p.volatiles['twoturnmove'].move === id)).map(([id, st]) => {  // a charging move's own volatile goes with twoturnmove; trapper only marks who traps
           const v = {id, duration: st.duration || 0, source: st.source && st.source.side === foe ? index(st.source) : 0, self: st.source === p};
           for (const k of KNOWN[id] || []) if (st[k] !== undefined) v[k] = st[k];
           if (id === 'partiallytrapped') v.move = st.sourceEffect.id;
+          if ((KNOWN[id] || []).includes('move') && !v.move) throw new Error(`${id} without its move`);
+          if (id === 'twoturnmove') { const own = p.volatiles[st.move]; v.charging = own && own.duration || 0; v.targetLoc = own && own.targetLoc || 0; }
           return v;
         })});
       return out;

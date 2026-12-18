@@ -26,7 +26,10 @@ while my forme check passed, because it did not compare that field. Both are rep
 - `formes_check.js`, 4 x 60 games with teams that hold these Pokemon (seeds 61-64): 164,788 comparisons right, 57 wrong, all of them the missing word "shiny" on Morpeko.
 - `validate.js` (seeds 911-916, 941, 942): 3,153 positions, 3,133 identical to Showdown to the end, 20 refused, none different.
 - Deadlines on 15 real positions, GPU shared with another job: without a limit 12.2-12.5 s each; with 8 s at most 0.93 s over, 14 of 15 cut short, all 15 choices the same.
+  With 4 s at most 1.31 s over, all 15 searched, 12 choices the same; with 2 s 0.99 s over, 5 searched, 9 the same; with 1 s 0.98 s over and with 0 s 0.12 s over, none searched (the network's own move), 7 the same.
+  After its host was killed the searcher started a new one and answered. This tests behaviour; the GPU was shared, so it is not a timing. 15 positions are too few to say what a shorter limit costs in strength.
 
-## Still open
+## Correction (R66, same day)
 
-Shorter deadlines and the restart of a host; timing; the reliability pilot; Codex's second look.
+Two repairs above did not work as I wrote. The clock reading reached the client only after each decision, so every limit in a real game was the one without a reading. And Pressure was lost by my rebuilt importer. Both are repaired: `R66-fpfree2.md`.
+The limit of 2% on decisions cut short is gone; see there.

@@ -103,6 +103,15 @@ fn volatile(dex: &Dex, me: SideId, m: &mut PokemonState, v: &Json) -> R<()> {
         "choicelock" => { c.choice_lock = move_id(dex, mv)?; V::CHOICE_LOCK }
         "stall" => { m.protect_counter = num(v, "counter").log(3.0).round() as u8; m.stall_turns = d; V::STALL }
         "unburden" => V::UNBURDEN,
+        "truant" => V::TRUANT,
+        "lockedmove" => { c.locked_move = d; c.locked_true_duration = num(v, "trueDuration") as u8; c.locked_move_id = move_id(dex, mv)?; V::LOCKED_MOVE }
+        "twoturnmove" => {
+            c.two_turn = d;
+            c.charge_move = move_id(dex, mv)?;
+            c.charging = num(v, "charging") as u8;
+            c.charge_target_loc = num(v, "targetLoc") as i8;
+            V::TWO_TURN_MOVE | V::CHARGING
+        }
         other => return Err(format!("volatile {other}")),
     };
     m.volatiles.set(bit);
@@ -192,9 +201,11 @@ fn pokemon(dex: &Dex, side: SideId, m: &mut PokemonState, j: &Json, active: bool
         a.embodied = flag(s, "embodied");
         a.choice_lock = match text(s, "choiceLock") { "" => None, x => Some(move_id(dex, x)?) };
     }
-    m.volatile_counters.move_last_turn = match text(j, "lastResult") {
+    let result = |k: &str| match text(j, k) {
         "true" => MoveResult::Succeeded, "false" => MoveResult::Failed, "null" => MoveResult::Null, _ => MoveResult::Undefined,
     };
+    m.volatile_counters.move_last_turn = result("lastResult");
+    m.volatile_counters.move_this_turn = result("thisResult");
     if !list(j, "types").is_empty() {
         let t = types(list(j, "types"))?;
         m.volatile_counters.types = Some(t);

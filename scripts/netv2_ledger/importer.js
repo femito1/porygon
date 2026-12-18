@@ -20,7 +20,7 @@ const no = reason => { throw new Unsupported(reason); };
 const VOL = {
   SUBSTITUTE: ['substitute'], CONFUSION: ['confusion'], LEECH_SEED: ['leechseed'], TAUNT: ['taunt', 3], ENCORE: ['encore', 3],
   YAWN: ['yawn', 2], FOCUS_ENERGY: ['focusenergy'], AQUA_RING: ['aquaring'], INGRAIN: ['ingrain'], MAGNET_RISE: ['magnetrise', 5],
-  CURSE: ['curse'], NIGHTMARE: ['nightmare'], SALT_CURE: ['saltcure'], TAR_SHOT: ['tarshot'], GLAIVE_RUSH: ['glaiverush', 2],
+  CURSE: ['curse'], NIGHTMARE: ['nightmare'], SALT_CURE: ['saltcure'], TAR_SHOT: ['tarshot'], GLAIVE_RUSH: ['glaiverush'],
   CHARGE: ['charge'], TORMENT: ['torment'], HEAL_BLOCK: ['healblock', 2], EMBARGO: ['embargo', 5], THROAT_CHOP: ['throatchop', 2],
   NO_RETREAT: ['noretreat'], OCTOLOCK: ['octolock'], SYRUP_BOMB: ['syrupbomb', 3], GASTRO_ACID: ['gastroacid'], SMACK_DOWN: ['smackdown'],
   TRAPPED: ['trapped'], MUST_RECHARGE: ['mustrecharge', 2], FLASH_FIRE: ['flashfire'],
@@ -51,19 +51,56 @@ const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RA
 function parseStream(stream, dex) {
   const S = {turn: 0, afterUpkeep: false, uses: new Map(), last: new Map(), since: new Map(), starts: new Map(), weather: null,
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
-    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lastTurn: new Map(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
+    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
     slots: new Map(), transformed: new Set(),  // slots: 'p1|wish' -> who set it and when
     formes: new Map(), details: new Map(),  // the forme it is in until it leaves the field (Minior-Meteor, Cramorant-Gulping, Morpeko-Hangry), and the one it comes back in (Palafin-Hero, Ogerpon-Teal-Tera)
     gas: new Set(),  // who has shown Neutralizing Gas: the tracker keeps it as a field effect only
+    attacked: new Map(),  // hits taken in the whole battle (Rage Fist)
+    result: new Map(),  // the last move: {turn, ok: true, false (failed, for Stomping Tantrum) or null (neither)}
+    stall: new Map(),  // the last Protect that worked: {turn, counter}
+    gained: new Set(),  // got an item and has not moved since: a Choice item does not lock it yet
+    fainted: new Set(), tera: new Map(), eaten: new Set(), lastItem: new Map(), chipped: new Set(),  // chipped: its substitute has been hit
+    acted: new Map(),  // the turn of its last action
+    clay: new Set(),  // lost or swapped a Light Clay
+    recharge: new Map(),  // the turn of a Giga Impact: it has to recharge at its next action
+    bond: new Set(),  // Destiny Bond holds until its next action
+    target: new Map(),  // 'pN: Name|encore' or '|disable': the move concerned
+    sub: new Map(),  // who made the substitute it stands behind (Shed Tail)
+    paid: [],  // PP taken by the Pressure of the foe on the field: [key, foe]
+    faints: {p1: 0, p2: 0},
+    chosen: new Map(),  // the last move but Struggle: what a Choice item locks
+    before: new Map(),  // PP used and hits taken when it came in (Illusion)
+    dozing: null,  // has just been said to sleep
+    locked: new Map(),  // Outrage and the like: {move, n: turns so far, turn}
+    charging: new Map(),  // Meteor Beam and the like without a Power Herb: {move, turn}
+    truant: new Set(),  // Truant: loafs at its next action
     trapper: new Map()};  // trapped Pokemon -> who traps it, until that one leaves the field
   const leaves = w => { for (const [v, by] of [...S.trapper]) if (by === w) S.trapper.delete(v); };
   const who = id => id.slice(0, 2) + ': ' + id.slice(id.indexOf(':') + 2);  // 'p1a: Name' -> 'p1: Name'
   const add = (m, k, v = 1) => m.set(k, (m.get(k) || 0) + v);
+  let act = null;  // the attack being carried out: {by, mv, target, hits, last: did the last hit reach the Pokemon itself, seen: a message that decides the result}
+  const settle = () => {  // as at the end of hitStepMoveHitLoop and useMove
+    if (!act) return;
+    const {by, mv, target, hits, last, seen, locked, charging} = act;
+    if (by && mv.self && mv.self.volatileStatus === 'lockedmove') {
+      const now = S.locked.get(by);
+      if (hits && !act.over) S.locked.set(by, {move: mv.id, turn: S.turn, n: locked && now ? now.n + 1 : 1}); else S.locked.delete(by);
+    }
+    if (charging) S.charging.set(by, {move: mv.id, turn: S.turn});
+    if (last) add(S.attacked, target, mv.multihit || act.counted ? hits : 1);  // Beat Up gets its number of hits only when used
+    if (by) S.result.set(by, {turn: S.turn, ok: seen !== undefined ? seen : hits ? true : mv.category === 'Status' || mv.flags.futuremove ? true : false});
+    act = null;
+  };
   for (const chunk of stream) {
     for (const line of chunk.split('\n')) {
       if (!line.startsWith('|') || line.startsWith('|request|')) continue;
       const e = line.split('|');
       const at = {turn: S.turn, afterUpkeep: S.afterUpkeep};
+      if (e[1] !== 'move' && ['cant', 'switch', 'drag', 'upkeep', 'turn'].includes(e[1])) S.dozing = null;
+      if (['move', 'cant', 'switch', 'drag', 'upkeep', 'turn'].includes(e[1])) {
+        if (act && act.by && e.some(x => /^\[from\] ?ability: Magic Bounce/.test(x))) act.seen = false;
+        settle();
+      }
       switch (e[1]) {
         case 'turn': S.turn = Number(e[2]); S.afterUpkeep = false; break;
         case 'upkeep':
@@ -77,44 +114,104 @@ function parseStream(stream, dex) {
           if (S.tox.has(w)) S.tox.set(w, 0);
           S.since.set(w, at); S.moved.set(w, 0); S.last.delete(w); S.lostItem.delete(w); S.types.delete(w);
           for (const k of [...S.starts.keys()]) if (k.startsWith(w + '|')) S.starts.delete(k);
-          S.conf.delete(w);
+          S.conf.delete(w); S.before.set(w, new Map([...S.uses, ['hits', S.attacked.get(w) || 0]])); S.paid = S.paid.filter(x => x[1] !== w);
+          const out = S.leaving && S.leaving.side === w.slice(0, 2) ? S.leaving : null; S.leaving = null;
+          S.sub.delete(w);
+          if (out && e.some(x => /^\[from\] ?Shed Tail/.test(x))) { S.starts.set(w + '|substitute', at); S.sub.set(w, out.by); }
+          for (const m of [S.recharge, S.bond, S.chosen, S.result, S.stall, S.gained, S.acted, S.locked, S.charging, S.truant, S.chipped]) m.delete(w);
           break;
         }
         case 'move': {
-          const w = who(e[2]), id = toID(e[3]);
-          if (!e.slice(4).some(x => x.startsWith('[from]'))) {
-            const foe = S.active.get(w.startsWith('p1') ? 'p2' : 'p1');
-            const mv = dex.moves.get(id);
-            const pressured = foe && S.pressure.has(foe) && mv.exists && mv.target !== 'self' && !['allySide', 'allyTeam'].includes(mv.target);
+          const w = who(e[2]), id = toID(e[3]), from = (e.slice(4).find(x => x.startsWith('[from]')) || '').slice(6).trim();
+          const foe = S.active.get(w.startsWith('p1') ? 'p2' : 'p1');
+          const mv = dex.moves.get(id);
+          S.recharge.delete(w); S.bond.delete(w);
+          if (id === 'shedtail') S.leaving = {side: w.slice(0, 2), by: w};
+          act = {by: w, mv, target: foe, hits: 0, last: false, seen: e.includes('[notarget]') ? false : undefined, locked: from === 'lockedmove'};
+          if (!from || from === 'lockedmove' || from === 'ability: Dancer') { if (S.dozing === w) S.dozing = null; else add(S.moved, w); S.acted.set(w, S.turn); S.truant.add(w); }  // runMove; a called move goes through useMove only
+          if (!from || from === 'lockedmove') S.gained.delete(w);
+          const presses = foe && S.pressure.has(foe) && !S.fainted.has(foe);
+          if (from.startsWith('move: ') && presses && mv.exists && !['self', 'allySide', 'allyTeam'].includes(mv.target)) { add(S.uses, w + '|' + toID(from.slice(6))); S.paid.push([w + '|' + toID(from.slice(6)), foe]); }  // the caller pays
+          if (!from) {
+            const pressured = presses && mv.exists && mv.target !== 'self' && !['allySide', 'allyTeam'].includes(mv.target) &&
+              (id !== 'curse' || (S.tera.has(w) ? S.tera.get(w) === 'Ghost' : dex.species.get(S.formes.get(w) || S.details.get(w)).types.includes('Ghost')));  // otherwise Curse is for the user itself
             S.lastUser.set(w.slice(0, 2), w);
             if (['wish', 'healingwish', 'lunardance'].includes(id) && !S.slots.has(w.slice(0, 2) + '|' + id)) S.slots.set(w.slice(0, 2) + '|' + id, {by: w, ...at});
-            add(S.uses, w + '|' + id, pressured ? 2 : 1); S.last.set(w, id); add(S.moved, w); S.lastTurn.set(w, S.turn);
+            add(S.uses, w + '|' + id, pressured ? 2 : 1); if (pressured) S.paid.push([w + '|' + id, foe]); S.last.set(w, id); if (id !== 'struggle') S.chosen.set(w, id);
             if (id === 'sleeptalk' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
           }
           break;
         }
         case 'cant': {
           const w = who(e[2]);
+          S.recharge.delete(w); S.bond.delete(w);
           if (e[3] === 'slp' && S.sleep.has(w) && S.slept.get(w) !== S.turn) { S.sleep.get(w).attempts++; S.slept.set(w, S.turn); }
+          if (!/^ability: (Damp|Dazzling|Queenly Majesty|Armor Tail)$/.test(e[3])) {  // those stop a move that has been announced
+            add(S.moved, w); S.acted.set(w, S.turn);
+            if (['recharge', 'ability: Truant'].includes(e[3])) S.truant.delete(w); else if (!['slp', 'frz'].includes(e[3])) S.truant.add(w);
+          }
+          S.result.set(w, {turn: S.turn, ok: e[3] === 'recharge' ? null : false});
+          if (e[3] === 'slp') S.dozing = w;  // Sleep Talk may follow: the same action
           break;
         }
+        case '-miss': case '-immune': case '-notarget': if (act && !act.hits && act.seen === undefined) act.seen = false; break;
+        case '-mustrecharge': S.recharge.set(who(e[2]), S.turn); break;
+        case '-singlemove': if (toID(e[3].replace(/^move: /, '')) === 'destinybond') S.bond.add(who(e[2])); break;
+        case '-message': if (act && /^Sleep Clause Mod activated/.test(e[2])) act.seen = false; break;
+        case '-boost': case '-unboost': if (act && act.mv.category === 'Status' && act.mv.boosts && who(e[2]) === (act.mv.target === 'self' ? act.by : act.target)) { act.seen = Number(e[4]) !== 0 || act.seen === true; } break;
+        case '-prepare': if (act && act.by === who(e[2])) { act.seen = null; act.charging = true; } break;
+        case '-anim': if (act && act.charging) { act.charging = false; act.seen = undefined; } break;  // at once, with a Power Herb or in the sun
+        case '-singleturn': {
+          const w = who(e[2]);
+          if (!act || act.by !== w || !act.mv.stallingMove) break;
+          const s = S.stall.get(w);
+          S.stall.set(w, {turn: S.turn, counter: s && s.turn === S.turn - 1 ? Math.min(729, 3 * s.counter) : 3});
+          break;
+        }
+        case '-item': {
+          if (e.some(x => /^\[from\] ?ability: Frisk/.test(x))) break;
+          const w = who(e[2]);
+          S.gained.add(w); if (toID(e[3]) === 'lightclay' && e.includes('[from] move: Trick')) S.clay.add(S.active.get(w.startsWith('p1') ? 'p2' : 'p1'));
+          if (e.some(x => /^\[from\] ?(ability: Harvest|move: Recycle)/.test(x))) S.lastItem.delete(w);
+          break;
+        }
+        case '-hitcount': if (act) { act.hits = Number(e[3]); act.counted = true; } break;
         case '-fail': {
+          if (act && !act.hits && act.seen === undefined) act.seen = ['synthesis', 'moonlight', 'morningsun', 'shoreup'].includes(act.mv.id) ? null : false;  // these return NOT_FAIL
           const w = who(e[2]), id = S.last.get(w), slot = w.slice(0, 2) + '|' + id;
           if (S.slots.has(slot) && S.slots.get(slot).by === w && S.slots.get(slot).turn === S.turn) S.slots.delete(slot);
           break;
         }
         case '-heal': {
           const from = e.find(x => x.startsWith('[from] move: '));
+          if (e.includes('[from] ability: Poison Heal') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
           if (from) S.slots.delete(e[2].slice(0, 2) + '|' + toID(from.slice(13)));
           break;
         }
-        case 'faint': leaves(who(e[2])); break;
-        case '-transform': S.transformed.add(who(e[2])); break;
+        case 'replace': {  // Illusion is over: what happened since the switch happened to this one
+          const w = who(e[2]), mask = S.active.get(w.slice(0, 2)), then = S.before.get(mask);
+          if (!mask || mask === w || !then) break;
+          for (const [k, foe] of S.paid) if (foe === mask) add(S.uses, k, -1);  // no Pressure after all
+          S.paid = S.paid.filter(x => x[1] !== mask);
+          add(S.attacked, w, (S.attacked.get(mask) || 0) - then.get('hits')); S.attacked.set(mask, then.get('hits'));
+          for (const [k, n] of [...S.uses]) if (k.startsWith(mask + '|')) { const was = then.get(k) || 0; if (n > was) add(S.uses, w + k.slice(mask.length), n - was); S.uses.set(k, was); }
+          for (const m of [S.recharge, S.bond, S.sub, S.since, S.moved, S.last, S.chosen, S.result, S.stall, S.acted, S.conf, S.gained, S.chipped]) {
+            if (m instanceof Set) { if (m.delete(mask)) m.add(w); } else if (m.has(mask)) { m.set(w, m.get(mask)); m.delete(mask); }
+          }
+          for (const [k, v] of [...S.starts]) if (k.startsWith(mask + '|')) { S.starts.delete(k); S.starts.set(w + k.slice(mask.length), v); }
+          S.active.set(w.slice(0, 2), w); S.details.set(w, e[3].split(', ')[0]);
+          if (act && act.by === mask) act.by = w;
+          if (act && act.target === mask) act.target = w;
+          break;
+        }
+        case 'faint': leaves(who(e[2])); S.fainted.add(who(e[2])); S.faints[e[2].slice(0, 2)]++; break;
+        case '-transform': S.transformed.add(who(e[2])); S.attacked.set(who(e[2]), S.attacked.get(who(e[3])) || 0); break;
         case '-formechange': S.formes.set(who(e[2]), e[3].split(', ')[0]); break;
         case 'detailschange': S.formes.delete(who(e[2])); S.details.set(who(e[2]), e[3].split(', ')[0]); break;
-        case '-terastallize': if (S.formes.get(who(e[2])) === 'Morpeko-Hangry') S.details.set(who(e[2]), 'Morpeko-Hangry'); break;  // it stays hungry, without a message
-        case '-ability': if (e[3] === 'Neutralizing Gas') S.gas.add(who(e[2])); break;
+        case '-terastallize': S.tera.set(who(e[2]), e[3]); if (S.formes.get(who(e[2])) === 'Morpeko-Hangry') S.details.set(who(e[2]), 'Morpeko-Hangry'); break;  // it stays hungry, without a message
         case '-damage':
+          if (e.includes('[from] confusion')) { add(S.moved, who(e[2])); S.acted.set(who(e[2]), S.turn); S.truant.add(who(e[2])); S.result.set(who(e[2]), {turn: S.turn, ok: false}); }  // it hit itself instead of moving
+          if (act && who(e[2]) === act.target && !e.some(x => x.startsWith('[from]'))) { act.hits++; act.last = true; }
           if (e.includes('[from] psn') && S.tox.has(who(e[2]))) S.tox.set(who(e[2]), S.tox.get(who(e[2])) + 1);
           break;
         case '-status':
@@ -124,15 +221,25 @@ function parseStream(stream, dex) {
         case '-curestatus': S.tox.delete(who(e[2])); if (e[3] === 'slp') S.sleep.delete(who(e[2])); break;
         case '-start': {
           const w = who(e[2]), eff = toID(e[3].replace(/^(move|ability|item): /, ''));
-          S.starts.set(w + '|' + eff, at);
+          // started after the Pokemon had moved: it lasts a turn longer, for the turn that is over does not count (moves.ts: taunt, encore, disable)
+          const late = S.acted.get(w) === S.turn && !(eff === 'disable' && e.some(x => /ability: Cursed Body/.test(x))) && !(eff === 'taunt' && (S.since.get(w) || {}).turn === S.turn);
+          S.starts.set(w + '|' + eff, {...at, late});
+          if (eff === 'substitute') { S.chipped.delete(w); S.sub.delete(w); }
+          if (eff === 'disable' && e[4]) S.target.set(w + '|disable', toID(e[4]));
+          if (eff === 'encore') S.target.set(w + '|encore', S.last.get(w));
+          if (eff === 'confusion' && e.includes('[fatigue]')) { S.locked.delete(w); if (act && act.by === w) act.over = true; }
           if (eff === 'futuresight' || eff === 'doomdesire') S.slots.set((w.startsWith('p1') ? 'p2' : 'p1') + '|futuremove', {by: w, move: eff, ...at});
           if (eff === 'confusion') S.conf.set(w, 0);
-          if (eff === 'typechange' && e[4]) S.types.set(w, e[4]);
+          if (eff === 'typechange' && e[4]) { S.types.set(w, e[4]); S.starts.get(w + '|typechange').ability = e.some(x => /ability: (Protean|Libero)/.test(x)); }
           if (eff.startsWith('perish')) S.perish.set(w, Number(eff.slice(6)));
           break;
         }
         case '-activate': {
           const w = who(e[2]);
+          if (act && w === act.target && e[3] === 'move: Substitute' && e.includes('[damage]')) { act.hits++; act.last = false; S.chipped.add(w); }  // the substitute took the hit
+          if (act && w === act.target && /^ability: (Disguise|Ice Face)$/.test(e[3]) && !act.hits) { act.hits++; act.last = true; }  // a hit without damage
+          if (act && w === act.target && /^(move: )?(Protect|Max Guard|Quick Guard|Wide Guard)$/.test(e[3])) act.seen = null;
+          if (e[3] === 'item: Leppa Berry' && e[4]) S.uses.set(w + '|' + toID(e[4]), Math.max(0, (S.uses.get(w + '|' + toID(e[4])) || 0) - 10));
           if (toID(e[3]) === 'confusion' && S.conf.has(w)) S.conf.set(w, S.conf.get(w) + 1);
           if (toID(e[3]) === 'trapped' || TRAP_IDS.has(toID(e[3].replace('move: ', '')))) S.trapper.set(w, S.active.get(w.startsWith('p1') ? 'p2' : 'p1'));
           if (TRAP_IDS.has(toID(e[3].replace('move: ', '')))) S.starts.set(w + '|' + toID(e[3].replace('move: ', '')), at);
@@ -141,13 +248,23 @@ function parseStream(stream, dex) {
         case '-end': {
           const w = who(e[2]), eff = toID((e[3] || '').replace(/^(move|ability|item): /, ''));
           S.starts.delete(w + '|' + eff);
+          if (act && w === act.target && eff === 'substitute') { act.hits++; act.last = false; }
+          if (eff === 'futuresight' || eff === 'doomdesire') { settle(); act = {by: null, mv: dex.moves.get(eff), target: w, hits: 0, last: false}; }
           if (eff === 'confusion') S.conf.delete(w);
           if (eff === 'futuresight' || eff === 'doomdesire') S.slots.delete(w.slice(0, 2) + '|futuremove');
           break;
         }
-        case '-enditem': S.lostItem.add(who(e[2])); break;
+        case '-enditem': {
+          const w = who(e[2]), from = e.find(x => x.startsWith('[from]'));
+          S.lostItem.add(w); if (toID(e[3]) === 'lightclay') S.clay.add(w);
+          if (!from && toID(e[3]) !== 'airballoon') S.lastItem.set(w, toID(e[3]));
+          if (e.includes('[eat]')) S.eaten.add(w);
+          if (from === '[from] stealeat') S.eaten.add(who(e.find(x => x.startsWith('[of]')).slice(4).trim()));
+          break;
+        }
         case '-ability':
           if (toID(e[3]) === 'pressure') S.pressure.add(who(e[2]));
+          if (toID(e[3]) === 'neutralizinggas') S.gas.add(who(e[2]));
           break;
         case '-weather':
           if (e[2] === 'none') S.weather = null;
@@ -173,6 +290,7 @@ function parseStream(stream, dex) {
       }
     }
   }
+  settle();
   return S;
 }
 
@@ -283,14 +401,21 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     if (!own) mv.pp = Math.max(0, mv.maxpp - used);
   }
   if (m.tera && m.teraType) p.terastallized = m.teraType.charAt(0) + m.teraType.slice(1).toLowerCase();
+  p.timesAttacked = S.attacked.get(w) || 0;
+  p.lastItem = S.lastItem.get(w) || ''; p.ateBerry = S.eaten.has(w);
+  p.usedItemThisTurn = false;  // starting the battle may have set it
   if (!p.isActive) return;
   p.volatiles = {};
+  p.statsRaisedThisTurn = p.statsLoweredThisTurn = false;  // starting the battle may have set them
   const since = S.since.get(w) || {turn: 0, afterUpkeep: false};
   p.activeTurns = Math.max(0, turn - since.turn);
   p.activeMoveActions = S.moved.get(w) || 0;
   const last = S.last.get(w);
   if (last) { p.lastMove = battle.dex.getActiveMove(last); p.lastMoveUsed = p.lastMove; }
-  for (const [eff, count] of m.effects) {
+  const effects = [...m.effects];
+  if (S.starts.has(w + '|substitute') && !m.effects.has('SUBSTITUTE')) effects.push(['SUBSTITUTE', 1]);  // passed on by Shed Tail
+  for (const [eff, count] of effects) {
+    if (eff === 'DESTINY_BOND' && !S.bond.has(w)) continue;  // it has acted since
     if (IGNORE.has(eff) || (S.full && (eff === 'FUTURE_SIGHT' || eff === 'DOOM_DESIRE'))) continue;  // a slot condition: pendingSlots
     if (eff.startsWith('PERISH')) {
       p.addVolatile('perishsong');
@@ -311,7 +436,7 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     if (TRAPS.has(eff)) {
       const passed = elapsed(S.starts.get(w + '|' + toID(eff)) || since, turn), left = [5, 6].filter(x => x > passed);  // it lasts 5 or 6 turns
       p.volatiles['partiallytrapped'] = battle.initEffectState({id: 'partiallytrapped', target: p, source: foe, sourceSlot: foe.getSlot(),
-        sourceEffect: battle.dex.moves.get(eff === 'PARTIALLY_TRAPPED' ? 'wrap' : eff.toLowerCase().replace('_', '')),
+        sourceEffect: battle.dex.getActiveMove(eff === 'PARTIALLY_TRAPPED' ? 'wrap' : toID(eff)),  // as in a battle: a plain move is lost when the battle is copied
         duration: left.length ? left[Math.floor(prng.random() * left.length)] - passed : 1, boundDivisor: foe.item === 'bindingband' ? 6 : 8});  // without it the trap does no damage
       continue;
     }
@@ -320,17 +445,19 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     const [id, full] = v;
     const st = p.volatiles[id] = battle.initEffectState({id, name: battle.dex.conditions.get(id).name, target: p, source: foe, sourceSlot: foe.getSlot()});
     const at = S.starts.get(w + '|' + id) || S.starts.get(w + '|' + toID(eff)) || since;
-    if (full) st.duration = Math.max(1, full - elapsed(at, turn));
+    if (full) st.duration = Math.max(1, full + (at.late && ['taunt', 'encore', 'disable'].includes(id) ? 1 : 0) - elapsed(at, turn));
     if (id === 'noretreat') p.volatiles['trapped'] = battle.initEffectState({id: 'trapped', name: 'trapped', target: p, source: p, sourceSlot: p.getSlot()});
-    if (id === 'substitute') st.hp = Math.floor(p.maxhp / 4);
+    const maker = id === 'substitute' && side.pokemon.find(x => x.fullname === S.sub.get(w)) || p, whole = Math.floor(maker.maxhp / 4);
+    if (id === 'substitute') st.hp = S.chipped.has(w) ? 1 + Math.floor(prng.random() * Math.max(1, whole - 1)) : whole;  // the log does not say how much a hit took off
     if (id === 'confusion') {
       const tries = S.conf.get(w) || 0;
       const opts = [2, 3, 4, 5].filter(x => x > tries);
       st.time = (opts.length ? opts[Math.floor(prng.random() * opts.length)] : tries + 1) - tries;
     }
     if (id === 'encore' || id === 'disable') {
-      if (!last) no(id + ' without a last move');
-      st.move = last;
+      const move = S.target.get(w + '|' + id) || last;
+      if (!move) no(id + ' without a last move');
+      st.move = move;
     }
     if (id === 'leechseed' || id === 'attract' || id === 'trapped') { st.source = foe; st.sourceSlot = foe.getSlot(); }
   }
@@ -340,19 +467,36 @@ function hydrate(battle, p, m, S, w, side, turn, prng, own) {
     const at = S.starts.get(w + '|slowstart');
     p.abilityState.counter = at ? Math.max(0, 5 - (turn - at.turn) + (at.afterUpkeep || at.turn === since.turn ? 1 : 0)) : 0;
   }
-  if (last && p.item && battle.dex.items.get(p.item).isChoice && p.activeMoveActions > 0) {
-    p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: last});
+  if (last && p.item && battle.dex.items.get(p.item).isChoice && p.activeMoveActions > 0 && !S.gained.has(w)) {
+    p.volatiles['choicelock'] = battle.initEffectState({id: 'choicelock', target: p, move: S.chosen.get(w) || last});
   }
-  const lastData = last && battle.dex.moves.get(last);
-  if (lastData && lastData.stallingMove && S.lastTurn.get(w) === turn - 1) {
-    p.volatiles['stall'] = battle.initEffectState({id: 'stall', target: p, counter: 3, duration: 1});
-  }
+  const stall = S.stall.get(w), result = S.result.get(w);
+  if (stall && stall.turn === turn - 1) p.volatiles['stall'] = battle.initEffectState({id: 'stall', target: p, counter: stall.counter, duration: 1});
+  p.moveThisTurnResult = undefined;
+  p.moveLastTurnResult = result && result.turn === turn - 1 ? result.ok : undefined;
   for (const k of S.starts.keys()) {  // volatiles the tracker does not keep (ability starts such as Flash Fire)
     if (!k.startsWith(w + '|')) continue;
     const id = k.slice(w.length + 1);
     if (id === 'flashfire' && !p.volatiles[id]) p.volatiles[id] = battle.initEffectState({id, target: p});
   }
-  if (p.ability === 'unburden' && !p.item && S.lostItem.has(w)) p.volatiles['unburden'] = battle.initEffectState({id: 'unburden', target: p});
+  const fallen = [...S.starts.keys()].find(k => k.startsWith(w + '|fallen'));
+  const turned = !!(S.starts.get(w + '|typechange') || {}).ability;
+  if (p.ability === 'supremeoverlord') p.abilityState.fallen = fallen ? Number(fallen.slice(-1)) : 0;
+  if (['protean', 'libero'].includes(p.ability) && turned) p.abilityState[p.ability] = true;  // once until it leaves the field
+  if (!own) p.shown = {fallen: fallen ? Number(fallen.slice(-1)) : 0, turned, chosen: S.chosen.get(w) || ''};  // for worlds.resample, which draws the ability and the item and takes this away
+  if (S.recharge.get(w) === turn - 1) p.volatiles['mustrecharge'] = battle.initEffectState({id: 'mustrecharge', target: p, duration: 1});
+  if (/^embodyaspect/.test(p.ability) && p.terastallized) p.abilityState.embodied = true;
+  if (p.ability === 'truant' && S.truant.has(w)) p.volatiles['truant'] = battle.initEffectState({id: 'truant', target: p});
+  const locked = S.locked.get(w), charging = S.charging.get(w);
+  if (!own && locked && locked.turn === turn - 1 && p.status !== 'slp') {  // it goes on for 2 or 3 turns in all
+    p.volatiles['lockedmove'] = battle.initEffectState({id: 'lockedmove', target: p, duration: 1, move: locked.move, trueDuration: locked.n === 1 && prng.random() < 0.5 ? 2 : 1});
+  }
+  if (!own && charging && charging.turn === turn - 1) {
+    p.volatiles['twoturnmove'] = battle.initEffectState({id: 'twoturnmove', target: p, duration: 1, move: charging.move});
+    p.volatiles[charging.move] = battle.initEffectState({id: charging.move, target: p});
+  }
+  // an opponent's ability may still be a placeholder: worlds.resample removes it again if another one is drawn
+  if ((p.ability === 'unburden' || !own) && !p.item && S.lostItem.has(w)) p.volatiles['unburden'] = battle.initEffectState({id: 'unburden', target: p});
 }
 
 function fieldDuration(full, at, turn, S, extender) { return Math.max(1, (extender ? 8 : full) - elapsed(at, turn)); }
@@ -480,7 +624,7 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
   if (t.oppUsedTera) for (const p of side.pokemon) p.canTerastallize = null;
   for (const s of battle.sides) {
     s.pokemonLeft = s.pokemon.filter(p => !p.fainted).length;
-    s.totalFainted = 6 - s.pokemonLeft;
+    s.totalFainted = S.faints[s.id];  // more than are missing after a Revival Blessing
     s.sideConditions = {};
   }
   for (const [k, at] of S.sides) {
@@ -495,6 +639,11 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
       const who = S.setter.get(k);
       const setter = who && s.pokemon.find(x => x.fullname === who);
       st.duration = fieldDuration(full, at, turn, S, id !== 'tailwind' && !!setter && setter.item === 'lightclay');
+      if (id !== 'tailwind' && setter && ['reflect', 'lightscreen', 'auroraveil'].includes(id)) {
+        const passed = elapsed(at, turn);
+        if (passed >= full || (s === own && S.clay.has(who))) st.duration = Math.max(1, 8 - passed);
+        else if (s !== own) st.shown = {setter: who, passed, clay: S.clay.has(who)};  // worlds.resample draws the setter's item
+      }
     }
   }
   const field = battle.field;
@@ -528,13 +677,19 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
     for (const s of battle.sides) if (s.active[0].hp > 0 && S.transformed.has(s.active[0].fullname)) no('transformed active');
     pendingSlots(battle, S, turn);
   }
+  for (const s of battle.sides) {  // as addVolatile links them: the trap ends when the one who set it leaves
+    const p = s.active[0], foe = s.foe.active[0], trap = p.volatiles['trapped'];
+    if (!trap || trap.source !== foe) continue;
+    Object.assign(trap, {linkedPokemon: [foe], linkedStatus: 'trapper'});
+    foe.volatiles['trapper'] = battle.initEffectState({id: 'trapper', name: 'trapper', target: foe, source: p, sourceSlot: p.getSlot(), linkedPokemon: [p], linkedStatus: 'trapped'});
+  }
   if (faint) {  // as at the end of Battle.runAction: the turn ends once the replacements are in
     if (!S.afterUpkeep) no('a faint before the end of the turn');
     battle.queue.clear();
     battle.midTurn = true;
     for (const s of battle.sides) {
       const p = s.active[0];
-      if (p.hp > 0) p.activeTurns = Math.max(0, p.activeTurns - 1);
+      if (p.hp > 0) { p.activeTurns = Math.max(0, p.activeTurns - 1); p.moveThisTurnResult = p.moveLastTurnResult; }  // the coming turn takes it over
       else {  // as in Battle.faintMessages and checkFainted
         p.clearVolatile(false);
         p.isActive = p.isStarted = false;

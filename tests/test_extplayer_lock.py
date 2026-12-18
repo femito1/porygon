@@ -138,3 +138,61 @@ def test_the_bank_never_runs_out(overhead):
         bank -= 5 * int((extplayer.allowance(min(bank, 300)) + overhead) // 5)
         least = min(least, bank)
     assert least >= 10
+
+
+class Server(Player):
+    """Messages as they come from the server, handled by poke-env's rule: a battle's messages wait for each other, and a request is answered before the next one is read."""
+
+    def __init__(self, searcher):
+        self.sent, self.rooms, self.locks = [], {}, {}
+        self.ps_client = SimpleNamespace(_handle_message=self.poke_env)
+        super().__init__(searcher)
+
+    async def poke_env(self, message):
+        tag = message.split("\n")[0][1:]
+        b = self.rooms.setdefault(tag, battle(tag))
+        async with self.locks.setdefault(tag, asyncio.Lock()):
+            if "|request|" in message:
+                self.sent.append((await self.choose_move(b)).message)
+            if "|win|" in message:
+                b.finished = True
+
+    def get(self, *messages, gap=.02):
+        async def run():
+            tasks = []
+            for m in messages:
+                tasks.append(asyncio.create_task(self.ps_client._handle_message(m)))
+                await asyncio.sleep(gap)
+            await asyncio.gather(*tasks)
+        asyncio.run(run())
+
+
+CLOCK = ">battle-1\n|inactive|Time left: {} sec this turn | {} sec total"
+
+
+def test_the_clock_is_read_although_poke_env_holds_it_back():
+    """Codex R66: the request keeps the battle's lock until it is answered, so its clock was read only afterwards, by every decision."""
+    player = Server(SlowSearcher())
+    player.get('>battle-1\n|request|{"active":[]}', CLOCK.format(56, 56))
+    assert player.sent == ["/choose move 1"] and player.stats["no_clock"] == 0 and player.searcher.seconds[0] == pytest.approx(10, abs=.2)
+
+
+def test_a_corrected_request_stays_on_the_same_clock():
+    player = Server(SlowSearcher())
+    player.get('>battle-1\n|request|{"active":[]}', CLOCK.format(10, 10), gap=.3)
+    player.get('>battle-1\n|request|{"active":[],"update":true}')
+    assert player.stats["no_clock"] == 0 and player.searcher.seconds[1] == pytest.approx(9.4 / 5, abs=.1)
+
+
+def test_a_result_that_waits_behind_the_decision_is_seen():
+    player = Server(SlowSearcher())
+    player.get('>battle-1\n|request|{"active":[]}', CLOCK.format(56, 56), ">battle-1\n|win|me", gap=.01)
+    assert player.sent == [""]
+
+
+def test_a_missing_clock_counts_on_from_the_last_one():
+    player = Server(SlowSearcher())
+    player.get('>battle-1\n|request|{"active":[]}', CLOCK.format(5, 5))
+    player.searcher.hangs, t = 1, time.monotonic()
+    player.get('>battle-1\n|request|{"active":[]}')
+    assert player.stats["no_clock"] == 1 and player.stats["killed"] == 1 and time.monotonic() - t < 2.5 and player.searcher.seconds[1] < 1
