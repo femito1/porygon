@@ -1050,7 +1050,7 @@ class Trainer:
         self.distill = None
         if args.distill:
             self.distill = DistillSet(args.distill, self.gen, args.distill_val_frac, np.random.default_rng(args.seed))
-        self.rare = PairSet(args.rare, self.gen, args.rare_val_frac, np.random.default_rng(args.seed + 1)) if args.rare else None
+        self.rare = PairSet(args.rare, self.gen, args.rare_val_frac, np.random.default_rng(None if args.seed is None else args.seed + 1)) if args.rare else None
         self.ema = EMA(self.net, args.ema_decay) if args.ema_decay > 0 else None
         if self.ema is not None and ck is not None and "ema" in ck:
             self.ema.load_state_dict(ck["ema"])
