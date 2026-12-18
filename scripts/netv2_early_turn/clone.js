@@ -26,12 +26,13 @@ class TrackedBattle {
 
   snapshot() {
     return {format: this.format, seed: this.seed, teams: JSON.parse(JSON.stringify(this.teams)),
-      state: JSON.stringify(this.sim.battle), streams: this.streams.map(x => x.slice())};
+      state: JSON.stringify(this.sim.battle), streams: this.streams.map(x => x.slice()), ...(this.usernames ? {usernames: this.usernames} : {})};
   }
 
   static restore(root) {
     const out = new TrackedBattle(root.format, root.seed, root.teams, false);
     out.streams = root.streams.map(x => x.slice());
+    out.usernames = root.usernames;  // a copy of the copy needs them too
     for (const s of [0, 1]) {
       if (root.usernames) out.trackers[s].username = root.usernames[s];  // streams of a real server carry the players' names
       for (const message of out.streams[s]) out.trackers[s].onLog(message);
