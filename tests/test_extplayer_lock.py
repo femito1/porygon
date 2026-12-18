@@ -28,7 +28,7 @@ class SlowSearcher:
     """`hangs`: how many decisions wait for an answer that never comes; `fails`: how many raise."""
 
     def __init__(self, hangs=0, fails=0):
-        self.stats = {"crashes": 0, "killed": 0, "no_clock": 0}
+        self.stats = {"crashes": 0, "killed": 0, "skipped": 0, "no_clock": 0}
         self.inside, self.most, self.guard, self.hangs, self.fails, self.starts, self.seconds, self.raw = 0, 0, threading.Lock(), hangs, fails, 0, [], {}
         self.start()
 
@@ -107,6 +107,15 @@ def test_a_hanging_host_costs_neither_the_game_nor_the_next_decision():
     assert time.monotonic() - t < 4 and player.stats["killed"] == 1
     player.see("battle-1", 300)
     assert play(player, battle()) == ["/choose move 1"] and player.searcher.starts == 2
+
+
+def test_a_decision_that_never_got_the_host_is_skipped_and_kills_nothing():
+    player = Player(SlowSearcher(hangs=1))
+    player.choose_random_move = lambda b: SimpleNamespace(message="/choose random")
+    player.see("battle-1", 8)  # hangs, and is given up after four seconds
+    player.see("battle-2", 3)  # waits behind it for a second and a half
+    assert play(player, battle("battle-1"), battle("battle-2")) == ["/choose move 2", "/choose random"]
+    assert (player.stats["killed"], player.stats["skipped"], player.stats["crashes"]) == (1, 1, 0) and len(player.searcher.seconds) == 1
 
 
 def test_a_failed_search_plays_the_networks_choice_on_a_fresh_host():

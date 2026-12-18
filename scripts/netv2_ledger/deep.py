@@ -178,8 +178,8 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
                     trail[s["id"]] += [z] * (depth - len(trail[s["id"]]))
                 else:
                     live.append(s)
-            # an early answer waits until every world has a scored turn (a few rounds at most): those without one would be left out, and they are not a random part (Codex R67)
-            waits = early and not finish and len(groups) == 1 and step < 6 and any(not trail[s["id"]] and split(s["id"])[:2] not in bad for s in live)
+            # an early answer waits until every world has a scored turn (at most six rounds, and no new one after 10 s): those without one would be left out, and they are not a random part (Codex R67)
+            waits = early and not finish and len(groups) == 1 and step < 6 and (deadline is None or time.monotonic() < deadline + 10) and any(not trail[s["id"]] and split(s["id"])[:2] not in bad for s in live)
             if deadline is not None and live and time.monotonic() > deadline and not waits:
                 host.call("drop", batch=[{"id": s["id"]} for s in live])
                 if not early or finish or len(groups) > 1:

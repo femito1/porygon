@@ -52,8 +52,15 @@ PORT=$(( $(netv2_base_port) + 8 ))
 LOOPS=()
 trap 'kill "${LOOPS[@]}" 2>/dev/null || true; netv2_stop_servers
       pkill -u "$USER" -f "run.py --websocket-uri ws://localhost:$PORT/" || true
-      cp "$LOGS"/fp0.log "$OUT"/ 2>/dev/null || true; for f in "$LOGS"/fp*.log; do grep -n -B 12 "^restarting" "$f" | tail -60 > "$OUT/restarts-$(basename "$f")" || true; done; rm -rf "$LOGS"' EXIT
-netv2_server "$PORT" "$OUT" "$SEED" '^fp'
+      rm -f "$OUT/teams"; cp "$LOGS"/fp0.log "$OUT"/ 2>/dev/null || true; for f in "$LOGS"/fp*.log; do grep -n -B 12 "^restarting" "$f" | tail -60 > "$OUT/restarts-$(basename "$f")" || true; done; rm -rf "$LOGS"' EXIT
+for ((t = 0; ; t++)); do  # the server of the arm before may still be closing
+  (exec 3<> "/dev/tcp/localhost/$PORT") 2>/dev/null || break
+  [ "$t" -lt 300 ] || { echo "port $PORT is still in use" >&2; exit 1; }; sleep 1
+done
+mkdir -p "$LOGS/teams"; ln -s "$LOGS/teams" "$OUT/teams"  # the server writes a file there for every battle it creates, our client reads none of them
+NETV2_TEAMS=1 netv2_server "$PORT" "$OUT" "$SEED" '^fp'
+created() { ls "$LOGS/teams" | wc -l; }
+finished() { (cat "$OUT"/battles.jsonl 2>/dev/null || true) | wc -l; }
 netv2_preread "$FP/$FP_VENV" "$FP/fp" "$GLORIA"/.venv/lib/python3.12/site-packages/torch
 netv2_wait_servers
 NAMES=()
@@ -74,14 +81,18 @@ echo "$K Foul Play instances up on port $PORT"
 # wsp: every logged per-state iteration count must be FP_ITERS (1000 ms states) or FP_ITERS/2 rounded up to 1000
 # (500 ms states), or 1000 on a single-option state (poke-engine's own quick exit; fp_iters_check.py); checked every
 # 60 s and once more after the games; a mismatch voids the arm and stops the games
-CHECK=$(dirname "$WRAP")/fp_iters_check.py
+CHECK=$HC/scripts/wsp/fpcal/fp_iters_check.py
 [ -f "$CHECK" ] || { echo "no $CHECK" >&2; exit 1; }
 iters_check() {
   local msg
   if msg=$("$PY" -I "$CHECK" "$FP_ITERS" "$LOGS"/fp*.log 2>&1); then echo "$(date -u +%FT%T) $msg" > "$OUT/ITERS_OK"; return 0; fi
   echo "$(date -u +%FT%T) $msg" > "$OUT/ITERS_MISMATCH"; return 1
 }
-( while sleep 60; do
+( DONE=0 SINCE=$SECONDS
+  while sleep 60; do
+    [ "$(finished)" = "$DONE" ] || { DONE=$(finished) SINCE=$SECONDS; }
+    # no battle can last an hour on the timer: somebody hangs (a client that never logs in waits for ever)
+    [ $((SECONDS - SINCE)) -lt 3600 ] || { echo "$DONE games, none in the last hour" > "$OUT/STALLED"; pkill -u "$USER" -f "vs_foulplay.py .*--port $PORT " || true; exit 0; }
     iters_check || { pkill -u "$USER" -f "vs_foulplay.py .*--port $PORT " || true; exit 0; }
   done ) &
 LOOPS+=($!)
@@ -90,8 +101,11 @@ export PYTHONPATH="$HC:$HC/src:$GLORIA/.engine-gen9" PORYGON_NODE="$GLORIA/.node
 # Foul Play instances sometimes stop answering, and a client then gives them up: further rounds play the games that are missing.
 CLIENTS=${CLIENTS:-4}
 for ROUND in 0 1 2 3 4 5 6 7; do
-  HAVE=$( (cat "$OUT"/battles.jsonl 2>/dev/null || true) | wc -l); LEFT=$((N - HAVE)); [ "$LEFT" -gt 0 ] || break
-  [ "$ROUND" = 0 ] || { echo "round $ROUND: $LEFT games are missing"; sleep 60; }
+  # the server numbers battles as they are created, so only games that were never created can be made up: wait for the battles still going on (their timer ends them)
+  for ((t = 0; t < 180; t++)); do [ "$(finished)" -lt "$(created)" ] || break; sleep 10; done
+  [ "$(finished)" -ge "$(created)" ] || { echo "a battle was created and never finished: this arm cannot be completed" >&2; exit 1; }
+  LEFT=$((N - $(created))); [ "$LEFT" -gt 0 ] || break
+  [ "$ROUND" = 0 ] || echo "round $ROUND: $LEFT games are missing"
   # exactly the missing games: a full share for everybody, or one each for as many opponents as games are left (another set every round)
   EACH=$((LEFT / K)); ASK=$K; [ "$EACH" -gt 0 ] || { EACH=1; ASK=$LEFT; }
   PIDS=()
@@ -103,8 +117,9 @@ for ROUND in 0 1 2 3 4 5 6 7; do
     PIDS+=($!)
   done
   wait "${PIDS[@]}" || true
-  [ ! -e "$OUT/ITERS_MISMATCH" ] || break
+  [ ! -e "$OUT/ITERS_MISMATCH" ] && [ ! -e "$OUT/STALLED" ] || break
 done
 cat "$OUT"/results-*.jsonl > "$OUT/results.jsonl"; tail -n 4 "$OUT"/vs-*.log | tee "$OUT/vs.log"
 iters_check || true  # the games of the last minute
+"$PY" -I "$HC/scripts/netv2_ledger/fp_audit.py" --complete "$OUT" "$N"  # fails the arm unless every game is there, in the server's record and in ours
 "$PY" scripts/netv2_pool_ci.py "$OUT" 2>&1 | tee "$OUT/result.txt" || true

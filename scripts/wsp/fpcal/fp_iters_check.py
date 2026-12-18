@@ -13,6 +13,7 @@ Reads Foul Play's INFO logs (one instance per file, decisions in order). A decis
     and again by the main process; every one of them is a single-option state).
 Why this exists: the first fpcal job (1173956) voided both arms because its check rejected those forced states;
 the fixed-iteration launcher itself had taken effect (its fp0.logs show only N, N/2 and these 1000s).
+Every state must be logged exactly twice, by the worker and by the main process (12-18, Codex R68: missing lines went unseen).
 An unfinished trailing decision (the instance is still searching) is not checked. Prints one summary line.
 """
 import re
@@ -35,11 +36,12 @@ def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
             lines = open(path, errors="replace").read().splitlines()
         except FileNotFoundError:
             continue
+        states = 0  # how many the current decision samples
         block = None  # [(state index, iterations)] of the current decision; None outside a decision
         visited: dict[int, float] = {}  # state index -> % of root visits on side one's most visited option
         for line in lines:
-            if SAMPLING.search(line):
-                block, visited = [], {}
+            if m := SAMPLING.search(line):
+                states, block, visited = int(m.group(1)), [], {}
                 continue
             m = ITERS.search(line)
             if m:
@@ -62,6 +64,8 @@ def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
                         seen["1000 single-option"] += 1
                     else:
                         bad.append(f"{path}: Iterations {i}: {v} (state visited {visited.get(i)}%)")
+                if sorted(i for i, _ in block) != sorted([*range(states)] * 2):
+                    bad.append(f"{path}: {len(block)} iteration lines for {states} states")
                 seen["decisions"] += 1
                 block = None
     return bad, seen

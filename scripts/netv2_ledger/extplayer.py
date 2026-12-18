@@ -35,7 +35,7 @@ class HonestSearcher:
     def __init__(self, net, *, universes=16, tau=0.01, min_prob=0.01, temperature=0.5, seed=0, device="cpu", search=True):
         self.net, self.universes, self.tau, self.min_prob, self.temperature = net, universes, tau, min_prob, temperature
         self.seed, self.device, self.search, self.n = seed, device, search, 0
-        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "no_clock": 0}
+        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "skipped": 0, "no_clock": 0}
         self.raw = {}  # raw["choice"]: what the network alone plays, known before the search starts
         self.start()
 
@@ -221,8 +221,9 @@ class HonestPlayer(Player):
             choice = await asyncio.wait_for(asyncio.to_thread(self.decide, battle, raw, start + share, stream, focal, self.username), max(patience, 0))
         except Exception as e:  # noqa: BLE001 - never stall the battle timer
             raw["late"] = True
-            self.stats["killed" if isinstance(e, asyncio.TimeoutError) else "crashes"] += 1
-            if self.searcher.raw is raw:  # not if it still waits for another battle's decision
+            ours = self.searcher.raw is raw  # not if it never started: no time was left, or it still waits for another battle's decision
+            self.stats["crashes" if not isinstance(e, asyncio.TimeoutError) else "killed" if ours else "skipped"] += 1
+            if ours:
                 self.searcher.proc.kill()
             print(f"honest search failed in {tag} with {left} s on the clock: {e!r}", flush=True)
             choice = raw.get("choice")

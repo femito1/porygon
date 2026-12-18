@@ -1,6 +1,9 @@
-"""python fp_replay.py JOB_DIR JOB_DIR ... : FREE minus MIX against Foul Play (FREE-PREREG.md). Each JOB_DIR holds free/ and mix/ (one foulplay-* run each), played on one machine with the
-same teams. Every run must pass fp_audit.py against the other arm of its job; then the pairs of all jobs are pooled. A tie counts one half."""
+"""FREE minus MIX against Foul Play (FREE-PREREG.md).
+    python fp_replay.py RUNS                  RUNS holds the two registered jobs, one/ and two/, each with free/ and mix/: the score
+    python fp_replay.py --audit JOB GAMES     the faults of one job's arms, no result
+Nothing about a result is printed unless every arm of both jobs passes fp_audit.py against the other arm of its job and is what was registered. A tie counts one half."""
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -8,6 +11,9 @@ if __package__:
     from .fp_audit import facts, faults, rows
 else:
     from fp_audit import facts, faults, rows
+
+JOBS, GAMES = {"one": (8274960, ("free", "mix")), "two": (8274970, ("mix", "free"))}, 504  # as in fp_replay_run.sh
+CUT = {"free": '"min_prob": 0.0, "tau": 0.0', "mix": '"min_prob": 0.01, "tau": 0.01'}
 
 
 def pair_scores(run):
@@ -32,31 +38,49 @@ def runs_of(job):
     return runs
 
 
-def audit(job):
+def audit(job, games):
     f = {arm: facts(run) for arm, run in runs_of(job).items()}
-    return f, {arm: faults(f[arm], f[other]) for arm, other in (("free", "mix"), ("mix", "free"))}
+    bad = {arm: faults(f[arm], f[other], games) for arm, other in (("free", "mix"), ("mix", "free"))}
+    for arm, a in f.items():
+        n = max(a["decisions"], 1)
+        print(f"{job} {arm}: {a['games']} games; of {n} decisions {a['cut_short'] / n:.2%} cut short, {a['killed'] / n:.2%} killed, {a['skipped'] / n:.2%} skipped, {a['crashes']} crashed, "
+              f"{a['no_clock'] / n:.2%} without the clock; off the board: ours {a['ours_off_board']}, all {a['off_board']}; {'fit' if not bad[arm] else 'NOT FIT: ' + ', '.join(bad[arm])}")
+    return f, bad
 
 
-def main(jobs):
-    fit, arms, gain = True, {"free": [], "mix": []}, []
-    for job in jobs:
-        f, bad = audit(job)
-        for arm in ("free", "mix"):
-            n = max(f[arm]["decisions"], 1)
-            print(f"{job} {arm}: {f[arm]['games']} games; of {n} decisions {f[arm]['cut_short'] / n:.2%} cut short, {f[arm]['killed'] / n:.2%} killed, {f[arm]['crashes']} crashed, "
-                  f"{f[arm]['no_clock'] / n:.2%} without the clock; off the board: ours {f[arm]['ours_off_board']}, all {f[arm]['off_board']}; {'fit' if not bad[arm] else 'NOT FIT: ' + ', '.join(bad[arm])}")
-            fit &= not bad[arm]
-        if any(bad.values()):
-            continue
+def other_design(job, seed, order):
+    """What the arms' manifests and folder dates say against the registration."""
+    runs, bad = runs_of(job), []
+    for arm, run in runs.items():
+        told = (run / "manifest.txt").read_text()
+        bad += [f"{arm}: not {w}" for w in (f"--seed {seed} ", "--fp-iters 200000 ", CUT[arm], '"worlds": 64', '"seconds": 30') if w not in told]
+    when = {arm: re.search(r"\d{8}-\d{6}", run.name)[0] for arm, run in runs.items()}
+    return bad + ([] if when[order[0]] < when[order[1]] else ["arms in the other order"])
+
+
+def main(runs):
+    jobs, fit, teams = {name: Path(runs) / name for name in JOBS}, True, []
+    for name, job in jobs.items():
+        f, bad = audit(job, GAMES)
+        wrong = other_design(job, *JOBS[name])
+        if wrong:
+            print(f"{job}: not the registered job: {', '.join(wrong)}")
+        fit &= not wrong and not any(bad.values())
+        teams.append(f["free"]["teams"])
+    if teams[0] == teams[1]:
+        print("both jobs played the same teams")
+        fit = False
+    if not fit:
+        print("NOT FIT: no score")
+        return 1
+    arms, gain = {"free": [], "mix": []}, []
+    for job in jobs.values():
         s = {arm: pair_scores(run) for arm, run in runs_of(job).items()}
         for arm in arms:
             arms[arm] += [s[arm][p] for p in sorted(s[arm])]
         here = [s["free"][p] - s["mix"][p] for p in sorted(s["free"])]
         gain += here
         print(f"{job}: FREE minus MIX {100 * sum(here) / len(here):+.2f} over {len(here)} pairs")
-    if not fit:
-        print("NOT FIT: no score")
-        return 1
     for arm, x in arms.items():
         print("{}: {:.2f} +- {:.2f}".format(arm, *(100 * v for v in mean_ci(x))))
     m, h = mean_ci(gain)
@@ -65,4 +89,6 @@ def main(jobs):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    if sys.argv[1] == "--audit":
+        sys.exit(any(audit(sys.argv[2], int(sys.argv[3]))[1].values()))
+    sys.exit(main(sys.argv[1]))

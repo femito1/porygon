@@ -26,7 +26,7 @@ class DeepSearcher:
         self.net, self.weights, self.finish, self.worlds, self.chunk, self.seconds = net, np.array(weights), finish, worlds, chunk, seconds
         self.replace, self.tau, self.min_prob, self.temperature, self.seed, self.device, self.n = replace, tau, min_prob, temperature, seed, device, 0
         self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None}
-        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "no_clock": 0, "worlds": 0, "cut_short": 0}
+        self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "skipped": 0, "no_clock": 0, "worlds": 0, "cut_short": 0}
         self.why, self.raw = Counter(), {}  # raw["choice"]: what the network alone plays, known before the search starts
         self.start()
 
