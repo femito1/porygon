@@ -12,11 +12,8 @@ say() { echo "$(date -u +%FT%T) $*" | tee -a "$D/STATUS"; }
 fail() { say "FAILED: $*"; echo "$(date -u +%FT%T) $*" >> "$D/FAILED"; exit 1; }
 [ -e "$D/FAILED" ] && fail "a FAILED file exists"
 [ "$(sha256sum "$S" | cut -c1-16)" = "$S_SHA" ] || fail "S checksum"
-[ -s "$D/LABELS.txt" ] || fail "no frozen label list LABELS.txt"
-while read -r f h; do [ "$(sha256sum "$f" | cut -c1-16)" = "$h" ] || fail "label file changed: $f"; done < "$D/LABELS.txt"
-mkdir -p "$D/labels-frozen"; LIST=$(awk '{print $1}' "$D/LABELS.txt" | tr '\n' ' ')
-# the trainer takes one glob: hard links of the frozen files in one directory
-for f in $LIST; do ln -f "$f" "$D/labels-frozen/$(basename "$(dirname "$f")")-$(basename "$f")"; done
+[ -s "$D/LABELS.txt" ] || fail "no frozen label list LABELS.txt (freeze.sh)"
+while read -r f h; do [ "$(sha256sum "$f" | cut -c1-16)" = "$h" ] || fail "frozen label file changed: $f"; done < "$D/LABELS.txt"
 GLOB="$D/labels-frozen/*.jsonl"
 [ -d "$D/pool-pinned" ] || fail "no pinned pool"
 export PYTHONPATH=$D/tree/src OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1

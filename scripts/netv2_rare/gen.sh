@@ -5,5 +5,7 @@ S=${RARE_NET:-$D/S.pt}
 for ((i = 0; i < $3; i++)); do
   seed=$(( $2 + i ))
   $PORYGON_PYTHON -m scripts.netv2_rare.roots --net "$S" --seed $seed --games $4 --batch 16 --pick "${5:-critic}" --device cuda --out "$D/$1/roots-$seed.jsonl" > "$D/$1/roots-$seed.log" 2>&1 &
+  pids+=($!)
 done
-wait; echo "exit" >> "$D/$1/DONE"
+bad=0; for p in "${pids[@]}"; do wait "$p" || bad=$((bad + 1)); done
+echo "exit $bad failed" >> "$D/$1/DONE"

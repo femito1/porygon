@@ -18,7 +18,7 @@ The hidden assumption removed here: that the policy-gradient signal is a fair ju
 
 **Loss** (`train.py --rare GLOB --rare-coef C --rare-batch 256 --rare-kappa 2`): each PPO minibatch adds C · mean(u²/(2κ) − Δu), u = z(a) − z(b) − d₀, over B rows (train split; 5% of games held out and only monitored).
 The gradient on the logit gap is −Δ at the start and zero at u = κΔ, the log-odds shift of KL-regularised policy improvement (Codex R62). It does not contain π(a).
-C: 0.10 x the median ratio of PPO's gradient norm to the rare term's, on the smoke's measured updates (diag/rare_gnorm_ppo, diag/rare_gnorm).
+C: 0.10 x the median ratio of PPO's gradient norm to the (unweighted) rare term's, on 12 calibration updates at C = 1 from S (diag/rare_gnorm_ppo, diag/rare_gnorm; run_fork.sh).
 
 **Arms**, both from the same G9q checkpoint (S = `ckpt_05385020676.pt`, sha 90743d7f…, also the label net), optimizer state, constant lr 7e-5, the same PPO recipe as G9q, the same label shards in the same order, for N = 64M env steps, one after the other on the A40 while G9P4 is parked:
 - `rare`: C = 0.1 (to be set by the smoke: the new term's gradient norm about 10% of PPO's).
@@ -34,5 +34,7 @@ C: 0.10 x the median ratio of PPO's gradient norm to the rare term's, on the smo
 
 **Rule:** PASS if the primary lower bound is above 0 and the estimate at least +1 point; then the search with the `rare` net is tested (FPMIX-style against Foul Play, then the arena).
 Futility: primary upper bound below +1. Collapse stop: entropy below 0.50 or ptop above 0.60 for 5 monitored updates in a row (G9q's guards). Anything else: OPEN.
+
+**Known limits** (Codex R63): roots come only from games that reach the drawn turn (long games weigh more); the Rust simulator does not carry the count of fainted teammates (Supreme Overlord, Last Respects, Revival Blessing: label noise in those positions).
 
 **What it cannot show:** the labels come from S against S; a move that only beats S's own replies would be learnt as good (exploitation of the self-play opponent). The outside opponents and Foul Play decide.

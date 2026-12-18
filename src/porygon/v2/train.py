@@ -626,7 +626,7 @@ def ppo_update(net: Net, opt, data: dict, args, device, amp: bool, measure_ratio
                         n_ppo += float((g0 * g0).sum())
                         n_rare += float((gr * gr).sum())
                     m.add("diag/rare_gnorm_ppo", n_ppo ** 0.5)
-                    m.add("diag/rare_gnorm", n_rare ** 0.5)
+                    m.add("diag/rare_gnorm", n_rare ** 0.5 / args.rare_coef)  # unweighted: the gradient of the rare loss itself
                     m.add("diag/rare_cos", dot / max(1e-12, (n_ppo * n_rare) ** 0.5))
             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), args.max_grad_norm)
             opt.step()

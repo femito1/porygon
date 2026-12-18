@@ -65,9 +65,10 @@ class PairSet:
                     if r["a"] == r["b"] or not (mask[r["a"]] > 0 and mask[r["b"]] > 0):
                         drop("actions")
                         continue
-                    if not (math.isfinite(r["d0"]) and abs(r["delta"]) <= 1 and len(r["ra"]) == len(r["rb"]) == pairs):
+                    if not (math.isfinite(r["d0"]) and len(r["ra"]) == len(r["rb"]) == pairs):
                         drop("values")
                         continue
+                    r["delta"] = float(np.mean(r["ra"]) - np.mean(r["rb"]))  # recomputed from the results; the stored value is not trusted
                     if any(ends.get(str(x), [0, 1])[1] != 0 or ends.get(str(x), [0, 1])[0] != pairs for x in (r["a"], r["b"])):
                         drop("refused or unfinished")  # the forced first choice was refused in a world, or a battle did not end
                         continue

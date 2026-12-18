@@ -26,13 +26,14 @@ def tmp(tmp_path):
 
 
 def write_pairs(path, games, delta=0.5, seed=7, bad=()):
+    """delta: the label, written as results ra = [1, 2 delta] and rb = [1 - ..., ...] whose mean difference is delta; the stored "delta" field is wrong on purpose."""
     dt = np.dtype([(k, np.dtype(d), tuple(s)) for k, (s, d) in fields(GEN).items()])
     with open(path, "w") as f:
         f.write(json.dumps({"kind": "config", "seed": str(seed), "pairs": "2", "row": [[n, str(dt[n].base), list(dt[n].shape)] for n in dt.names]}) + "\n")
         for g in games:
             row = np.zeros(1, dt)
             row["action_mask"][0, LEGAL] = 1
-            r = {"kind": "root", "id": str(g), "obs": base64.b64encode(row.tobytes()).decode(), "a": A, "b": B, "delta": delta, "ra": [1.0, 0.5], "rb": [0.0, 0.5],
+            r = {"kind": "root", "id": str(g), "obs": base64.b64encode(row.tobytes()).decode(), "a": A, "b": B, "delta": -9.0, "ra": [1.0, 0.5 + delta], "rb": [1.0 - delta, 0.5],
                  "d0": 0.0, "ends": {str(A): [2, 0], str(B): [2, 0]}}
             if g in bad:
                 r["ends"][str(A)] = [2, 1]  # a world refused the forced first choice

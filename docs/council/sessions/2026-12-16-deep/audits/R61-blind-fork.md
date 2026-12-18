@@ -43,3 +43,15 @@ Prompt and answer: scratchpad `cx/R61.md`, `cx/R61-out.md` (Codex CLI, read-only
 | host.js and fastenv encode with the same `encodeFields`; byte-equal on 849 rows (Codex's local probe) | not rerun by me; tests/test_fastenv_parity.py exists | taken as Codex's probe; the smoke compares the loss at u = 0 |
 | Pin the uncooled checkpoint at ~5.39B as S for both arms and the labels; 64M steps each, one after the other on the A40 while G9P4 is parked (22-25 A40 hours) | S = G9q `ckpt_05385020676.pt`, copied to `council/rare-20261218/S-ckpt.pt` (sha 90743d7f…), loads with `porygon.v2.model.load` | adopted |
 | Throughput 0.5-2 s per root, 65,536 rows in 11-46 h | measured: 51 kept roots from 64 games in 119 s on one CPU (~1,500 per hour per process) | Codex too slow by ~3x; 6 processes on the A16 started 12-18 02:59Z (seeds 101-106, 20,000 games each) |
+
+## R63: Codex reviews the code (commit 4da0259). My check of each finding
+
+| Codex's finding | My check | Holds? / what I did |
+|---|---|---|
+| 1. `args.seed + 1` crashes when G9q's launch has no `--seed` | train.py: G9q's stored args have `seed: None` | yes; fixed (`None` passes through) in 4cc2039; run_fork.sh also passes a fixed `--seed` |
+| 2. The Rust import drops `side.totalFainted`, which Supreme Overlord, Last Respects and Revival Blessing read | rust/pikanode/position.js has no `totalFainted`; Showdown reads it at abilities.ts:4733, moves.ts:10098 | **yes**, not fixed: only those effects, a and b start from the same state, so it is label noise and not a lean toward a; recorded as a limit |
+| 3. The calibration formula is off by C if measured at C ≠ 1 (the probe measured C x gradient) | train.py probe: `p.grad − g_ppo` after `(C · loss).backward()` | yes in general; run_fork.sh calibrates at C = 1, where it was right. Now logged unweighted (÷ C) in both trees, so any C works |
+| 4. A crashed generator still writes DONE (bare `wait`); the loader trusted the stored Δ and the file's own K, net and pick | gen.sh; rare.py | **yes**: gen.sh waits on each process and counts failures; rare.py recomputes Δ from the results (test writes a wrong stored Δ on purpose); new freeze.sh copies complete lines only and rejects files whose config is not net S, `--pick critic`, `--pairs 8`; run_fork.sh checks the frozen copies' sha |
+| 5. Roots skew toward games long enough to reach the drawn turn; a draw of 30 can root at 31; critic and uniform keep different sets when the critic picks b | roots.py:63-86 | yes; inherent to "one root per game at a random turn"; the comparator is read on roots both kept; recorded |
+| 6. BF16 can move the starting gap | G9q runs `--no-bf16` (stored args), so amp is off; labels' d₀ from deep.evaluate in fp32 | not applicable to this recipe |
+| Root is the focal seat's live joint decision; both actions in its mask; hidden traps can refuse one (Arena Trap) and the loader drops logged refusals; 7 of 8 finished pairs dropped by the K check; sampled-world and real playouts leave the live game and `gens[i]` untouched | rare.py drop reasons; deep.py | consistent with my reading; no change |
