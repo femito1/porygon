@@ -40,4 +40,4 @@ It needs about 130 microseconds a choice, Showdown about 750.
 
 ## Still open
 
-The clock against a real server; timing; the design with equal load; registration; the reliability pilot; R67 on this round.
+The clock against a real server (since passed, see R67); timing; the design with equal load; registration; the reliability pilot; R67 on this round.

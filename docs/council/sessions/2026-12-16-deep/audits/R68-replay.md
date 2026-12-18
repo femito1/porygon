@@ -24,4 +24,4 @@ Answer: `~/.cache/porygon-cx/R68-out.md` (Codex CLI, read-only, ephemeral). Verd
 
 Tests: `test_fp_audit.py`, `test_extplayer_lock.py`, `test_deep_cut.py`: 34 passed.
 
-**Still open:** a trial of the new launcher (`smoke`: 24 + 26 games per arm on teams that no job uses), the clock check, and Codex's look (R69) at these repairs.
+**Still open:** a trial of the new launcher (`smoke`: 24 + 26 games per arm on teams that no job uses), and Codex's look at these repairs (R69). The clock check has passed (R67).

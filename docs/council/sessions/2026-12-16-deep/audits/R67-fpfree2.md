@@ -26,4 +26,8 @@ Answer: `~/.cache/porygon-cx/R67-out.md` (Codex CLI, read-only, ephemeral). Verd
 - **Rust against Showdown, played to the end with the same dice** (`validate.js`): 2,752 games could be played in both (1,045 any, 648 screens, 585 and 474 faints), and all 2,752 were identical. 19 more were left to Showdown by the loader (type change, transformed).
 - **Tests:** `test_fp_audit.py`, `test_deep_cut.py`, `test_extplayer_lock.py`: 19 passed.
 
-**Still open:** the result of the clock check against a real server (`clock_check.py`, running), and Codex's look at this round. The replay is not registered until both are done.
+**The clock check against a real server passed** (2026-12-18 18:29Z, `clock_check.py`, folder `council/clock-20261218/run2`): 24 whole games with the timer on, 1,867 decisions, every one with the server's reading, no game lost on the clock.
+Players that spend all they may and 1.3 s more kept at least 52 s; with every fifth decision hanging until its host was killed, at least 18 s; with random switches, at least 12 s. The server refused 245 of those switches, as meant (235 to a fainted Pokemon, 10 by a trapped one).
+A second try after a refusal counts from the original request, so its "wait for the clock" of up to 32 s is the first try's thinking time. It was run with the client of commit 1e7037ed, before the changes of this round and of R68. Those change what happens with 12 s or less on the clock, and no decision here had less than 16 s: that part is covered by `test_extplayer_lock.py` only.
+
+Codex's look at this round is R68 (`R68-replay.md`).
