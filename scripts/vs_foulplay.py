@@ -378,7 +378,7 @@ async def main():
                 searcher = DeepSearcher(policy, temperature=a.temperature, seed=a.honest_seed * 1000 + i, **a.deep)
             else:
                 searcher = HonestSearcher(policy, universes=a.universes, temperature=a.temperature, seed=a.honest_seed * 1000 + i)
-            players.append(HonestPlayer(searcher, account_configuration=AccountConfiguration(f"{prefix}x{i}", None), **common))
+            players.append(HonestPlayer(searcher, account_configuration=AccountConfiguration(f"{prefix}x{i}", None), **common, start_timer_on_battle_start=True))
     for i, _ in enumerate(a.opponents if a.player not in ("spec", "honest") else []):
         acc = AccountConfiguration(f"{prefix}x{i}", None)
         search = (partial(LoggedSearchPlayer, out=a.log_dir) if a.log_dir else SearchPlayer)

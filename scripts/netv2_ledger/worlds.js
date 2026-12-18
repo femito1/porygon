@@ -125,7 +125,7 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
       p.hp = hpInBucket(mon.hpFraction, p.maxhp, prng);
     }
   }
-  for (const st of Object.values(side.sideConditions)) {  // the importer's screens: five turns, or eight with a Light Clay
+  for (const st of battle.sides.flatMap(x => Object.values(x.sideConditions))) {  // the importer's screens: five turns, or eight with a Light Clay
     if (!st.shown) continue;
     const setter = side.pokemon.find(x => x.fullname === st.shown.setter);
     st.duration = (st.shown.clay || setter && (setter.item === 'lightclay' || toID(setter.set.item) === 'lightclay') ? 8 : 5) - st.shown.passed;

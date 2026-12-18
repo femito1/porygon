@@ -101,10 +101,10 @@ def test_battle_that_ends_during_the_search_gets_no_message():
 
 def test_a_hanging_host_costs_neither_the_game_nor_the_next_decision():
     player = Player(SlowSearcher(hangs=1))
-    player.see("battle-1", 7)  # seven seconds left: it may wait for one
+    player.see("battle-1", 7)  # seven seconds left: it may wait for half of them
     t = time.monotonic()
     assert play(player, battle()) == ["/choose move 2"]  # the network's own choice
-    assert time.monotonic() - t < 3 and player.stats["killed"] == 1
+    assert time.monotonic() - t < 4 and player.stats["killed"] == 1
     player.see("battle-1", 300)
     assert play(player, battle()) == ["/choose move 1"] and player.searcher.starts == 2
 
@@ -196,3 +196,15 @@ def test_a_missing_clock_counts_on_from_the_last_one():
     player.searcher.hangs, t = 1, time.monotonic()
     player.get('>battle-1\n|request|{"active":[]}')
     assert player.stats["no_clock"] == 1 and player.stats["killed"] == 1 and time.monotonic() - t < 2.5 and player.searcher.seconds[1] < 1
+
+
+def test_a_corrected_request_with_no_time_left_is_answered_at_once():
+    """Codex R67: five seconds on the clock, a trapped switch refused 4.8 s later. The server counts in steps of five: waiting another second loses the game."""
+    player = Player(SlowSearcher(hangs=1))
+    player.see("battle-1", 5)
+    when, left = player.clock["battle-1"]
+    player.clock["battle-1"] = when - 4.8, left
+    player.same.add("battle-1")
+    t = time.monotonic()
+    assert play(player, battle())[0].startswith("/choose ")
+    assert time.monotonic() - t < .2

@@ -229,7 +229,7 @@ fn position(dex: &Dex, s: &mut BattleState, j: &Json) -> R<()> {
             pokemon(dex, side, m, jm, i == 0 && num(jm, "hp") > 0.0)?;
         }
         if own.team[0].hp == 0 { own.active[0] = None; }
-        own.total_fainted = own.team.iter().filter(|m| m.hp == 0).count() as u8;
+        own.total_fainted = num(js, "totalFainted") as u8;  // a revived Pokemon's faint still counts
         own.fainted_this_turn = flag(js, "faintedThisTurn");
         own.fainted_last_turn = flag(js, "faintedLastTurn");
         if !flag(js, "canTera") { own.gimmicks_used.insert(pikapro::Gimmick::Terastallize); }

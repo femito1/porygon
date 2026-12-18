@@ -281,9 +281,8 @@ function parseStream(stream, dex) {
         }
         case '-sideend': S.sides.delete(e[2].slice(0, 2) + '|' + toID(e[3].replace(/^move: /, ''))); break;
         case '-swapsideconditions': {
-          const out = new Map();
-          for (const [k, v] of S.sides) out.set((k.startsWith('p1') ? 'p2' : 'p1') + k.slice(2), v);
-          S.sides = out;
+          const other = m => new Map([...m].map(([k, v]) => [(k.startsWith('p1') ? 'p2' : 'p1') + k.slice(2), v]));
+          S.sides = other(S.sides); S.setter = other(S.setter);  // a screen keeps the length its setter's Light Clay gave it
           break;
         }
         default:
@@ -637,12 +636,12 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
     const full = {reflect: 5, lightscreen: 5, auroraveil: 5, tailwind: 4, safeguard: 5, mist: 5, luckychant: 5}[id];
     if (full) {
       const who = S.setter.get(k);
-      const setter = who && s.pokemon.find(x => x.fullname === who);
+      const by = who && battle.sides.find(x => x.pokemon.some(y => y.fullname === who)), setter = by && by.pokemon.find(x => x.fullname === who);  // on the other side after a Court Change
       st.duration = fieldDuration(full, at, turn, S, id !== 'tailwind' && !!setter && setter.item === 'lightclay');
       if (id !== 'tailwind' && setter && ['reflect', 'lightscreen', 'auroraveil'].includes(id)) {
         const passed = elapsed(at, turn);
-        if (passed >= full || (s === own && S.clay.has(who))) st.duration = Math.max(1, 8 - passed);
-        else if (s !== own) st.shown = {setter: who, passed, clay: S.clay.has(who)};  // worlds.resample draws the setter's item
+        if (passed >= full || (by === own && S.clay.has(who))) st.duration = Math.max(1, 8 - passed);
+        else if (by !== own) st.shown = {setter: who, passed, clay: S.clay.has(who)};  // worlds.resample draws the setter's item
       }
     }
   }

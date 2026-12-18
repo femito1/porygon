@@ -89,13 +89,16 @@ export PYTHONPATH="$HC:$HC/src:$GLORIA/.engine-gen9" PORYGON_NODE="$GLORIA/.node
 # several client processes: one Python process can only use one core for its searches. Each plays its own opponents; the server pairs battles by their order.
 # Foul Play instances sometimes stop answering, and a client then gives them up: further rounds play the games that are missing.
 CLIENTS=${CLIENTS:-4}
-for ROUND in 0 1 2 3; do
+for ROUND in 0 1 2 3 4 5 6 7; do
   HAVE=$( (cat "$OUT"/battles.jsonl 2>/dev/null || true) | wc -l); LEFT=$((N - HAVE)); [ "$LEFT" -gt 0 ] || break
   [ "$ROUND" = 0 ] || { echo "round $ROUND: $LEFT games are missing"; sleep 60; }
+  # exactly the missing games: a full share for everybody, or one each for as many opponents as games are left (another set every round)
+  EACH=$((LEFT / K)); ASK=$K; [ "$EACH" -gt 0 ] || { EACH=1; ASK=$LEFT; }
   PIDS=()
   for ((c = 0; c < CLIENTS; c++)); do
-    MINE=(); for ((i = c; i < K; i += CLIENTS)); do MINE+=("${NAMES[$i]}"); done
-    "$PY" "$HC/scripts/vs_foulplay.py" "$NET" --player honest --port "$PORT" --opponents "${MINE[@]}" --n $(((LEFT + K - 1) / K)) --name-prefix "hon${SLURM_JOB_ID}c$c" --honest-seed $((c + 10 * ROUND)) \
+    MINE=(); for ((i = c; i < ASK; i += CLIENTS)); do MINE+=("${NAMES[$(((i + 5 * ROUND) % K))]}"); done
+    [ ${#MINE[@]} -gt 0 ] || continue
+    "$PY" "$HC/scripts/vs_foulplay.py" "$NET" --player honest --port "$PORT" --opponents "${MINE[@]}" --n $EACH --name-prefix "hon${SLURM_JOB_ID}c$c" --honest-seed $((c + 10 * ROUND)) \
       --results "$OUT/results-$ROUND-$c.jsonl" --format "$FORMAT" "$@" > "$OUT/vs-$ROUND-$c.log" 2>&1 &
     PIDS+=($!)
   done

@@ -73,3 +73,28 @@ all the word "shiny" on Morpeko. `validate.js`: 3,153 positions, 3,133 identical
 
 **FPFREE2 as registered above is withdrawn before any game.** The repairs change decisions, so FPMIX is no longer its comparison. Both MIX and FREE must be played again with the repaired code on the same teams.
 That design is to be registered below before any of its games, after the timing, a reliability pilot and Codex's second look.
+
+## FREE against MIX, replayed with the repaired code (design written 2026-12-18 ~17:55Z, before any of its games)
+
+**Question.** Against Foul Play, does the search over every legal move (FREE: `min_prob` 0, `tau` 0) do better than the same search with the 1% cut and the prior's small bonus (MIX: 0.01, 0.01)?
+
+**Both arms are played again.** The repairs change decisions (audits R65, R66, R67), so no earlier run is a comparison, and none is pooled with this one.
+
+**Design.** Two jobs (`fp_replay_run.sh`), each in an allocation of its own (1 GPU, 24 cores). Each plays both arms, one after the other on the same machine and the same teams: 504 games per arm, that is 252 pairs with the teams swapped.
+- Job `one`: seed 8274960, FREE first. Job `two`: seed 8274970, MIX first.
+- Network 363404a1, P4 in every odd world, 64 worlds x 8 turns, temperature 0.5, 12 Foul Play instances at 200,000 iterations, the same clock rule and at most 30 s a decision.
+- Two seeds, because two fresh servers with one seed would play the same pairs (R67, 6b).
+
+**Pilot.** Each job first plays 24 games per arm on teams of its own (its seed + 1). They are read for reliability only: `fp_audit.py` must find both arms fit, or the job stops there. 48 games per arm without a fault still allow a fault in about 6% of games. Their results do not count.
+
+**Fit to be scored.** `fp_audit.py`, each arm against the other arm of its job. In short: every registered pair, teams swapped and equal in both arms, all records in agreement, no crashed decision, at most 2% of our decisions killed and at most 2% without a clock reading,
+and for each side at most 1% of the games decided off the board. Decisions cut short are part of the player: reported, not judged. If any run is not fit, nothing is scored. A job that failed for a reason outside the player (node, queue) is played again whole, on the same seed.
+
+**Score.** `fp_replay.py`: the mean over the 504 pairs of FREE's minus MIX's score, with its 95% interval. One look, when both jobs have ended.
+
+**Decision.**
+- At least 0: FREE is admitted to the arena (TRIAL2-PREREG.md), where it is judged on its own.
+- Upper bound below 0: FREE is closed for outside opponents.
+- Otherwise: MIX stays, and FREE is not admitted.
+
+With 504 pairs the interval is about 4 points to each side, so this can show a large difference only. The level of either arm against Foul Play is reported beside it.

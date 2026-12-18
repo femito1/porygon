@@ -55,7 +55,13 @@ def test_a_search_that_ends_in_time_is_not_touched(monkeypatch):
     assert np.allclose(q[A], [.60, .65, .65]) and np.allclose(q[B], [.70, .20, .20])
 
 
-def test_a_world_without_a_scored_turn_is_left_out_and_counted(monkeypatch):
-    q, why = search(monkeypatch, {A: [.6] * 4, B: [None, .2, .2, .2]}, .5)
+def test_the_cut_waits_until_every_world_has_a_scored_turn(monkeypatch):
+    q, why = search(monkeypatch, {A: [.6] * 4, B: [None, .2, .2, .2]}, .5)  # the time is over before B is scored at all (Codex R67)
+    assert len(q[A]) == 4 and np.allclose(q[A], .6) and np.allclose(q[B], .2)
+    assert why["cut short"] == 1 and not why["cut short: worlds without a scored turn"]
+
+
+def test_a_world_that_never_gets_a_scored_turn_does_not_hold_the_cut_up(monkeypatch):
+    q, why = search(monkeypatch, {A: [.6] * 9, B: [None] * 9}, .5)
     assert q is None or not len(q[A])
     assert why["cut short: worlds without a scored turn"] == 4

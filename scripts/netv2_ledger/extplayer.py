@@ -216,9 +216,9 @@ class HonestPlayer(Player):
         left, told = await self.time_left(tag, asked)
         share = allowance(left) if told else min(allowance(None), allowance(left))
         start = time.monotonic() if tag in self.same else asked  # `left` counts from here
-        patience = start + min(2 * share + 10, (60 if left is None else left) - 6) - time.monotonic()  # a host that hangs must not cost the game
+        patience = start + min(2 * share + 10, left - 6 if left and left > 12 else 60 if left is None else left / 2) - time.monotonic()  # a host that hangs must not cost the game
         try:
-            choice = await asyncio.wait_for(asyncio.to_thread(self.decide, battle, raw, start + share, stream, focal, self.username), max(patience, 1))
+            choice = await asyncio.wait_for(asyncio.to_thread(self.decide, battle, raw, start + share, stream, focal, self.username), max(patience, 0))
         except Exception as e:  # noqa: BLE001 - never stall the battle timer
             raw["late"] = True
             self.stats["killed" if isinstance(e, asyncio.TimeoutError) else "crashes"] += 1

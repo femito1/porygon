@@ -47,7 +47,7 @@ function position(battle, Teams) {
     const slot = Object.entries(side.slotConditions[0]).map(([id, st]) => ({id, source: index(st.source), foe: st.source.side === foe, startingTurn: st.startingTurn || 0, hp: Math.floor(st.hp || 0),
       endingTurn: st.endingTurn || 0, move: st.move || ''}));
     return {name: side.name, team: Teams.pack(side.pokemon.map(p => ({...p.set, name: p.name, species: p.baseSpecies.name, ability: p.set.ability, gender: p.gender || 'N', level: p.level, teraType: p.teraType,
-      moves: p.moveSlots.map(m => m.id)}))), pokemon, canTera: !!side.active[0].canTerastallize || (side.active[0].fainted && side.pokemon.some(p => p.canTerastallize)), faintedThisTurn: !!side.faintedThisTurn, faintedLastTurn: !!side.faintedLastTurn, slot,
+      moves: p.moveSlots.map(m => m.id)}))), pokemon, canTera: !!side.active[0].canTerastallize || (side.active[0].fainted && side.pokemon.some(p => p.canTerastallize)), totalFainted: side.totalFainted, faintedThisTurn: !!side.faintedThisTurn, faintedLastTurn: !!side.faintedLastTurn, slot,
       conditions: Object.entries(side.sideConditions).map(([id, st]) => ({id, duration: st.duration || 0, layers: st.layers || 1}))};
   });
   const f = battle.field;
