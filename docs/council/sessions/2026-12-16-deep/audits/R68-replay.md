@@ -5,7 +5,7 @@ Answer: `~/.cache/porygon-cx/R68-out.md` (Codex CLI, read-only, ephemeral). Verd
 | Codex's claim | My check | Holds? | Done |
 |---|---|---|---|
 | 1a: the launcher takes a wrong seed, order or number of games, and an inherited `N` or `PIKANODE` changes the run | read | yes | the jobs are a table inside the script and again in the scorer; inherited settings are unset |
-| 1b: the registration does not cover what runs outside the folder (Showdown, Foul Play, its wrapper, the shared shell code) | read | yes | to do when the code is installed: their hashes go into `REGISTRATION.sha256`, which is checked before and after the games |
+| 1b: the registration does not cover what runs outside the folder (Showdown, Foul Play, its wrapper, the shared shell code) | read | yes | `fp_replay_register.sh` writes the hashes of 3,826 files: code, networks, both Showdown builds, Foul Play with its wrapper and engine, node, poke-env, the shared shell code. They are checked before and after the games |
 | 1c: a failed arm does not stop the job | read: `play()` returned the status of its own message | yes | it stops the job, with exit 1 |
 | 1d: a client can wait for its login for ever | read in `vs_foulplay.py` | yes | an arm in which no game has finished for an hour is stopped and fails |
 | 1e: a row that cannot be written (disk full) is lost silently | his probe; not repeated | plausible | the arm ends with `fp_audit.py --complete`, which fails on any missing row |
@@ -24,4 +24,4 @@ Answer: `~/.cache/porygon-cx/R68-out.md` (Codex CLI, read-only, ephemeral). Verd
 
 Tests: `test_fp_audit.py`, `test_extplayer_lock.py`, `test_deep_cut.py`: 34 passed.
 
-**Still open:** a trial of the new launcher (`smoke`: 24 + 26 games per arm on teams that no job uses), the clock check, the hashes (1b), and Codex's look at these repairs.
+**Still open:** a trial of the new launcher (`smoke`: 24 + 26 games per arm on teams that no job uses), the clock check, and Codex's look (R69) at these repairs.
