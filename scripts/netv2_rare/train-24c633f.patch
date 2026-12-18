@@ -114,7 +114,7 @@
                  f"dst {g('loss/distill')} dval {g('diag/distill_val_ce')} "
 -                f"upd_s {st['perf/update_s']:.1f} | {aux}")
 +                + (f"rare {g('loss/rare')} ragree {g('diag/rare_val_agree')}/{g('diag/rare_train_agree')} rpa {g('diag/rare_val_pa')} "
-+                   f"rgn {g('diag/rare_gnorm')}/{g('diag/rare_gnorm_ppo')} rcos {g('diag/rare_cos')} "
++                   f"rgn {g('diag/rare_gnorm', '{:.6g}')}/{g('diag/rare_gnorm_ppo', '{:.6g}')} rcos {g('diag/rare_cos')} "
 +                   if any(k.startswith(("loss/rare", "diag/rare")) for k in st) else "")
 +                + f"upd_s {st['perf/update_s']:.1f} | {aux}")
  

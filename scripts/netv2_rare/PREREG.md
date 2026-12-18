@@ -24,8 +24,9 @@ The gradient on the logit gap is −Δ at the start and zero at u = κΔ, the lo
 C: 0.10 x the median ratio of PPO's gradient norm to the (unweighted) rare term's, on 12 calibration updates at C = 1 from S (diag/rare_gnorm_ppo, diag/rare_gnorm; run_fork.sh).
 
 **Arms** (`run_fork.sh`, from `runs/g9/INLINE_CMD` on the A40 while G9P4 is parked; it resumes by itself), both from the same G9q checkpoint (S = `ckpt_05385020676.pt`, sha 90743d7f…, also the label net) with its optimizer state and counters,
-G9q's recipe (the args stored in S; constant lr 7e-5, fp32), G9q's own code (src-24c633f + the hook only, `train-24c633f.patch`; G9q's fastenv/js), the same `--seed`, the same pinned pool (G9q's snapshots up to S0 and its 14 frozen nets, POOL_MANIFEST.txt),
-in-training evaluation off (so no new best_model enters the frozen pool in either arm), N = 64M env steps each, `rare` first:
+G9q's recipe (the args stored in S; constant lr 7e-5, fp32), G9q's own code (src-24c633f + the hook only, `train-24c633f.patch`; G9q's fastenv/js), the same `--seed`, the same starting pool (G9q's snapshots up to S0 and its 14 frozen nets, POOL_MANIFEST.txt, checked before each arm), to which each arm adds snapshots of itself every 2.5M steps as G9q does (so the opponents diverge by design: part of the treatment),
+in-training evaluation off (so no new best_model enters the frozen pool in either arm), N = 64M env steps each, `rare` first.
+An arm's endpoint is its final_model.pt only if the trainer ended cleanly at N (counters within one rollout above S0 + N) with no guard trip; anything else is no endpoint and no verdict (run_fork.sh):
 - `rare`: C from the calibration.
 - `control`: C = 0 (the rows are loaded and monitored, nothing else).
 
