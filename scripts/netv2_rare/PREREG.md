@@ -19,6 +19,8 @@ The hidden assumption removed here: that the policy-gradient signal is a fair ju
 **Label set**: frozen once by `freeze.sh` (complete lines only; each file's config must be net S, `--pick critic`, `--pairs 8`), the counts written here at the freeze; nothing is added later.
 When (added 2026-12-18 03:55Z, from root counts only, no label read): at the first check after the complete critic roots reach 300,000 (the size B = 64 was chosen for), and at 18:00Z on 12-18 at the latest
 (both arms must end before the A40 allocation's stop at 12-20 07:30Z). An earlier plan to freeze at ~10:00Z would have given ~150,000 rows, about twenty passes, which drifts toward DISTILL2's memorising.
+**Frozen 2026-12-18 18:00:00Z (the cap, not the size), before any training step: 217,531 complete critic roots in 26 files** (seeds 101-106 and 201-220, each used once; LABELS.txt holds the checksums; no label was read).
+That is 73% of the 300,000 aimed for: about 206,700 training rows after the 5% held out, so about 14.5 passes instead of ten. Nothing else changes. The held-out agreement (learning check below) shows whether it memorises.
 
 **Loss** (`train.py --rare GLOB --rare-coef C --rare-batch 64 --rare-kappa 2`): each PPO minibatch adds C · mean(u²/(2κ) − Δu), u = z(a) − z(b) − d₀, over B = 64 rows (train split; 5% of games held out and only monitored).
 B = 64, not 256: 64M steps are ~1,560 updates x 30 minibatches, so 64 rows a minibatch is ~3M draws, about ten passes over a set of ~300,000 rows; 256 would be forty (DISTILL2 memorised).

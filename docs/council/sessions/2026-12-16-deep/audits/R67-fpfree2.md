@@ -21,7 +21,8 @@ Answer: `~/.cache/porygon-cx/R67-out.md` (Codex CLI, read-only, ephemeral). Verd
 ## Checks after the repairs (cluster, 17:50-17:53Z, folder `pikapro-formes/r67`)
 
 - **Rebuilt battle against the real one** (`state_check.js`), on three sets of games: any, with revived or counted faints, with screens. The number of fainted Pokemon is right in all 8,393 worlds.
-  In the screens set, wrong side conditions fell from 17 to 16 of 3,996 worlds (own side 12 to 11, opponent's side 5 to 5). The Court Change repair is therefore right but tiny: 16 worlds still give a screen three turns too many or too few, for other reasons.
+  In the screens set, wrong side conditions fell from 17 to 16 of 3,996 worlds (own side 12 to 11, opponent's side 5 to 5). The Court Change repair is therefore right but tiny. The other 16 had one cause of their own (mine, not in Codex's list): the code remembered that a Pokemon had *once* shown a Light Clay, not whether it still held one
+  when the screen went up, so a screen set after a Knock Off lasted three turns too long. Now what the setter held at that moment is kept (17:58Z, folder `r68`): 0 wrong of 3,996 on the same games, and on 80 new ones 0 of 4,641 (before: 29).
 - **Rust against Showdown, played to the end with the same dice** (`validate.js`): 2,752 games could be played in both (1,045 any, 648 screens, 585 and 474 faints), and all 2,752 were identical. 19 more were left to Showdown by the loader (type change, transformed).
 - **Tests:** `test_fp_audit.py`, `test_deep_cut.py`, `test_extplayer_lock.py`: 19 passed.
 

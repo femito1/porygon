@@ -51,7 +51,7 @@ const IGNORE = new Set(['PROTECT', 'ENDURE', 'FLINCH', 'ROOST', 'FOLLOW_ME', 'RA
 function parseStream(stream, dex) {
   const S = {turn: 0, afterUpkeep: false, uses: new Map(), last: new Map(), since: new Map(), starts: new Map(), weather: null,
     field: new Map(), sides: new Map(), sleep: new Map(), conf: new Map(), moved: new Map(), perish: new Map(),
-    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lostItem: new Set(), types: new Map(), setter: new Map(), lastUser: new Map(),
+    active: new Map(), tox: new Map(), slept: new Map(), pressure: new Set(), lostItem: new Set(), types: new Map(), setter: new Map(), held: new Map(), clayThen: new Map(), lastUser: new Map(),
     slots: new Map(), transformed: new Set(),  // slots: 'p1|wish' -> who set it and when
     formes: new Map(), details: new Map(),  // the forme it is in until it leaves the field (Minior-Meteor, Cramorant-Gulping, Morpeko-Hangry), and the one it comes back in (Palafin-Hero, Ogerpon-Teal-Tera)
     gas: new Set(),  // who has shown Neutralizing Gas: the tracker keeps it as a field effect only
@@ -171,6 +171,9 @@ function parseStream(stream, dex) {
         case '-item': {
           if (e.some(x => /^\[from\] ?ability: Frisk/.test(x))) break;
           const w = who(e[2]);
+          const robbed = e.some(x => /^\[from\] ?ability: (Magician|Pickpocket)/.test(x)) && e.find(x => x.startsWith('[of]'));  // no -enditem for the victim
+          if (robbed) S.held.set(who(robbed.slice(4).trim()), '');
+          S.held.set(w, toID(e[3]));
           S.gained.add(w); if (toID(e[3]) === 'lightclay' && e.includes('[from] move: Trick')) S.clay.add(S.active.get(w.startsWith('p1') ? 'p2' : 'p1'));
           if (e.some(x => /^\[from\] ?(ability: Harvest|move: Recycle)/.test(x))) S.lastItem.delete(w);
           break;
@@ -256,7 +259,7 @@ function parseStream(stream, dex) {
         }
         case '-enditem': {
           const w = who(e[2]), from = e.find(x => x.startsWith('[from]'));
-          S.lostItem.add(w); if (toID(e[3]) === 'lightclay') S.clay.add(w);
+          S.held.set(w, ''); S.lostItem.add(w); if (toID(e[3]) === 'lightclay') S.clay.add(w);
           if (!from && toID(e[3]) !== 'airballoon') S.lastItem.set(w, toID(e[3]));
           if (e.includes('[eat]')) S.eaten.add(w);
           if (from === '[from] stealeat') S.eaten.add(who(e.find(x => x.startsWith('[of]')).slice(4).trim()));
@@ -276,13 +279,15 @@ function parseStream(stream, dex) {
         case '-fieldend': S.field.delete(toID(e[2].replace(/^move: /, ''))); break;
         case '-sidestart': {
           const k = e[2].slice(0, 2) + '|' + toID(e[3].replace(/^move: /, ''));
-          S.sides.set(k, at); S.setter.set(k, S.lastUser.get(e[2].slice(0, 2)));
+          const by = S.lastUser.get(e[2].slice(0, 2));
+          S.sides.set(k, at); S.setter.set(k, by);
+          S.clayThen.set(k, S.held.has(by) ? S.held.get(by) === 'lightclay' : null);  // null: it still had the item it came with
           break;
         }
         case '-sideend': S.sides.delete(e[2].slice(0, 2) + '|' + toID(e[3].replace(/^move: /, ''))); break;
         case '-swapsideconditions': {
           const other = m => new Map([...m].map(([k, v]) => [(k.startsWith('p1') ? 'p2' : 'p1') + k.slice(2), v]));
-          S.sides = other(S.sides); S.setter = other(S.setter);  // a screen keeps the length its setter's Light Clay gave it
+          S.sides = other(S.sides); S.setter = other(S.setter); S.clayThen = other(S.clayThen);  // a screen keeps the length its setter's Light Clay gave it
           break;
         }
         default:
@@ -637,11 +642,12 @@ function importRun(stream, focal, seed, prng, username = null, full = false) {
     if (full) {
       const who = S.setter.get(k);
       const by = who && battle.sides.find(x => x.pokemon.some(y => y.fullname === who)), setter = by && by.pokemon.find(x => x.fullname === who);  // on the other side after a Court Change
-      st.duration = fieldDuration(full, at, turn, S, id !== 'tailwind' && !!setter && setter.item === 'lightclay');
+      const then = S.clayThen.get(k), clay = !!setter && (then ?? (S.clay.has(who) || !S.held.has(who) && setter.item === 'lightclay'));
+      st.duration = fieldDuration(full, at, turn, S, id !== 'tailwind' && clay);
       if (id !== 'tailwind' && setter && ['reflect', 'lightscreen', 'auroraveil'].includes(id)) {
         const passed = elapsed(at, turn);
-        if (passed >= full || (by === own && S.clay.has(who))) st.duration = Math.max(1, 8 - passed);
-        else if (by !== own) st.shown = {setter: who, passed, clay: S.clay.has(who)};  // worlds.resample draws the setter's item
+        if (passed >= full || (by === own && clay)) st.duration = Math.max(1, 8 - passed);
+        else if (by !== own) st.shown = {setter: who, passed, clay: then ?? (S.clay.has(who) || null)};  // worlds.resample draws the setter's item
       }
     }
   }
