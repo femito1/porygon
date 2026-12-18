@@ -29,6 +29,14 @@ from scripts.netv2_ledger.ledger import rng, words
 LONG = 400  # turns: play to the end (terminal.py)
 
 
+def trail(z):
+    """The critic's view after each turn of one continuation, without the repeats of the result after the end (the result itself stays, as the last value)."""
+    n = len(z)
+    while n > 1 and z[n - 2] == z[n - 1]:
+        n -= 1
+    return [round(float(x), 4) for x in z[:n]]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--net", type=Path, required=True)
@@ -41,6 +49,7 @@ def main():
     ap.add_argument("--worlds", type=int, default=16, help="sampled worlds of the candidate search")
     ap.add_argument("--depth", type=int, default=4, help="turns of the candidate search, then S's critic")
     ap.add_argument("--pairs", type=int, default=8, help="paired continuations to the end from the true battle")
+    ap.add_argument("--trails", action="store_true", help="also write the critic's view after every turn of each continuation (onetry.py)")
     ap.add_argument("--batch", type=int, default=16, help="games played side by side")
     ap.add_argument("--limit", type=int, default=2048)
     ap.add_argument("--device", default="cpu")
@@ -127,7 +136,7 @@ def main():
                         emit({"kind": "root", "id": i, "turn": r["turn"], "v": r["v"], "obs": r["obs"], "a": r["a"], "b": r["b"],
                               "delta": float((za - zb).mean()), "ra": za.tolist(), "rb": zb.tolist(),
                               "d0": float(np.log(r["prior"][r["a"]]) - np.log(r["prior"][r["b"]])), "pa": r["prior"][r["a"]], "pb": r["prior"][r["b"]],
-                              "q": r["q"], "ends": ends.get(i)})
+                              "q": r["q"], "ends": ends.get(i), **({k: [trail(z) for z in true[i][r[m]]] for k, m in (("ta", "a"), ("tb", "b"))} if a.trails else {})})
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])
         emit({"kind": "end", "count": dict(count), "why": dict(why.most_common()), "why_true": dict(why_true.most_common())})
         proc.stdin.close()
