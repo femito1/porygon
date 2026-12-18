@@ -3,6 +3,7 @@ player's own message stream, hidden teams are drawn, and every plausible move is
 Worlds come in chunks until `worlds` are done or the time is up; a chunk that is not finished by then is thrown away."""
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import time
@@ -35,6 +36,14 @@ class DeepSearcher:
         deadline = time.monotonic() + min(self.seconds, seconds or self.seconds)
         self.n += 1
         root, host = f"r{self.n}", self.host
+        try:
+            return self.decide_at(root, stream, focal, username, deadline)
+        finally:  # a crashed decision must not leave its battle in the host (FPFREE: one host killed for memory)
+            with contextlib.suppress(Exception):
+                host.call("eforget", batch=[{"id": root}])
+
+    def decide_at(self, root, stream, focal, username, deadline) -> str:
+        host = self.host
         r = host.call("ext", batch=[{"id": root, "stream": stream, "focal": focal, "username": username}])[0]
         if "error" in r:
             raise RuntimeError(r["error"])
@@ -51,9 +60,7 @@ class DeepSearcher:
                 self.stats["searched"] += 1
                 self.stats["changed"] += best != action
                 action = best
-        choice = host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
-        host.call("eforget", batch=[{"id": root}])
-        return choice
+        return host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
 
     def score(self, root, focal, menu, turn, deadline):
         found, tried, longest = [], 0, 0.0

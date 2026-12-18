@@ -32,3 +32,21 @@ in `deep.py` (a prior that underflows to 0 gave 0 x log 0 = not a number, which 
 - Said beforehand: the interval will be about +-3.7, so an estimate at or above 0 does not show a gain against Foul Play; it only admits FREE to a randomised live trial, which decides. If the upper bound is below 0, FREE is closed
   for play against outsiders.
 - Speed: FREE needs about twice the time of MIX per decision. Online it keeps the limit of 12 s; the share of decisions cut short there must be below 2% in a test before it plays.
+
+## FPFREE result: NOT FIT (2026-12-18 05:10Z), and the rerun FPFREE2, written before any of its games
+
+FPFREE played all 1,008 games, but `fp_audit.py` against FPMIX says NOT FIT: 375 crashed decisions of ours (FPMIX: 0). A crashed decision plays a random move. For the record only, not a verdict:
+63.49%, FREE minus FPMIX -3.08 [-7.17, +1.02] over 504 pairs.
+
+Cause, from the logs. `HonestPlayer.choose_move` runs `decide` in a thread with no lock, and each player has one Node host pipe. A decision still running when its battle ends overlapped the next battle's first decision on the same pipe.
+- The crashes come in pairs, at the same moment and from the same player: the old battle gets a reply split at 4,096 x n + 4 characters (73,732, 385,028, 516,100), and the new battle an empty one.
+- About 55 games have one such crash. One player (c2x0) also lost its host for good (BrokenPipe; the step log records one out-of-memory kill, and a crashed decision never told the host to forget its battle). That gave 324 crashes in 19 games, and all 15 games with five or more crashes were lost.
+- FREE decides about twice as slowly as MIX, which is why only FREE met the race.
+
+FPFREE2 is FPFREE again. Same teams (seed 8274960, 504 pairs), network 363404a1, P4, Foul Play 200,000 iterations, settings and code, with two repairs only:
+- `extplayer.py`: one lock per player around `decide`. Test: `tests/test_extplayer_lock.py` fails without it (4 overlapping decisions).
+- `deepplayer.py`: the host forgets the battle even when a decision crashes.
+
+Neither changes a decision that does not crash, so FPMIX (0 crashes) stays the comparison. It runs in its own allocation (training partition, T4, 24 cores instead of 30). Foul Play's iterations are fixed, so fewer cores only make it slower.
+
+The rule is unchanged: `fp_audit.py` must say FIT (no crashed decision), then on to the arena if FREE2 minus FPMIX is at least 0. If the upper bound is below 0, FREE is closed for outsiders. The first run is not pooled with it. If FPFREE2 is again not fit, FREE is not admitted and there is no third run.

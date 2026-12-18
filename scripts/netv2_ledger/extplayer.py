@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import threading
 from collections import defaultdict
 from pathlib import Path
 
@@ -116,6 +117,12 @@ class HonestPlayer(Player):
         self.searcher = searcher
         self.streams: dict[str, list[str]] = defaultdict(list)
         self.stats = searcher.stats
+        # One host pipe per searcher: a decision still running when its battle ends must not overlap the next battle's (FPFREE: 375 crashes).
+        self.lock = threading.Lock()
+
+    def decide(self, *args):
+        with self.lock:
+            return self.searcher.decide(*args)
 
     async def _handle_battle_message(self, split_messages):
         tag = split_messages[0][0].lstrip(">").strip()
@@ -128,7 +135,7 @@ class HonestPlayer(Player):
         focal = 0 if battle.player_role == "p1" else 1
         stream = list(self.streams[battle.battle_tag])
         try:
-            choice = await asyncio.to_thread(self.searcher.decide, stream, focal, self.username)
+            choice = await asyncio.to_thread(self.decide, stream, focal, self.username)
         except Exception as e:  # noqa: BLE001 - never stall the battle timer
             self.stats["crashes"] += 1
             print(f"honest search crashed in {battle.battle_tag}: {e!r}", flush=True)
