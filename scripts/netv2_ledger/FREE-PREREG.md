@@ -108,3 +108,7 @@ the opposite order in the second job cancels a change that both jobs share, not 
 
 **What the registration covers.** `REGISTRATION.sha256`: our code and networks, both Showdown builds with their packages, Foul Play with its wrapper and engine, node, Python, poke-env. The job makes the list again before and after the games and compares the two, so a change to a file on the list, or a file more or fewer, stops it. The scorer takes only two jobs whose lists, before and after, have the one committed hash. It starts from an empty
 environment. Not covered: the operating system, the graphics driver, and the remaining Python packages (torch by its version only). Cores and graphics card are written in the job's `STATUS`; other people's work on the same machine is not controlled.
+
+**Registered 2026-12-18 ~21:25Z, before any game that counts.** Code of commit 7fa12e97 in `council/fpreplay4-20261218`; hash of `REGISTRATION.sha256`:
+`d0792289deada1d050dcbd98ac4413a28319754db0b4a7fd34ab86e6f233348f`. The trial run of the launcher (`smoke`, teams that no job uses) ended COMPLETE at 21:19Z with the list unchanged and both arms fit: 24 + 26 games per arm, FREE cut short in 0.79% and 0.58% of its decisions, MIX in none. Its results were not looked at and are not counted.
+Job `one` runs in allocation 1584257 (24 cores; about 10.4 h expected from the trial, 12.7 h left), job `two` in one of its own. If the allocation ends first, job `one` has failed for a reason outside the player and is played again whole, as said above.

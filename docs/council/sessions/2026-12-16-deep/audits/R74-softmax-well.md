@@ -30,3 +30,18 @@ Read at lambda 0.754, "rare move against v(root)"; intervals = bootstrap over ga
 | The restoring term needs a fixed reference net; renewing it at every rollout lets shifts add up | rare.py restores the shift from d0 of S | yes, kept for a design |
 | Ranking: leave the moves to search first, gate the search second, look-ahead as input third, this idea fourth | His first choice (spend worlds in stages) can make the search faster, hardly stronger: the best other rule on the same scores gives +0.05 hundredths (RARE-LABELS.md) and the noise of one mean is 0.014 against a spread of 0.068 | partly: good for speed. Strength has to come from truer playouts |
 | Keep the running RARE fork to its registered end | costs the A40 until 12-20 07:30Z, gives a registered answer for kappa = 2 | yes, kept unless something better is ready for that card |
+
+## Result, 2026-12-18 21:20Z, read by the rule above
+
+3,095 positions (4 left out: unfinished or refused; no duplicate). Lambda 0.754, rare move against v(root):
+
+| | value | go on needs | drop needs |
+|---|---|---|---|
+| tries worth one label | 2.10 [1.64, 2.56] | upper bound at most 14: **yes** | lower bound above 14: no |
+| correlation of true means | 0.603 [0.553, 0.660] | lower bound at least 0.75: **no** | upper bound below 0.60: no |
+| last doubling of the learning curve | +1.8 points | at least +2: **no** | under +1: no |
+
+**By the rule: undecided; more roots before deciding.** Decided afterwards, not registered: no more roots are bought. The interval would close around 0.60 and cannot reasonably reach 0.75, so "go on" is out of reach and only "drop" or "undecided" are left. The idea is parked, not refuted.
+
+What speaks for it: one critic-scored try of a new position is worth half an eight-pair label (r2 0.21 against 0.45), so tries in self-play would be cheap. What speaks against it: the 5% of positions where one try looks best for the rare move are truly worth -0.012 [-0.040, +0.019] (measured against one try of b): no gain to be found at the top, as with the labels and the network.
+The true lesson of the critic is its bias, not its noise: at lambda 0.754 its systematic error is as large as what it sees (correlation 0.60). Generator and analysis: `raretrails` (stopped after this), `onetry.py` sha 3e2a9004.
