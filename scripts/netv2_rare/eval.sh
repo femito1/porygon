@@ -4,7 +4,8 @@
 #   p3       the same against P3, pairs 0..3999, seed 121821 (diagnostic, no rule)
 #   smoke    S (the fork's start) and P3 against P4, pairs 0..199, seed 121899: the same path with nets that are not the arms; its score means nothing
 # Shards of 2,000 pairs (smoke: 100), rare then control for each shard. FROM TO: only these shards, so that two allocations can share the work.
-# A finished shard is kept, an unfinished one is played again from its start. Win rates of single shards stay in the logs; only score.py's line is the result.
+# A shard is played in a private folder and published whole, by one rename: of two jobs that play the same shard the first one counts. Win rates of single shards are cut out of
+# logs and records; nothing is printed before score.py has checked every registered game.
 set -euo pipefail; ulimit -Su hard
 MODE=$1; B=/vol/bitbucket/fr1226; R=$B/porygon-ws-netv2; G=$B/gloria; PY=$G/.venv/bin/python; D=$R/council/rare-20261218; OUT=$D/eval/$MODE
 P4=$R/pkmnbot/P4.pt; P3=$R/runs/pretrain/P3-g9-s2.pt; A=$D/arms/rare/final.pt; C=$D/arms/control/final.pt; per=2000
@@ -14,13 +15,14 @@ case $MODE in
   smoke) opp=$P4 seed=121899 pairs=200 per=100 A=$D/S-ckpt.pt C=$P3 ;;
   *) echo "usage: eval.sh primary|p3|smoke [FROM TO]" >&2; exit 2 ;;
 esac
-n=$((pairs / per)); from=${2:-0} to=${3:-$((n - 1))}
+n=$((pairs / per)); from=${2:-0} to=${3:-$((n - 1))}; rule=; [ "$MODE" = primary ] || rule=--no-rule
+[[ $from =~ ^[0-9]+$ && $to =~ ^[0-9]+$ ]] && [ "$from" -le "$to" ] && [ "$to" -lt "$n" ] || { echo "shards 0..$((n - 1))" >&2; exit 2; }
 mkdir -p "$OUT"; say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/STATUS"; }
 trap 'rc=$?; [ "$rc" = 0 ] || say "FAILED ($rc) at line $LINENO"' EXIT
 sum() { sha256sum "$1" | cut -d' ' -f1; }
 [ "$(sum "$P4")" = 48926a2c88fe211aaa71b44d267eed3f1512033c14030ff2e2badf4407cae16d ]
 [ "$(sum "$P3")" = 620146b08a5302ffd52e03463f42cb9455e549f4ed986b5bb1c660f7b355d622 ]
-[ "$(sum "$D/eval/score.py")" = bbb3b8990c346522dc3905bc53fe77d6f0a8b29460df15f6e40d94ac41bc3977 ]
+[ "$(sum "$D/eval/score.py")" = 5b5b75f40ac8a51bb2bc31c73f1b30fb921e903f6814b285c0f3cbd9b15e148d ]
 if [ "$MODE" != smoke ]; then  # both arms ended at N, and the finals are the ones named when they were published
   [ -e "$D/ARMS_DONE" ] && [ ! -e "$D/FAILED" ]
   done=$(grep 'ARMS_DONE: ' "$D/STATUS" | tail -1); sa=$(sum "$A") sc=$(sum "$C")
@@ -36,14 +38,21 @@ say "$MODE, shards $from..$to of $n, $W workers, $(hostname), A $(sum "$A" | cut
 for ((k = from; k <= to; k++)); do
   for arm in rare control; do
     net=$A; [ $arm = rare ] || net=$C
-    f=$OUT/$arm/$(printf 'shard-%04d' "$k"); [ -s "$f.jsonl" ] && continue
+    name=$(printf 'shard-%04d' "$k"); to_dir=$OUT/$arm/$name; [ ! -d "$to_dir" ] || continue
+    mkdir -p "$OUT/$arm"; new=$(mktemp -d "$OUT/.new-$arm-$k.XXXXXX"); play=$S/play-$arm-$k
+    { sum "$net"; sum "$opp"; } > "$new/nets.sha256"
     "$PY" scripts/wsp/spd_h2h.py run --a "v2:$net,temperature=0.5" --b "v2:$opp,temperature=0.5" --pairs $per --shard "$k" --seed $seed --format gen9randombattle \
-      --workers "$W" --battles 48 --device cuda --v2-src "$S/src" --out "$OUT/$arm" --progress 300 > "$OUT/$arm-$k.log" 2>&1 < /dev/null
-    [ "$(wc -l < "$f.jsonl")" = $per ]; say "$arm shard $k done"
+      --workers "$W" --battles 48 --device cuda --v2-src "$S/src" --out "$play" --progress 300 2>&1 < /dev/null | sed 's/A win rate.*ties)/(win rate withheld)/' > "$new/log"
+    { sum "$net"; sum "$opp"; } >> "$new/nets.sha256"
+    "$PY" -I -c 'import json, sys; m = json.load(open(sys.argv[1])); m.pop("summary"); json.dump(m, open(sys.argv[2], "w"), indent=1)' "$play/$name.meta.json" "$new/meta.json"
+    cp "$play/$name.jsonl" "$new/games.jsonl"; [ "$(wc -l < "$new/games.jsonl")" = $per ]
+    if mv -T "$new" "$to_dir" 2>/dev/null; then say "$arm shard $k done"; else rm -rf "${new:?}"; [ -d "$to_dir" ]; say "$arm shard $k: another job was first"; fi
   done
 done
 for arm in rare control; do
-  have=$(find "$OUT/$arm" -name 'shard-????.jsonl' | wc -l); [ "$have" = "$n" ] || { say "$arm: $have of $n shards so far, not scored"; exit 0; }
+  have=$(find "$OUT/$arm" -mindepth 1 -maxdepth 1 -name 'shard-????' | wc -l); [ "$have" = "$n" ] || { say "$arm: $have of $n shards so far, not scored"; exit 0; }
 done
 if [ -e "$OUT/RESULT.txt" ]; then say "already scored"; exit 0; fi
-"$PY" "$D/eval/score.py" "$OUT/rare" "$OUT/control" $pairs > "$OUT/RESULT.tmp"; mv "$OUT/RESULT.tmp" "$OUT/RESULT.txt"; say "COMPLETE"
+res=$(mktemp "$OUT/.result.XXXXXX")
+"$PY" "$D/eval/score.py" "$OUT" $pairs $per $seed "$A" "$C" "$opp" $rule > "$res"
+ln "$res" "$OUT/RESULT.txt" 2>/dev/null || [ -s "$OUT/RESULT.txt" ]; rm -f "$res"; say "COMPLETE"
