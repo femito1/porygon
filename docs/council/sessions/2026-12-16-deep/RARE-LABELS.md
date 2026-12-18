@@ -61,6 +61,24 @@ The search numbers (the candidate search's scores, 16 worlds) come from other wo
 Reading: from the position the network can tell how bad a dismissed move is, not which dismissed moves are good. Which ones are good shows up by looking ahead. So the fork's weak κ is not its only problem: with these 160,000 lessons the raw network has little to learn from, whatever κ.
 Not shown: that far more lessons would not help (`curve.py` measures how the share grows with their number), and that the limit is the network and not the noise of eight pairs a label.
 
+### The same with fewer lessons (2026-12-18 20:32-21:09Z) [M]
+
+`scripts/netv2_rare/curve.py`, last block and head, same validation and test games; each draw is another random part of the training games. All games = the run above (one run).
+
+| lessons | share explained, each draw | mean | true Δ of the 5% it likes best |
+|---|---|---|---|
+| 10,100 | 1.7, 1.8, 1.7% | 1.7% | -0.003 to +0.001 |
+| 20,200 | 2.2, 2.1, 2.6% | 2.3% | -0.003 to +0.004 |
+| 40,400 | 2.3, 3.1% | 2.7% | -0.007, +0.003 |
+| 80,800 | 4.4, 4.5% | 4.5% | +0.002, +0.005 |
+| 161,602 | 6.3% | 6.3% | +0.006 |
+
+(The standard error of every number in the last column is 0.005.) The rise to the last point looked suspicious after the first draw at a quarter (2.3%), so I looked for the same game on both sides of the split:
+none; the 217,531 rows are 217,531 different games and no position occurs twice. The two draws at a half then fell on the line.
+Reading by the rule written beforehand (audits/R74-softmax-well.md): the last doubling gives **+1.8 points**, between "go on" (+2) and "drop" (under +1). **Undecided**; not rounded up.
+Limits: the schedules differ (6/sqrt(fraction) epochs, the same 100 warm-up steps), so the low end may be a little too low, and the last point is one run. More lessons teach the network more about how bad a dismissed move is;
+at no size does its favourite 5% differ from zero, and that is what would win games.
+
 ## Is there a better way to choose from the search's scores? (2026-12-18, post hoc) [M]
 
 `scripts/netv2_blind/rule.py` on the 2,972 BLIND positions, where every legal move was searched twice, 64 worlds x 8 turns: one run chooses, the other judges. Hundredths of a win per decision, against the network's top move:
