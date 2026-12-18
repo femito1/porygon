@@ -4,19 +4,23 @@
 # Inside an allocation of its own (1 GPU, 24 cores, 3 days). DIR holds code/, net.pt, P4.pt and REGISTRATION.sha256. An arm that fails stops the job. A job that failed for a reason
 # outside the player is played again whole: move its folder aside first (runs/one -> runs/one.failed-1). `smoke` tries the script out on teams that no job uses, and is never scored.
 set -uo pipefail
+# nothing of the caller's settings reaches the games
+[ -n "${FPR_CLEAN:-}" ] || exec env -i FPR_CLEAN=1 HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 SLURM_JOB_ID="$SLURM_JOB_ID" CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" bash "$0" "$@"
 ulimit -Su hard
 L=$(realpath "$1"); JOB=$2 N=504; B=/vol/bitbucket/fr1226/porygon-ws-netv2; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python
 case "$JOB" in  # the registered jobs; fp_replay.py holds the same table
   one) SEED=8274960 ORDER="free mix" ;; two) SEED=8274970 ORDER="mix free" ;; smoke) SEED=8274990 ORDER="free mix" N=26 ;;
   *) echo "job: one or two" >&2; exit 2 ;;
 esac
-unset PIKANODE CLIENTS FP_DIR NETV2_TEAMS
 OUT=$L/runs/$JOB; STATUS=$OUT/STATUS
 mkdir -p "$L/runs"; mkdir "$OUT" || { echo "$OUT exists: not played twice" >&2; exit 1; }
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$STATUS"; }
 fail() { say "FAILED $*"; exit 1; }
-registered() { (cd "$L" && sha256sum --check --quiet REGISTRATION.sha256) || fail "registration: files changed"; }
+registered() {  # the list made again must be the registered one: no file changed, gone or added
+  bash "$L/code/scripts/netv2_ledger/fp_replay_register.sh" "$L" > "$OUT/now.sha256" && cmp "$OUT/now.sha256" "$L/REGISTRATION.sha256" || fail "registration: files changed"
+}
 registered
+say "registered files as listed; $(nproc) cores, $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
 TMPDIR=$(mktemp -d /tmp/fpr.XXXX) || exit 1
 export HC=$L/code TMPDIR SLURM_SUBMIT_DIR=$B
 cd "$B" || exit 1

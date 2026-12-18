@@ -1,4 +1,4 @@
-"""fp_audit.py must refuse every damaged run that its earlier versions accepted (Codex R65, R65b, R68) or could not see (games lost on the clock)."""
+"""fp_audit.py must refuse every damaged run that its earlier versions accepted (Codex R65, R65b, R68, R69) or could not see (games lost on the clock)."""
 import json
 import subprocess
 import sys
@@ -11,7 +11,7 @@ from scripts.netv2_ledger.fp_audit import faults as faults_of
 
 
 def team(pair, which):
-    return [{"name": f"{mon}{pair}{which}", "level": 80, "moves": ["surf"], "ability": "Torrent", "item": "Leftovers", "teraType": "Water"} for mon in ("lead", "back")]
+    return [{"name": f"{mon}{pair}{which}", "level": 80, "moves": ["surf"], "ability": "Torrent", "item": "Leftovers", "teraType": "Water", "nature": "Serious"} for mon in ("lead", "back")]
 
 
 def faults(a, b):
@@ -48,6 +48,8 @@ def test_audit(tmp_path):
             ("room", {"r_battle": "b999"}, ["records disagree"]), ("winner", {"r_outcome": "loss"}, ["records disagree"]), ("player", {"r_player": "honB"}, ["records disagree"]),
             ("pair", {"b_pair": 700}, ["broken pairs", "other pairs", "teams not swapped", "other teams than the reference"]),
             ("lead", {"b_p2team": team(99, 0)[::-1]}, ["teams not swapped", "other teams than the reference"]),
+            ("stranger", {"b_winner": "honStranger", "r_status": "loss", "r_outcome": "loss"}, ["records disagree"]), ("seats", {"r_player": "fpA", "r_opponent": "honA", "r_outcome": "loss"}, ["records disagree"]),
+            ("nature", {"b_p1team": [{**m, "nature": "Timid"} for m in team(99, 1)]}, ["teams not swapped", "other teams than the reference"]),
             ("unswapped", {"b_p1team": team(99, 0), "b_p2team": team(99, 1)}, ["teams not swapped", "other teams than the reference"])]:
         assert faults(write(tmp_path / name, **kw), good) == fault, name
     for who, fault in (("honA", off), ("fpA", "Foul Play's games ended off the board")):
@@ -103,10 +105,11 @@ def replay(tmp_path, monkeypatch):
     monkeypatch.setattr(fp_replay, "GAMES", 200)
     for job, (seed, order) in fp_replay.JOBS.items():
         for arm in order:
-            run = tmp_path / job / arm / f"foulplay-net-20261219-{order.index(arm)}00000-1-200000"
+            run = tmp_path / "runs" / job / arm / f"foulplay-net-20261219-{order.index(arm)}00000-1-200000"
             run.parent.mkdir(parents=True)
+            (run.parents[1] / "STATUS").write_text("2026-12-19T00:00:00Z started\n2026-12-20T00:00:00Z COMPLETE\n")
             write(run)
-            (run / "manifest.txt").write_text(f'args: net.pt 504 --gen 9 --seed {seed} --k 12 --fp-iters 200000 --deep {{"worlds": 64, "seconds": 30, {fp_replay.CUT[arm]}}}')
+            (run / "manifest.txt").write_text("kind: x\n" + fp_replay.ARGS.format(tmp_path.resolve(), 200, seed, fp_replay.CUT[arm]) + "fp-parallelism 1)\n")
             games, ours = ([json.loads(x) for x in (run / f).read_text().splitlines()] for f in ("battles.jsonl", "results-0.jsonl"))
             for b in games:
                 b["p1team"][0]["item"] = b["p2team"][0]["item"] = job  # other teams in the other job
@@ -115,7 +118,7 @@ def replay(tmp_path, monkeypatch):
                     b["winner"], r["status"], r["outcome"] = "honA", "win", "win"
             (run / "battles.jsonl").write_text("".join(json.dumps(b) + "\n" for b in games))
             (run / "results-0.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ours))
-    return tmp_path
+    return tmp_path / "runs"
 
 
 def test_the_replay_pools_the_pairs_of_both_jobs(tmp_path, monkeypatch, capsys):
@@ -124,33 +127,36 @@ def test_the_replay_pools_the_pairs_of_both_jobs(tmp_path, monkeypatch, capsys):
     assert "free: 60.00" in out and "mix: 50.00" in out and "FREE minus MIX: +10.00" in out and "over 200 pairs" in out
 
 
+OTHER = {"--seed 8274960": "--seed 8274970", "0.01": "0.0", '"worlds": 64': '"worlds": 640', '"seconds": 30': '"seconds": 300', "--gen 9": "--gen 4", "/net.pt": "/other.pt", "--k 12": "--k 1"}
+
+
 def damage(runs, how):
     one, two = runs / "one", runs / "two"
     if how == "a client did not report":
         next(two.glob("mix/*/vs-0-0.log")).write_text("")
-    elif how == "both jobs played the same teams":
+    elif how == "the job did not end with COMPLETE":
+        (two / "STATUS").write_text("2026-12-20T00:00:00Z COMPLETE\n2026-12-20T00:00:00Z FAILED registration: files changed\n")
+    elif how == "99 pairs of teams in both jobs":
         for arm in ("free", "mix"):
             f = next(two.glob(f"{arm}/*/battles.jsonl"))
-            f.write_text(f.read_text().replace('"two"', '"one"'))
+            f.write_text("".join(line.replace('"two"', '"one"') if i > 1 else line for i, line in enumerate(f.read_text().splitlines(True))))
     elif how == "arms in the other order":
         for arm in ("free", "mix"):
             run = next(two.glob(f"{arm}/*"))
             run.rename(run.with_name(run.name.replace("-000000-", "-200000-")))
-    elif how.endswith("--seed 8274970 "):
-        f = next(two.glob("free/*/manifest.txt"))
-        f.write_text(f.read_text().replace("8274970", "8274960"))
-    elif how.startswith("mix: not"):
+    elif how in OTHER:
         f = next(one.glob("mix/*/manifest.txt"))
-        f.write_text(f.read_text().replace("0.01", "0.0"))
+        assert how in f.read_text()
+        f.write_text(f.read_text().replace(how, OTHER[how]))
 
 
-@pytest.mark.parametrize("how", ["a client did not report", "both jobs played the same teams", "arms in the other order", "free: not --seed 8274970 ", 'mix: not "min_prob": 0.01'])
+@pytest.mark.parametrize("how", ["a client did not report", "99 pairs of teams in both jobs", "arms in the other order", "the job did not end with COMPLETE", *OTHER])
 def test_the_replay_shows_no_result_of_an_unfit_pair_of_jobs(tmp_path, monkeypatch, capsys, how):
     runs = replay(tmp_path, monkeypatch)
     damage(runs, how)
     assert fp_replay.main(runs) == 1
     out = capsys.readouterr().out
-    assert how in out and "NOT FIT: no score" in out and "FREE minus MIX" not in out and "60.00" not in out
+    assert ("mix: other settings" if how in OTHER else how) in out and "NOT FIT: no score" in out and "FREE minus MIX" not in out and "60.00" not in out
 
 
 def test_the_launcher_and_the_scorer_hold_the_same_jobs():
@@ -166,3 +172,57 @@ def test_every_state_is_logged_twice(tmp_path, lines, code):
     log.write_text("Sampling 2 battles at 1000ms each\n" + "".join(f"Iterations {i}: 200000\n" for i in lines) + "Choice: surf\n")
     check = Path(fp_replay.__file__).parents[1] / "wsp/fpcal/fp_iters_check.py"
     assert subprocess.run([sys.executable, "-I", check, "200000", log], capture_output=True).returncode == code
+
+
+def iterations(tmp_path, text):
+    log = tmp_path / "fp0.log"
+    log.write_text(text)
+    check = Path(fp_replay.__file__).parents[1] / "wsp/fpcal/fp_iters_check.py"
+    return subprocess.run([sys.executable, "-I", check, "200000", log], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("ms,count,code", [(1000, 200000, 0), (500, 100000, 0), (1000, 100000, 1), (500, 200000, 1), (250, 50000, 1)])
+def test_the_iterations_are_those_of_the_time_asked_for(tmp_path, ms, count, code):
+    assert iterations(tmp_path, f"Sampling 1 battles at {ms}ms each\n" + f"Iterations 0: {count}\n" * 2 + "Choice: surf\n").returncode == code
+
+
+def test_a_decision_cut_off_by_a_restart_is_checked_too(tmp_path):
+    start, end = "Sampling 1 battles at 1000ms each\n", "Iterations 0: 200000\nIterations 0: 200000\nChoice: surf\n"
+    for first, code in ((200000, 0), (100000, 1)):
+        done = iterations(tmp_path, f"{start}Iterations 0: {first}\nrestarting\n{start}{end}")
+        assert done.returncode == code and "cut off 1" in done.stdout
+
+
+def test_time_limits_and_idle_games_are_charged_to_the_right_side(tmp_path):
+    write(tmp_path / "run", games=24)
+    f = tmp_path / "run" / "results-0.jsonl"
+    games = [json.loads(x) for x in f.read_text().splitlines()]
+    games[0]["status"] = "timeout"  # no message of the server's
+    games[1]["end"] = "-message|All players are inactive."
+    games[2]["end"] = "-message|fpA lost due to inactivity."
+    f.write_text("".join(json.dumps(g) + "\n" for g in games))
+    a = facts(tmp_path / "run")
+    assert (a["ours_off_board"], a["theirs_off_board"]) == (2, 2)
+
+
+def test_decisions_that_never_started_count_among_the_decisions(tmp_path):
+    good = write(tmp_path / "ref")
+    run = write(tmp_path / "run", stats={"decisions": 98, "skipped": 2})  # 8 of 400 is 2%, and no more
+    assert faults(run, good) == []
+
+
+def test_battles_still_going_are_found_by_their_rooms(tmp_path):
+    text = (Path(fp_replay.__file__).parent / "fp9_deep.sbatch").read_text()
+    going = next(line for line in text.splitlines() if line.startswith("going() "))
+    (tmp_path / "teams").mkdir()
+    ask = ["bash", "-c", f"set -euo pipefail; LOGS={tmp_path} OUT={tmp_path}\n{going}\ngoing"]
+    count = lambda: int(subprocess.run(ask, capture_output=True, text=True, check=True).stdout)  # noqa: E731
+    assert count() == 0
+    for g in (1, 2, 10):
+        (tmp_path / "teams" / f"battle-gen9randombattle-{g}.json").write_text("{}")
+    assert count() == 3
+    row = '{{"roomid":"battle-gen9randombattle-{}","pair":0}}\n'
+    (tmp_path / "battles.jsonl").write_text(row.format(1) + row.format(10) + row.format(99))  # as many finished as created, but one of another room
+    assert count() == 1
+    (tmp_path / "battles.jsonl").write_text(row.format(1) + row.format(10) + row.format(2))
+    assert count() == 0

@@ -4,7 +4,7 @@
 
 Reads Foul Play's INFO logs (one instance per file, decisions in order). A decision is the block from
 "Sampling K battles at X ms each" to "Choice: ...". Each "Iterations i: V" line in it must be
-  - N (1000 ms states) or N/2 rounded up to 1000 (500 ms early states), or
+  - N in a decision of 1000 ms states, N/2 rounded up to 1000 in one of 500 ms states (12-18, Codex R69: either was accepted in both), or
   - exactly 1000 on a state whose side one has a single option, recognised by that state's "Policy i: <move>
     visited 100.0%" line (with >= 2 options every option gets visited, so 100.0% cannot occur at 1000 visits):
     poke-engine's binding replaces the iteration budget by 100 when side one has <= 1 option ("force a quick exit")
@@ -14,7 +14,7 @@ Reads Foul Play's INFO logs (one instance per file, decisions in order). A decis
 Why this exists: the first fpcal job (1173956) voided both arms because its check rejected those forced states;
 the fixed-iteration launcher itself had taken effect (its fp0.logs show only N, N/2 and these 1000s).
 Every state must be logged exactly twice, by the worker and by the main process (12-18, Codex R68: missing lines went unseen).
-An unfinished trailing decision (the instance is still searching) is not checked. Prints one summary line.
+An unfinished trailing decision (the instance is still searching) is not checked; one cut off by a restart is, except for the number of its lines. Prints one summary line.
 """
 import re
 import sys
@@ -36,37 +36,38 @@ def check(n: int, paths: list[str]) -> tuple[list[str], Counter]:
             lines = open(path, errors="replace").read().splitlines()
         except FileNotFoundError:
             continue
-        states = 0  # how many the current decision samples
+        states, want = 0, n  # how many the current decision samples, and how many iterations each gets
         block = None  # [(state index, iterations)] of the current decision; None outside a decision
         visited: dict[int, float] = {}  # state index -> % of root visits on side one's most visited option
+
+        def judge(whole: bool) -> None:
+            for i, v in block:
+                if v == want:
+                    seen["N" if v == n else "N/2"] += 1
+                elif v == FORCED and (visited.get(i) == 100.0 or (not whole and i not in visited)):
+                    seen["1000 single-option"] += 1
+                else:
+                    bad.append(f"{path}: Iterations {i}: {v}, not {want} (state visited {visited.get(i)}%)")
+            if whole and sorted(i for i, _ in block) != sorted([*range(states)] * 2):
+                bad.append(f"{path}: {len(block)} iteration lines for {states} states")
+            seen["decisions" if whole else "cut off"] += 1
+
         for line in lines:
             if m := SAMPLING.search(line):
-                states, block, visited = int(m.group(1)), [], {}
-                continue
-            m = ITERS.search(line)
-            if m:
+                if block is not None:  # the instance was restarted in the middle of a decision
+                    judge(False)
+                states, want, block, visited = int(m.group(1)), n if m.group(2) == "1000" else half if m.group(2) == "500" else -1, [], {}
+            elif m := ITERS.search(line):
                 if block is None:  # an iteration line outside a decision block: report it rather than skip it
                     bad.append(f"{path}: outside a decision: {line.strip()}")
                 else:
                     block.append((int(m.group(1)), int(m.group(2))))
+            elif block is None:
                 continue
-            if block is None:
-                continue
-            m = POLICY.search(line)
-            if m:
+            elif m := POLICY.search(line):
                 visited[int(m.group(1))] = float(m.group(2))
-                continue
-            if CHOICE.search(line):
-                for i, v in block:
-                    if v == n or v == half:
-                        seen["N" if v == n else "N/2"] += 1
-                    elif v == FORCED and visited.get(i) == 100.0:
-                        seen["1000 single-option"] += 1
-                    else:
-                        bad.append(f"{path}: Iterations {i}: {v} (state visited {visited.get(i)}%)")
-                if sorted(i for i, _ in block) != sorted([*range(states)] * 2):
-                    bad.append(f"{path}: {len(block)} iteration lines for {states} states")
-                seen["decisions"] += 1
+            elif CHOICE.search(line):
+                judge(True)
                 block = None
     return bad, seen
 

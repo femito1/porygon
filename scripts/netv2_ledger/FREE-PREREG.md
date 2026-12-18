@@ -74,7 +74,7 @@ all the word "shiny" on Morpeko. `validate.js`: 3,153 positions, 3,133 identical
 **FPFREE2 as registered above is withdrawn before any game.** The repairs change decisions, so FPMIX is no longer its comparison. Both MIX and FREE must be played again with the repaired code on the same teams.
 That design is to be registered below before any of its games, after the timing, a reliability pilot and Codex's second look.
 
-## FREE against MIX, replayed with the repaired code (design written 2026-12-18 ~17:55Z, corrected after Codex R68 ~18:30Z, before any of its games)
+## FREE against MIX, replayed with the repaired code (design written 2026-12-18 ~17:55Z, corrected after Codex R68 ~18:30Z and R69 ~18:50Z, before any of its games)
 
 **Question.** Against Foul Play, does the search over every legal move (FREE: `min_prob` 0, `tau` 0) do better than the same search with the 1% cut and the prior's small bonus (MIX: 0.01, 0.01)?
 
@@ -84,18 +84,19 @@ That design is to be registered below before any of its games, after the timing,
 - Job `one`: seed 8274960, FREE first. Job `two`: seed 8274970, MIX first. Seeds, order and number of games are fixed in the script and again in the scorer; they cannot be given from outside.
 - Network 363404a1, P4 in every odd world, 64 worlds x 8 turns, temperature 0.5, 12 Foul Play instances at 200,000 iterations.
 - Two seeds, because two fresh servers with one seed would play the same pairs (R67, 6b).
-- Only the teams are paired. The dice of our search depend on the order in which battles start, so they differ between the arms.
+- What is paired: the teams, and the number with which Showdown starts a battle's dice. The games part as soon as the players choose differently, and the dice of our search depend on the order in which battles start, so in effect only the teams are paired.
 
 **Time.** The same rule for both arms. The search aims at a share of the clock, and never at more than 30 s. It can take longer than that: after the target it plays on until every world has one scored turn (at most six rounds, none started later than 10 s after the target), and a search that hangs is killed only
-when twice its share of the clock and 10 s are over (91 s at a full clock), or 6 s before the clock runs out. FREE compares more moves and so needs more time. Its speed was measured before the repairs (TRIAL2-PREREG.md), not since; how often either arm is cut short is reported beside the result.
+when twice its share of the clock and 10 s are over (91 s at a full clock), or 6 s before the clock runs out. FREE compares more moves and so needs more time. Its speed was measured before the repairs (TRIAL2-PREREG.md), not since; how often either arm is cut short, and how often too few worlds were left so that the network's own move was played, is reported beside the result.
+These are aims, checked between steps: a step that has begun is finished, however long it takes. So the time a machine needs per step is part of what is compared, and it weighs more on FREE, which plays more moves per step (with a fake clock, 64 of 64 worlds were kept at 7 s a step and 31 at 11 s, where the network's own move is played).
 
-**Pilot.** Each job first plays 24 games per arm on teams of its own (its seed + 1). They are read for reliability only: the audit must find both arms fit, or the job stops there. This is a smoke test: 48 games per arm without a fault still allow a fault in about 6% of games. Their results are neither printed nor counted.
+**Pilot.** Each job first plays 24 games per arm on teams of its own (its seed + 1). They are read for reliability only: the audit must find both arms fit, or the job stops there. This is a smoke test: 48 games per arm without a fault still allow a fault in about 6% of games. Their results are not counted.
 
 **Fit to be scored.** `fp_audit.py`, each arm against the other arm of its job. In short: exactly the registered pairs, each played twice with the teams swapped, the same ordered teams in both arms, one record of ours for each of the server's and in agreement with it, no crashed decision, at most 2% of our decisions
-killed or skipped, at most 2% without a clock reading, Foul Play's iteration count in its log for every position it searched, and for each side at most 1% of the games (at least one) decided off the board. Decisions cut short are part of the player: reported, not judged.
+killed or skipped, at most 2% without a clock reading, Foul Play's iteration count in its log for every position it searched, and for each side at most 1% of the games (at least one) decided off the board; a game both left idle counts for both. Decisions cut short are part of the player: reported, not judged.
 An arm that is not complete stops its job. If any arm of either job is not fit, nothing is scored and no result is printed. A job that failed for a reason outside the player (node, queue) is moved aside and played again whole, on the same seed; a job that failed through the player is not.
 
-**Score.** `fp_replay.py RUNS`: the mean over the 504 pairs of FREE's minus MIX's score, with its 95% interval. One look, when both jobs have ended.
+**Score.** `fp_replay.py RUNS`: the mean over the 504 pairs of FREE's minus MIX's score, with its 95% interval. One look, when both jobs have ended with `COMPLETE`. No script computes or prints a result before that. The clients' own logs hold each game's result, as they must; nobody opens them before the score.
 
 **Decision.**
 - At least 0: FREE is admitted to the arena (TRIAL2-PREREG.md), where it is judged on its own.
@@ -103,4 +104,7 @@ An arm that is not complete stops its job. If any arm of either job is not fit, 
 - Otherwise: MIX stays, and FREE is not admitted.
 
 **What it can show.** With 504 pairs the interval is about 4 points to each side, so only a large difference shows. If the two are equal, FREE passes about half the time: admission means "no sign that it is worse", not "better". The interval counts pairs as independent. A drift that lasts a whole job is not in it;
-the opposite order in the second job cancels a steady drift, not any other. Each job's own difference is therefore reported too. The level of either arm against Foul Play is reported beside it.
+the opposite order in the second job cancels a change that both jobs share, not one that strikes a single job: 10 points lost in the second half of job `one` alone would look like +5 for FREE. Each job's own difference is therefore reported too. The level of either arm against Foul Play is reported beside it.
+
+**What the registration covers.** `REGISTRATION.sha256`: our code and networks, both Showdown builds with their packages, Foul Play with its wrapper and engine, node, Python, poke-env. The job makes the list again before and after the games and compares the two, so a changed, missing or added file stops it. It starts from an empty
+environment. Not covered: the operating system, the graphics driver, and the remaining Python packages (torch by its version only). Cores and graphics card are written in the job's `STATUS`; other people's work on the same machine is not controlled.
