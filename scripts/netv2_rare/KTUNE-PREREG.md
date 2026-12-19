@@ -24,6 +24,8 @@ Made-up data, true rho 4 and 16: the fit gives 3.6 [2.7, 5.0] and 9.4 [5.8, 17.8
 
 **Step 3, above 8.** Stored labels stop at 8. If the rule below says K > 8, the same positions get 8 more pairs (new dice, same a and b) and K = 16 is compared with K = 8 directly, same learner and test games, before K > 8 is called measured and not extrapolated.
 
+Details, fixed 19:25Z before any extra pair was read (`ktune_learn.py ... MORE_GLOB`): cost (b) came out as c0/c1 = 16.7 in both blocks, so K = 16 on 0.755 N positions costs what K = 8 on N costs. N = all training positions with 16 pairs, their half and quarter; 12 draws; K = 8 takes a random 8 of the 16. Numbers: share of the true variance and true delta of the top 5%, K = 16 minus K = 8 at equal cost, test games and draws resampled together, the top 5% chosen again in every resample. The largest N decides: interval above 0 means K = 16 is better, below 0 means K = 8 is, otherwise the difference was not measured and the model's 14 to 15 stays an estimate. Check first: old and new pairs of a position must correlate at about 0.33.
+
 **Rule** (savings = part of the budget that the best K saves against K = 8, from rho measured by learning and cost (b); interval from the resamples of rho and the spread of the waves):
 - lower bound above 5%: K = 8 is WRONG, use the best K.
 - upper bound below 5%: K = 8 is fine.
