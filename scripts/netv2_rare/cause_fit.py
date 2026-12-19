@@ -33,7 +33,7 @@ def load(positions, pattern):
                             if (s & (h == j)).any(): z[c, o, j] = d[s & (h == j)].mean()
                         cr[c, o] = v[s].mean(0)
                         if c: ab[o] = np.array(r[cell]['ra'])[s].mean(), np.array(r[cell]['rb'])[s].mean()
-                if np.isnan(z).any(): out["few pairs"] += 1; continue
+                if np.isnan(z).any() or len(i["ra"]) < 8: out["few pairs"] += 1; continue  # 8 old pairs, as in lessons.py: one position has 6
                 rows.append((f"{seed}:{r['id']}", i["top"], z, cr, i["lead"], np.subtract(i["ra"], i["rb"]), ab, (i["v"], i["pb"])))
     top = np.array([r[1] for r in rows])
     w = np.where(top, pos["high"] / max(top.sum(), 1), pos["others"] / max((~top).sum(), 1)); w = w / w.mean()  # the kept ones stand for all test positions

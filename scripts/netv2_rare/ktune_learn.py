@@ -1,7 +1,7 @@
 """KTUNE step 2b: how much a head learns from N positions with K pairs each (KTUNE-PREREG.md). Many heads are trained side by side on the saved features.
 Within a draw all K share positions, batches and first weights, and the pairs of K are the first K of one shuffle, so K is compared like with like.
 Two learning rates per head; the rate and the moment to stop are chosen on the validation games. Test: share of the true variance explained, all 8 pairs.
-usage: ktune_learn.py FEATS.pt OUT.npz [draws] [N,N,...] [MORE_GLOB]
+usage: ktune_learn.py FEATS.pt OUT.npz [draws] [N,N,... or ""] [MORE_GLOB]
 MORE_GLOB (step 3): extra pairs of training positions; K = 4, 8, 16 on N positions, and K = 16 on the 0.755 N that cost as much as K = 8 on N (c0/c1 = 16.7)."""
 import glob, json, re, sys, time
 import numpy as np, torch
@@ -20,7 +20,7 @@ if len(sys.argv) > 5:
                     if i is not None and len(e) == 8: E[i] = e
     E = torch.from_numpy(E).to(dev); tr = tr[~torch.isnan(E[tr, 0])]; u, v = D[tr].mean(1), E[tr].mean(1)
     D16 = torch.cat([D, E], 1); say(f"{len(tr)} training positions with 16 pairs; old against new pairs: correlation {torch.corrcoef(torch.stack([u, v]))[0, 1]:.3f} (about 0.33 expected), means {u.mean():+.4f} {v.mean():+.4f}")
-Ns = [int(n) for n in sys.argv[4].split(",")] if len(sys.argv) > 4 else [len(tr) // 8, len(tr) // 4, len(tr) // 2, len(tr)]
+Ns = [int(n) for n in sys.argv[4].split(",")] if len(sys.argv) > 4 and sys.argv[4] else [len(tr) // q for q in ((4, 2, 1) if len(sys.argv) > 5 else (8, 4, 2, 1))]
 jobs = [j for n in Ns for j in ([(n, n, (4, 8, 16), D16), (round(.755 * n), n, (16,), D16)] if len(sys.argv) > 5 else [(n, n, (1, 2, 4, 8), D)])]
 
 def fwd(p, x):  # p: one head each [H, ...]; x [B, 2, d] -> [H, B] score of a minus score of b
