@@ -96,12 +96,13 @@ def choice_evidence(nets, host, past, teams, key, seed, device, why):
     return total
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False, kept=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
     `first`, `later`: temperature of the simulated opponent in its first reply, and after that (`temp` if None).
-    `other`: a second network; in every odd world it plays the opponent (its critic is never used).
+    `other`: a second network; in every odd world it plays the opponent (its critic is never used). A list of n networks: world k is played against net if k % (n + 1) is 0, else against number k % (n + 1).
+    `kept`: filled with root id -> the numbers of the worlds that count, in the order of the rows returned.
     `know` ('seen', 'items' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities) or for all (evaluation only, never to play).
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
     `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
@@ -110,7 +111,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
     why = Counter() if why is None else why
     first, later = first or temp, later or temp
-    nets = [net] if other is None else [net, other]
+    nets = [net] if other is None else [net, *other] if isinstance(other, (list, tuple)) else [net, other]
     foe = lambda k: int(k) % len(nets)  # noqa: E731 - which network plays the opponent in world k
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
@@ -218,6 +219,8 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         for r in group:
             _, menu, _, _ = jobs[r]
             good = [k for k in range(worlds) if (r, str(k)) not in bad and all(len(trail.get(f"{r}@{k}:{x}", ())) == depth for x, _ in menu)]
+            if kept is not None:
+                kept[r] = good
             scale = np.array([weight.get(f"{r}@{k}", 0.0) for k in good])[:, None]
             if len(good):
                 scale = np.exp(scale - scale.max())

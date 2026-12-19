@@ -56,9 +56,11 @@ def main():
     ap.add_argument("--park", type=int, default=16, help="games wait at their roots until this many can be searched together (changes the speed only)")
     ap.add_argument("--limit", type=int, default=2048)
     ap.add_argument("--more", type=Path, help="rows of an earlier run with the same net and seed: --pairs MORE continuations (new dice) of the same two moves at the same positions, without a search")
+    ap.add_argument("--foes", type=Path, nargs="+", help="with --more (CAUSE-PREREG.md): --pairs pairs against the net itself and against each of these nets, in sampled worlds and in the true battle")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    assert not a.foes or a.more
     old = {}
     if a.more:
         with a.more.open() as f:
@@ -66,6 +68,7 @@ def main():
             assert cfg["sha"] == hashlib.sha256(a.net.read_bytes()).hexdigest() and all(cfg[k] == str(getattr(a, k)) for k in ("seed", "rare", "first_turn", "last_turn")), "another net, seed or root rule"
             old = {r["id"]: r for r in map(json.loads, f) if r["kind"] == "root" and int(r["id"]) < a.games}
     net = load(a.net, a.device).eval()
+    foes = [load(f, a.device).eval() for f in a.foes or ()]
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).parents[1] / "netv2_ledger" / "host.js")],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
@@ -77,6 +80,27 @@ def main():
         emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": hashlib.sha256(a.net.read_bytes()).hexdigest(),
               "row": [[n, str(host.row[n].base), list(host.row[n].shape)] for n in host.row.names]})
         why, why_true, count = Counter(), Counter(), Counter()
+
+        def judge(roots):
+            """--foes: both moves to the end in sampled worlds and in the true battle, world k against opponent k % (1 + foes); the rows name the worlds that count"""
+            jobs = {i: (r["side"], [(old[i]["a"], r["prior"][old[i]["a"]]), (r["b"], r["prior"][r["b"]])], (int(i), r["side"], 1), r["turn"]) for i, r in roots.items()}
+            got = {}
+            for cell, real, shift in (("w", False, 800_000_000), ("t", True, 900_000_000)):
+                if real:
+                    host.call("forget", batch=[{"id": i, "root": i} for i in roots])
+                kept, ends = {}, {}
+                z = playouts(net, host, jobs, worlds=a.pairs * (1 + len(foes)), depth=LONG, temp=1.0, device=a.device, seed=a.seed + shift, why=why_true if real else why,
+                             limit=a.limit, real=real, finish=True, log=ends, other=foes, kept=kept)
+                got[cell] = z, kept, ends
+            for i, r in roots.items():
+                x, b = old[i]["a"], r["b"]
+                row = {"kind": "root", "id": i, "a": x, "b": b}
+                for cell, (z, kept, ends) in got.items():
+                    if z.get(i) is not None:
+                        row[cell] = {"k": kept[i], "ra": z[i][x][:, -1].tolist(), "rb": z[i][b][:, -1].tolist(), "ends": ends.get(i), "ta": [trail(y)[:12] for y in z[i][x]], "tb": [trail(y)[:12] for y in z[i][b]]}
+                count["roots"] += "w" in row and "t" in row
+                emit(row)
+            host.call("drop", batch=[{"id": i} for i in roots])
 
         def label(roots):
             """Search the waiting roots together, play the two moves out and write the rows. The games stand still at their roots meanwhile and are dropped afterwards."""
@@ -91,6 +115,8 @@ def main():
                     found[i][x][0, 0] = 1.0
             else:
                 found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=1.0, device=a.device, seed=a.seed, why=why, limit=a.limit)
+            if a.foes:
+                return judge(roots)
             host.call("forget", batch=[{"id": i, "root": i} for i in roots])  # the true battle is the live game itself (terminal.py's order)
             pairs = {}
             for i, r in roots.items():
