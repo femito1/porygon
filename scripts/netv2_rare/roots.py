@@ -7,6 +7,7 @@ decision with at least 2 legal actions at or after a turn drawn from [--first-tu
   - reference b: the move S samples there at temperature 1, which is also the move the game goes on with.
   - from the TRUE battle (`real`, evaluation-style), --pairs continuations of a and of b to the end, both sides S at temperature 1; continuation k of a and of b
     share the world's dice and the first reply (deep.playouts shares them between candidates).
+A game ends at its root: what comes after it is of no use.
 Row: the focal observation (packed, base64), a, b, delta = mean over k of (result_a - result_b) with result 1 win / 0.5 tie / 0 loss, d0 = z_S(a) - z_S(b).
 Every attempted root is written down (kind "root" or "void" with the reason), so the share of roots kept is known.
 
@@ -19,6 +20,7 @@ import json
 import os
 import subprocess
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -51,6 +53,7 @@ def main():
     ap.add_argument("--pairs", type=int, default=8, help="paired continuations to the end from the true battle")
     ap.add_argument("--trails", action="store_true", help="also write the critic's view after every turn of each continuation (onetry.py)")
     ap.add_argument("--batch", type=int, default=16, help="games played side by side")
+    ap.add_argument("--park", type=int, default=16, help="games wait at their roots until this many can be searched together (changes the speed only)")
     ap.add_argument("--limit", type=int, default=2048)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
@@ -67,77 +70,93 @@ def main():
         emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": hashlib.sha256(a.net.read_bytes()).hexdigest(),
               "row": [[n, str(host.row[n].base), list(host.row[n].shape)] for n in host.row.names]})
         why, why_true, count = Counter(), Counter(), Counter()
-        for start in range(0, a.games, a.batch):
-            ids = range(start, min(a.games, start + a.batch))
-            gens = {str(g): rng(a.seed, 1, g, 0) for g in ids}
-            at = {str(g): int(rng(a.seed, 2, g, 0).integers(a.first_turn, a.last_turn + 1)) for g in ids}
-            done = set()  # games whose root is taken (or tried)
-            states = host.call("new", batch=[{"id": str(g), "seed": words(a.seed, 0, g, 3),
-                                              "teamSeeds": [words(a.seed, 0, g, 1), words(a.seed, 0, g, 2)]} for g in ids])
-            while states:
-                for s in states:
-                    if "error" in s:
-                        count["game error"] += 1
-                        emit({"kind": "error", **s})
-                    elif "terminal" in s:
-                        count["games"] += 1
-                        if s["id"] not in done:
-                            count["no root (game over first)"] += 1
-                states = [s for s in states if "decisions" in s]
-                if not states:
-                    break
-                flat = [(s, d["side"], d["obs"]) for s in states for d in s["decisions"]]
-                chosen, roots = {}, {}
-                for (s, side, obs), (legal, p, v) in zip(flat, evaluate(net, host, [o for *_, o in flat], a.device, 1.0), strict=True):
-                    i = s["id"]
-                    b = int(gens[i].choice(legal, p=p))
-                    chosen.setdefault(i, {})[side] = b
-                    if i in done or side != int(i) % 2 or s["turn"] < at[i] or len(legal) < 2 or not s["joint"]:
-                        continue
-                    done.add(i)
-                    prior = {int(x): float(q) for x, q in zip(legal, p)}
-                    rare = [(x, q) for x, q in prior.items() if q < a.rare]
-                    if not rare:
-                        count["void: no rare move"] += 1
-                        emit({"kind": "void", "id": i, "turn": s["turn"], "why": "no rare move"})
-                        continue
-                    roots[i] = {"side": side, "obs": obs, "prior": prior, "rare": rare, "b": b, "turn": s["turn"], "v": v}
-                if roots:
-                    host.call("isave", batch=[{"id": i, "root": i, "focal": r["side"]} for i, r in roots.items()])
-                    jobs = {i: (r["side"], r["rare"], (int(i), r["side"], 0), r["turn"]) for i, r in roots.items()}
-                    if a.pick == "uniform":  # no search: a uniform draw among the rare moves (its own stream: with the same seed the roots are the same positions as with --pick critic, if the searches leave the live games untouched)
-                        found = {i: {x: np.zeros((1, 1)) for x, _ in r["rare"]} for i, r in roots.items()}
-                        for i, r in roots.items():
-                            x = r["rare"][int(rng(a.seed, 3, int(i), 0).integers(len(r["rare"])))][0]
-                            found[i][x][0, 0] = 1.0
-                    else:
-                        found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=1.0, device=a.device, seed=a.seed, why=why, limit=a.limit)
-                    host.call("forget", batch=[{"id": i, "root": i} for i in roots])  # the true battle is the live game itself (terminal.py's order)
-                    pairs = {}
-                    for i, r in roots.items():
-                        if found[i] is None:
-                            continue
-                        r["q"] = {x: float(z[:, -1].mean()) for x, z in found[i].items()}
-                        r["a"] = max(r["q"], key=r["q"].get)
-                        if r["a"] == r["b"]:
-                            continue
-                        pairs[i] = (r["side"], [(r["a"], r["prior"][r["a"]]), (r["b"], r["prior"][r["b"]])], (int(i), r["side"], 1), r["turn"])
-                    ends = {}
-                    true = playouts(net, host, pairs, worlds=a.pairs, depth=LONG, temp=1.0, device=a.device, seed=a.seed + 500_000_000, why=why_true,
-                                    limit=a.limit, real=True, finish=True, log=ends) if pairs else {}
-                    for i, r in roots.items():
-                        bad = "worlds" if found[i] is None else "a = b" if r["a"] == r["b"] else "truth" if true.get(i) is None else None
-                        if bad:
-                            count[f"void: {bad}"] += 1
-                            emit({"kind": "void", "id": i, "turn": r["turn"], "why": bad, "prior": r["prior"], "b": r["b"], "a": r.get("a")})
-                            continue
-                        za, zb = true[i][r["a"]][:, -1], true[i][r["b"]][:, -1]  # win probability at the end: 0, 0.5 or 1
-                        count["roots"] += 1
-                        emit({"kind": "root", "id": i, "turn": r["turn"], "v": r["v"], "obs": r["obs"], "a": r["a"], "b": r["b"],
-                              "delta": float((za - zb).mean()), "ra": za.tolist(), "rb": zb.tolist(),
-                              "d0": float(np.log(r["prior"][r["a"]]) - np.log(r["prior"][r["b"]])), "pa": r["prior"][r["a"]], "pb": r["prior"][r["b"]],
-                              "q": r["q"], "ends": ends.get(i), **({k: [trail(z) for z in true[i][r[m]]] for k, m in (("ta", "a"), ("tb", "b"))} if a.trails else {})})
-                states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])
+
+        def label(roots):
+            """Search the waiting roots together, play the two moves out and write the rows. The games stand still at their roots meanwhile and are dropped afterwards."""
+            host.call("isave", batch=[{"id": i, "root": i, "focal": r["side"]} for i, r in roots.items()])
+            jobs = {i: (r["side"], r["rare"], (int(i), r["side"], 0), r["turn"]) for i, r in roots.items()}
+            if a.pick == "uniform":  # no search: a uniform draw among the rare moves (its own stream: with the same seed the roots are the same positions as with --pick critic)
+                found = {i: {x: np.zeros((1, 1)) for x, _ in r["rare"]} for i, r in roots.items()}
+                for i, r in roots.items():
+                    x = r["rare"][int(rng(a.seed, 3, int(i), 0).integers(len(r["rare"])))][0]
+                    found[i][x][0, 0] = 1.0
+            else:
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=1.0, device=a.device, seed=a.seed, why=why, limit=a.limit)
+            host.call("forget", batch=[{"id": i, "root": i} for i in roots])  # the true battle is the live game itself (terminal.py's order)
+            pairs = {}
+            for i, r in roots.items():
+                if found[i] is None:
+                    continue
+                r["q"] = {x: float(z[:, -1].mean()) for x, z in found[i].items()}
+                r["a"] = max(r["q"], key=r["q"].get)
+                if r["a"] == r["b"]:
+                    continue
+                pairs[i] = (r["side"], [(r["a"], r["prior"][r["a"]]), (r["b"], r["prior"][r["b"]])], (int(i), r["side"], 1), r["turn"])
+            ends = {}
+            true = playouts(net, host, pairs, worlds=a.pairs, depth=LONG, temp=1.0, device=a.device, seed=a.seed + 500_000_000, why=why_true,
+                            limit=a.limit, real=True, finish=True, log=ends) if pairs else {}
+            for i, r in roots.items():
+                bad = "worlds" if found[i] is None else "a = b" if r["a"] == r["b"] else "truth" if true.get(i) is None else None
+                if bad:
+                    count[f"void: {bad}"] += 1
+                    emit({"kind": "void", "id": i, "turn": r["turn"], "why": bad, "prior": r["prior"], "b": r["b"], "a": r.get("a")})
+                    continue
+                za, zb = true[i][r["a"]][:, -1], true[i][r["b"]][:, -1]  # win probability at the end: 0, 0.5 or 1
+                count["roots"] += 1
+                emit({"kind": "root", "id": i, "turn": r["turn"], "v": r["v"], "obs": r["obs"], "a": r["a"], "b": r["b"],
+                      "delta": float((za - zb).mean()), "ra": za.tolist(), "rb": zb.tolist(),
+                      "d0": float(np.log(r["prior"][r["a"]]) - np.log(r["prior"][r["b"]])), "pa": r["prior"][r["a"]], "pb": r["prior"][r["b"]],
+                      "q": r["q"], "ends": ends.get(i), **({k: [trail(z) for z in true[i][r[m]]] for k, m in (("ta", "a"), ("tb", "b"))} if a.trails else {})})
+            host.call("drop", batch=[{"id": i} for i in roots])
+
+        todo, gens, at = iter(range(a.games)), {}, {}
+        states, waiting = [], {}
+        while True:
+            fresh = list(islice(todo, a.batch - len(states)))  # a game that has ended, or waits at its root, makes room for a new one
+            for g in fresh:
+                gens[str(g)], at[str(g)] = rng(a.seed, 1, g, 0), int(rng(a.seed, 2, g, 0).integers(a.first_turn, a.last_turn + 1))
+            if fresh:
+                states += host.call("new", batch=[{"id": str(g), "seed": words(a.seed, 0, g, 3),
+                                                   "teamSeeds": [words(a.seed, 0, g, 1), words(a.seed, 0, g, 2)]} for g in fresh])
+            elif not states:
+                break
+            for s in states:
+                if "error" in s:
+                    count["game error"] += 1
+                    emit({"kind": "error", **s})
+                elif "terminal" in s:
+                    count["no root (game over first)"] += 1
+            states = [s for s in states if "decisions" in s]
+            if not states:
+                continue
+            flat = [(s, d["side"], d["obs"]) for s in states for d in s["decisions"]]
+            chosen, voids = {s["id"]: {} for s in states}, []
+            for (s, side, obs), (legal, p, v) in zip(flat, evaluate(net, host, [o for *_, o in flat], a.device, 1.0), strict=True):
+                i = s["id"]
+                b = int(gens[i].choice(legal, p=p))
+                if i not in chosen:
+                    continue
+                chosen[i][side] = b
+                if side != int(i) % 2 or s["turn"] < at[i] or len(legal) < 2 or not s["joint"]:
+                    continue
+                del chosen[i]  # its root is reached: the rest of this game is of no use
+                prior = {int(x): float(q) for x, q in zip(legal, p)}
+                rare = [(x, q) for x, q in prior.items() if q < a.rare]
+                if rare:
+                    waiting[i] = {"side": side, "obs": obs, "prior": prior, "rare": rare, "b": b, "turn": s["turn"], "v": v}
+                else:
+                    count["void: no rare move"] += 1
+                    emit({"kind": "void", "id": i, "turn": s["turn"], "why": "no rare move"})
+                    voids.append({"id": i})
+            if voids:
+                host.call("drop", batch=voids)
+            if len(waiting) >= a.park:
+                label(waiting)
+                waiting = {}
+            states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()]) if chosen else []
+        if waiting:
+            label(waiting)
+        count["games"] = a.games
         emit({"kind": "end", "count": dict(count), "why": dict(why.most_common()), "why_true": dict(why_true.most_common())})
         proc.stdin.close()
 
