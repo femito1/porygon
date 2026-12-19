@@ -55,9 +55,16 @@ def main():
     ap.add_argument("--batch", type=int, default=16, help="games played side by side")
     ap.add_argument("--park", type=int, default=16, help="games wait at their roots until this many can be searched together (changes the speed only)")
     ap.add_argument("--limit", type=int, default=2048)
+    ap.add_argument("--more", type=Path, help="rows of an earlier run with the same net and seed: --pairs MORE continuations (new dice) of the same two moves at the same positions, without a search")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    old = {}
+    if a.more:
+        with a.more.open() as f:
+            cfg = json.loads(f.readline())
+            assert cfg["sha"] == hashlib.sha256(a.net.read_bytes()).hexdigest() and all(cfg[k] == str(getattr(a, k)) for k in ("seed", "rare", "first_turn", "last_turn")), "another net, seed or root rule"
+            old = {r["id"]: r for r in map(json.loads, f) if r["kind"] == "root" and int(r["id"]) < a.games}
     net = load(a.net, a.device).eval()
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).parents[1] / "netv2_ledger" / "host.js")],
@@ -75,7 +82,9 @@ def main():
             """Search the waiting roots together, play the two moves out and write the rows. The games stand still at their roots meanwhile and are dropped afterwards."""
             host.call("isave", batch=[{"id": i, "root": i, "focal": r["side"]} for i, r in roots.items()])
             jobs = {i: (r["side"], r["rare"], (int(i), r["side"], 0), r["turn"]) for i, r in roots.items()}
-            if a.pick == "uniform":  # no search: a uniform draw among the rare moves (its own stream: with the same seed the roots are the same positions as with --pick critic)
+            if a.more:
+                found = {i: {x: np.full((1, 1), v) for x, v in ((r["b"], 0.0), (old[i]["a"], 1.0))} for i, r in roots.items()}
+            elif a.pick == "uniform":  # no search: a uniform draw among the rare moves (its own stream: with the same seed the roots are the same positions as with --pick critic)
                 found = {i: {x: np.zeros((1, 1)) for x, _ in r["rare"]} for i, r in roots.items()}
                 for i, r in roots.items():
                     x = r["rare"][int(rng(a.seed, 3, int(i), 0).integers(len(r["rare"])))][0]
@@ -93,7 +102,7 @@ def main():
                     continue
                 pairs[i] = (r["side"], [(r["a"], r["prior"][r["a"]]), (r["b"], r["prior"][r["b"]])], (int(i), r["side"], 1), r["turn"])
             ends = {}
-            true = playouts(net, host, pairs, worlds=a.pairs, depth=LONG, temp=1.0, device=a.device, seed=a.seed + 500_000_000, why=why_true,
+            true = playouts(net, host, pairs, worlds=a.pairs, depth=LONG, temp=1.0, device=a.device, seed=a.seed + (700_000_000 if a.more else 500_000_000), why=why_true,
                             limit=a.limit, real=True, finish=True, log=ends) if pairs else {}
             for i, r in roots.items():
                 bad = "worlds" if found[i] is None else "a = b" if r["a"] == r["b"] else "truth" if true.get(i) is None else None
@@ -106,10 +115,10 @@ def main():
                 emit({"kind": "root", "id": i, "turn": r["turn"], "v": r["v"], "obs": r["obs"], "a": r["a"], "b": r["b"],
                       "delta": float((za - zb).mean()), "ra": za.tolist(), "rb": zb.tolist(),
                       "d0": float(np.log(r["prior"][r["a"]]) - np.log(r["prior"][r["b"]])), "pa": r["prior"][r["a"]], "pb": r["prior"][r["b"]],
-                      "q": r["q"], "ends": ends.get(i), **({k: [trail(z) for z in true[i][r[m]]] for k, m in (("ta", "a"), ("tb", "b"))} if a.trails else {})})
+                      "q": old[i]["q"] if a.more else r["q"], "ends": ends.get(i), **({k: [trail(z) for z in true[i][r[m]]] for k, m in (("ta", "a"), ("tb", "b"))} if a.trails else {})})
             host.call("drop", batch=[{"id": i} for i in roots])
 
-        todo, gens, at = iter(range(a.games)), {}, {}
+        todo, gens, at = iter(sorted(map(int, old)) if a.more else range(a.games)), {}, {}
         states, waiting = [], {}
         while True:
             fresh = list(islice(todo, a.batch - len(states)))  # a game that has ended, or waits at its root, makes room for a new one
@@ -142,7 +151,11 @@ def main():
                 del chosen[i]  # its root is reached: the rest of this game is of no use
                 prior = {int(x): float(q) for x, q in zip(legal, p)}
                 rare = [(x, q) for x, q in prior.items() if q < a.rare]
-                if rare:
+                if a.more and (obs, b, s["turn"]) != (old[i]["obs"], old[i]["b"], old[i]["turn"]):
+                    count["void: not the same position"] += 1
+                    emit({"kind": "void", "id": i, "turn": s["turn"], "why": "not the same position"})
+                    voids.append({"id": i})
+                elif rare:
                     waiting[i] = {"side": side, "obs": obs, "prior": prior, "rare": rare, "b": b, "turn": s["turn"], "v": v}
                 else:
                     count["void: no rare move"] += 1

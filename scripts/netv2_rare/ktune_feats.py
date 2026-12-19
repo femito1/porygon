@@ -6,7 +6,7 @@ src = (Path(__file__).parent / "learn.py").read_text().split("res = {}")[0]
 old = "halves[i] = d[::2].mean(), d[1::2].mean()"
 assert src.count(old) == 1
 PAIRS = {}
-exec(src.replace(old, old + "; PAIRS[f\"{seed}:{r['id']}\"] = d"))
+exec(src.replace(old, old + "; PAIRS.setdefault(f\"{seed}:{r['id']}\", d)"))  # the main set is read first; the uniform set has some of the same games
 from porygon.v2.model import TERA_OFFSET
 D = np.stack([PAIRS[g] for g in G]).astype(np.float32)
 assert D.shape == (len(G), 8) and np.allclose(D.mean(1), Y, atol=1e-6)
