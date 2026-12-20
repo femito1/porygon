@@ -1,0 +1,18 @@
+# RARE, trained a second time with another seed (fixed 2026-12-20, before its first training step)
+
+The first network with rare-move lessons scored 75.52 against P4; seven blind networks average 73.48 (sd 0.47). There is one training run with lessons, and six of the blind networks share one run. Does the gain come back?
+
+**Training** (`run_repeat.sh`): the `rare` arm of `run_fork.sh` again. Same start S (5,385,020,676 steps, sha 90743d7f), lessons, weight C = 0.01424, code, recipe, pinned pool and length (64M decisions). **Changed: the seed, 9121802 instead of 9121801** (games, sampling and the split of held-out lessons), and the card: A16 instead of A40. Only to fit its 16 GB, 160 instead of 512 pool networks stay on the card and 400 instead of 200 in memory; that decides where a network is stored, not which one plays.
+No new blind arm: the seven blind networks are the comparison.
+
+**Endpoint.** final_model.pt at S + 64M (within one rollout), trainer ended cleanly, no guard trip. If the allocation ends first, the run may be resumed once from its own saved state, and that is reported. A guard trip is a failure of the method, not bad luck: NOT REPEATED.
+
+**Games.** Against P4, the primary test's code, 20,000 pairs, teams and seed (121820). Scored once, when complete. More than 1% void games: no verdict, replay on new seeds together with the blind networks.
+
+**Rule**, with the blind networks' mean 73.48 and bound 74.70 (mean + 2.62 sd):
+- **REPEATED**: score above 74.70, which is also at least +1 over the mean.
+- **NOT REPEATED**: score below 74.10 (the middle between the blind mean and that bound). Then the first result is treated as luck and the lessons are dropped.
+- in between: OPEN; a third seed decides, nothing goes online on this.
+
+REPEATED means that lessons help raw networks of this recipe against P4. Whether the bot with search gets better is another test, and it alone decides what goes online.
+Also reported, no rule: the mean of the two runs minus the blind mean; the second network directly against the first; the held-out lessons.
