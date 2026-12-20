@@ -31,3 +31,7 @@ In-process simulator, raw networks at temperature 0.5, duplicate pairs (same tea
 
 ## Diagnostic (explains, decides nothing)
 P1's sighted network against itself with (a) its own types hidden (v2.1 view) and (b) its own types replaced by other types that the same set can have. It shows whether 30M steps were enough to learn to use the input at all.
+
+## Added 2026-12-20 02:10Z, before any registered game
+The matches are played by `eval.sh` and `arm_eval.sh` (dove04, after the rare-move matches). The calibration uses the main run's checkpoint at 5,450,042,276 steps. Diagnostic (a), types hidden, is `h2h_hidden.py`, 40,000 pairs, seed base 9122004;
+(b), types replaced, is not built yet. Shards of 400 pairs; a contrast is scored once, when all 100 are there. An eight-pair trial of the scripts on other seeds (773, 774) only checked that they run. Nothing above is changed.
