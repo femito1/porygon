@@ -44,3 +44,6 @@ P1's sighted network against itself with its own types hidden: **52.35 [52.04, 5
 
 ## BLIND-300 frozen, 2026-12-20 13:02Z, before any look 2 game
 `council/sight-20261220/blind-300.pt` = the main run's checkpoint at 5,685,033,806 steps (the first at or above S + 300M), sha 52f7aa82512e8deb. Still to be cooled 5M, like SIGHT.
+
+## Look 1, scored 2026-12-20 18:52Z
+SIGHT at 5,449,030,731 steps (sha 0f7685eb9b957788) against BLIND-64, both uncooled: **51.46 [51.14, 51.78]**, 40,000 pairs, 0 voids. The upper bound is not below 50.5, so by the rule training **continues** to +300M. This look cannot declare a success. BLIND-64 was also the weaker of the two blind networks in the calibration (50.63 for the other one), so part of the 1.46 points can be luck of training.
