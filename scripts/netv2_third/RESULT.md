@@ -24,6 +24,6 @@ Reported without a verdict (95% intervals, one look at each, not corrected for t
 - The exploratory +0.19 and +0.18 of equal-01 did not show up at that size here. That was another comparison (mix against our network alone, other positions, 8 worlds); the nearest one here, M2 minus S, gives -0.020 [-0.102, +0.062].
 - So against this judge the second opponent of the live bot is not shown to help either. This does not touch the live setting: it was chosen on other evidence, and this judge is kin of P4 and of one kind only.
 
-**What follows, by the rule.** OPEN says nothing either way. The live search keeps its two opponents, no whole games of M3 are played, and this result gives no reason to train against several opponents. No extra seeds are added to this run: that would be a second look.
+**What follows, by the rule.** OPEN says nothing either way. The live search keeps its two opponents, and no whole games of M3 are played. **Training against several opponents was not tested here**: this measured only which opponents the search imagines. The result is no argument for such training and no argument against it. No extra seeds are added to this run: that would be a second look.
 
 **Limits.** As in `PREREG.md`: raw networks play on after the picked move, one judge, and the judge is kin of P4.
