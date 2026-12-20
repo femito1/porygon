@@ -35,3 +35,6 @@ P1's sighted network against itself with (a) its own types hidden (v2.1 view) an
 ## Added 2026-12-20 02:10Z, before any registered game
 The matches are played by `eval.sh` and `arm_eval.sh` (dove04, after the rare-move matches). The calibration uses the main run's checkpoint at 5,450,042,276 steps. Diagnostic (a), types hidden, is `h2h_hidden.py`, 40,000 pairs, seed base 9122004;
 (b), types replaced, is not built yet. Shards of 400 pairs; a contrast is scored once, when all 100 are there. An eight-pair trial of the scripts on other seeds (773, 774) only checked that they run. Nothing above is changed.
+
+## Calibration, scored 2026-12-20 03:01Z
+The main run's 5.450B snapshot against BLIND-64, both blind and from the same start: **50.63 [50.31, 50.95]**, 40,000 pairs, 0 voids. The drift is above 0.5, so by the rule the lower bound of look 2a must be above **50.63**. Look 1 is unchanged.
