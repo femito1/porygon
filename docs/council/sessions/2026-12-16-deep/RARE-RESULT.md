@@ -11,6 +11,9 @@ Each then played the human-trained network P4, which neither had trained against
 
 The rule asked for a lower bound above 0 and at least +1: **PASS**. I recomputed it from the raw games with separate code: same numbers, same teams in both arms, 0 and 1 void games, and every one of the 10 blocks of 2,000 pairs is positive (+1.38 to +3.48).
 
+**Second opponent (diagnostic, no rule).** Against P3, another human-trained network: 75.86 with lessons, 72.17 without, **+3.69 [+2.44, +4.93]**, 4,000 pairs. Both copies had P3 among their training opponents, and P3 and P4 are relatives.
+It shows that the gain is not peculiar to P4. It says nothing about training luck, because the two copies are the same ones.
+
 ## Why I do not act on it yet
 
 **The network did not learn the lessons in general.** On lessons it was not trained on, agreement with the lesson stayed at 0.00 to 0.04; on the training lessons it reached 0.04 to 0.13. (0 is chance, 1 is full agreement.)
