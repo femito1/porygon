@@ -32,6 +32,8 @@ pools() { # the three pinned pools: O as it is; H and S with one network under t
 
 train() { # DIR ARM SEED STEPS : one run, or the rest of it
   local r=$1 a=$2 seed=$3 n=$4 from=$S best=0 f k rc got
+  if pool_fault "$r"; then  # the trainer checks the pool before it writes that update's checkpoint, so no file of this run is trusted: all aside, from S again
+    k=$r/fault-$(date -u +%d%H%M%S); mkdir "$k" && mv "$r"/run* "$k/" && rm -rf "${r:?}/pool" || return 1; say "$(basename "$r"): pool fault, from the start again"; fi
   if collapsed "$r"; then publish "$r" "$a"; return; fi  # it collapsed before, and the job ended before the network was published
   if [ -e "$r/run" ]; then  # cut off or crashed: from the last regular checkpoint (final_model.pt may hold half an update), without the snapshots made after it
     best=$S0
@@ -51,12 +53,15 @@ train() { # DIR ARM SEED STEPS : one run, or the rest of it
     --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
     --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 \
     --eval-every 1000000000000 --grad-ratio-every 0 --resume "$from" --seed "$seed" --rare "$R0/labels-frozen/*.jsonl" --rare-batch 64 --rare-kappa 2.0 \
-    --rare-coef 0 --total-steps "$n" --run-dir "$r/run" --pool-dir "$r/pool" >> "$r/stdout.log" 2>&1 </dev/null 9>&-
+    --rare-coef 0 --total-steps "$n" --run-dir "$r/run" --pool-dir "$r/pool" >> "$r/stdout.log" 2>&1 </dev/null  # it keeps descriptor 9: the run stays locked while the trainer lives, even if this script dies
   rc=$?; got=$(steps_of "$r/run/final_model.pt")
-  if ! collapsed "$r" && { [ "$rc" != 0 ] || [ -e "$r/run/GUARD_TRIPPED" ] || [ "$got" -lt "$n" ] || [ "$got" -ge $((n + ROLLOUT + 8192)) ]; }; then
+  if pool_fault "$r" || { ! collapsed "$r" && { [ "$rc" != 0 ] || [ -e "$r/run/GUARD_TRIPPED" ] || [ "$got" -lt "$n" ] || [ "$got" -ge $((n + ROLLOUT + 8192)) ]; }; }; then
     say "$(basename "$r"): exit $rc at $got steps, not finished $(head -c 200 "$r/run/GUARD_TRIPPED" 2>/dev/null)"; return 1; fi
   publish "$r" "$a"
 }
+
+pool_fault() { # a pool alarm in any run so far, also when a later guard overwrote its marker
+  grep -qE 'GUARD TRIPPED: pool|POOL ALARM' "$1"/run*/train.log 2>/dev/null || grep -q '^pool' "$1"/run*/GUARD_TRIPPED 2>/dev/null || ls "$1"/run*/POOL_ALARM >/dev/null 2>&1; }
 
 collapsed() { grep -qE '^(collapse: |entropy > )' "$1/run/GUARD_TRIPPED" 2>/dev/null; }  # the registered collapse stops only; a pool alarm is a fault, not a result
 
@@ -78,6 +83,7 @@ take() { # sets b, a, r to the next run that is not finished and that nobody tra
   done; done; exec 9>&-; return 1
 }
 
+[ "$(nvidia-smi --query-gpu=name --format=csv,noheader)" = "Tesla T4" ] && [ "$(env -u OMP_NUM_THREADS nproc)" = 12 ] || die "not one Tesla T4 and 12 cores: $(nvidia-smi --query-gpu=name --format=csv,noheader | xargs), $(env -u OMP_NUM_THREADS nproc)"
 [ "$(sum "$S" | cut -c1-16)" = 90743d7fd5803e2a ] || die "start network"
 exec 8> "$D/lock" && flock 8 && pools; exec 8>&-; [ -e "$D/pools/READY" ] || die "no pools"
 if [ "$1" = smoke ]; then r=$D/smoke; rm -rf "${r:?}"; mkdir -p "$r"; train "$r" H 9122199 $((S0 + 12 * ROLLOUT)); exit; fi

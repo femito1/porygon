@@ -41,8 +41,8 @@ Simulated error rates (stein.py; 20,000 experiments a case): wrong YES at zero g
 
 ## Failures
 - Cut off or crashed: continued from its last regular checkpoint, same seed, without the pool snapshots made after it. Reported.
-- A collapse stop (entropy above or below its limits, or too many near-certain choices): the network at the stop plays as that run's final. A pool alarm is a fault: the run is
-  continued like a crash. No run is dropped.
+- A collapse stop (entropy above or below its limits, or too many near-certain choices): the network at the stop plays as that run's final. A pool alarm is a fault: nothing
+  of that run is kept and it starts again from S, same seed. No run is dropped.
 - A score counts only if score.py has checked networks, seeds, teams, settings, code and winners of every shard.
 - More than 1% void games in a cell: the cell is replayed once on team seed + 500, and the replay counts.
 - No score is computed before every deciding cell of blocks 1 to 5 exists. No arm, seed, length, judge or threshold changes after the first run starts.

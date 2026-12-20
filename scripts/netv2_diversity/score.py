@@ -8,6 +8,8 @@ from pathlib import Path
 E, N, PER, N0, CAP, DELTA, TA, TB = Path(sys.argv[1]).resolve(), 20000, 2000, 5, 16, 1.0, 2.132, 0.941
 TG = 3.961  # Student, 4 degrees of freedom, one-sided 5% shared between the six guards
 CODE = set()
+W = E.parents[2]
+PLAYED = {"P4": W / "pkmnbot/P4.pt", "G9s": W / "runs/g9s-parked/final_model.pt", "G9P4": W / "council/transfer-20261216/g9p4-3085.pt"}
 OPP = {"P4": "48926a2c88fe211aaa71b44d267eed3f1512033c14030ff2e2badf4407cae16d", "G9s": "f0cacfd680b28b0a151f2d4860d4f91e6a175825aff28574d30e4f25fe376e1d", "G9P4": "d4cab2e4988a70aeb09ee170860a1c2fc41eb521139aa37723c7be72cc78d1b5"}
 DECIDING = ["O-P4", "O-G9s", "H-G9s", "S-P4"]
 CELLS = DECIDING + ["H-P4", "S-G9s", "H-O", "S-O", "O-G9P4", "H-G9P4", "S-G9P4"]
@@ -37,16 +39,19 @@ def cell(b, name):
     arm, opp = name.split("-")
     nets = [E.parent / f"runs/b{b:02d}-{arm}/final.pt", E.parent / f"runs/b{b:02d}-O/final.pt" if opp == "O" else None]
     hashes = [sha(nets[0]), sha(nets[1]) if nets[1] else OPP[opp]]
+    files = [nets[0], nets[1] or PLAYED[opp]]
     for suffix, seed in (("", 8300000 + 1000 * b), (".replay", 8300500 + 1000 * b)):
         d = E / f"b{b:02d}" / (name + suffix)
         need(sorted(p.name for p in d.glob("shard-*")) == [f"shard-{k:04d}" for k in range(N // PER)], f"{d}: other shards than the registered ones")
         total, void = 0.0, 0
+        exp = hashlib.sha1(json.dumps([[str(x.resolve()), 0.5] for x in files] + ["gen9randombattle", seed]).encode()).hexdigest()[:12]  # exp_id of spd_h2h.py
         for k in range(N // PER):
             s = d / f"shard-{k:04d}"
             m = json.loads((s / "meta.json").read_text())
             want = {"format": "gen9randombattle", "seed": seed, "shard": k, "first": k * PER, "end": (k + 1) * PER, "pairs": PER, "status": "done", "games": 2 * PER, "encoder": "v2", "max_turns": 1000}
             need(not (bad := [f"{x} is {m.get(x)!r}" for x, v in want.items() if m.get(x) != v]), f"{s}: {'; '.join(bad)}")
-            need(m["a"] == f"v2:{nets[0]},temperature=0.5" and m["b"].endswith(",temperature=0.5"), f"{s}: other players")
+            need([m["a"], m["b"]] == [f"v2:{x},temperature=0.5" for x in files], f"{s}: other players")
+            need(m["exp"] == exp, f"{s}: experiment id")
             need((s / "nets.sha256").read_text().split() == hashes * 2, f"{s}: other networks")
             CODE.add((m["versions"]["spd_host_sha1"], m["versions"]["spd_h2h_sha1"], m["versions"]["pokemon_showdown_commit"]))
             rows = [json.loads(line) for line in (s / "games.jsonl").read_text().splitlines()]
