@@ -212,3 +212,9 @@ Job 1582623 (dipper, A30, 96 GB) ended OUT_OF_MEMORY about 48 h before its limit
 
 Parent: G9q at 5,385,020,676 steps (sha 90743d7fd5803e2a) with its optimizer. Change: `--own-tera-visible` (spec v2.2a); same recipe and seed (9121801) as the control arm of the rare-move fork. A40, job 1581186 on gpuvm35, code tree-2e03cc6,
 about 950 steps/s in the first updates [M, `council/sight-20261220/sight/run/train.log`]. Targets: +64M (5,449,020,676), +300M, then a 5M cooldown. Blind controls: the rare-move fork's control arm (5,449,033,657) and G9q itself at +300M.
+
+## DIVERSITY stage 1, from 2026-12-20 16:39Z
+
+Question: does training against one kind of stranger raise the win rate against another kind? Rule: `scripts/netv2_diversity/PREREG.md`, registered before any run (d403ea0a). Codex reviewed it twice; the second review found four more
+faults in the launcher and the scorer, fixed and tested before the start (832bf75f), then cleared. Parent of every run: G9q at 5,385,020,676 steps (sha 90743d7fd5803e2a). Three arms (13 old versions, P4, or G9s in the 13 pool slots) x 5 seeds x 20M
+decisions on two T4 cards (dove03, jobs 1592428 and 1592447). Speed in the first minutes: about 650 steps/s for the P4 arm and 490 for the arm with 13 old versions [M, `council/diversity-20261220/runs/*/run/train.log`]; about 3 days for all 15 [E].

@@ -19,7 +19,9 @@ and a JUDGE family is in neither. Scores are pooled over families, each with the
 
 **Steps**
 1. Simulate games with known blends of our three networks, write them as spectator logs, and fit. If the known weights do not come back, stop.
-2. On CHOOSE, fit the weights over whole games: L(game) = sum_k w_k prod_t p_k(move_t | what a spectator could know), at fixed temperature, the same for all networks.
+2. On CHOOSE, fit the weights over whole games: L(game) = sum_k w_k prod_t p_k(move_t | what a spectator could know), at temperature 1, where
+   the training opponents play. The candidates are the real ones: the 13 old versions of the pool, P4, G9s. Report the range of weights that predict about equally well; if
+   the best blend changes when one family is left out, recommend equal weights.
 3. On JUDGE, compare once with equal weights: mean log loss a move, family by family. Not better in every family = the recommendation is equal weights.
 4. Freeze one recommendation before any stage 2 result.
 5. Stage 2 plays it against equal weights and against the control, fresh seeds, with an independent judge. It wins there or it is dropped.
