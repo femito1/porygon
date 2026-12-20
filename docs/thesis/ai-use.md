@@ -166,3 +166,9 @@ Codex then reviewed Claude's work at the user's request, with the repository mou
 read-only. Claude checked the findings and corrected the queued drivers, two protocols'
 decision rules and several overstated sentences.
 [Review](../council/sessions/2026-12-06-codex/HANDOVER-REVIEW-CODEX-20261214.md)
+
+## 2026-12-15 to 2026-12-20
+
+Claude Code (Opus 5.5) planned, wrote, ran and analysed the experiments of these days, with the choices delegated to it by the user. Codex reviewed plans, code and
+conclusions as an adversary (audits R15 to R79 in `docs/council/sessions/`). Claude checked each finding before adopting it. Two examples where a review changed the record: the statement that the search
+"promised +14 and delivered +1" compared unlike quantities and was corrected (R78); a run with reused seeds was stopped and replaced before its results were read (R79).

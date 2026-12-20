@@ -24,12 +24,13 @@ ARMS = {"S": (64, 0, 0), "M2": (32, 32, 0), "M3": (22, 21, 21), "SG": (32, 0, 32
 
 
 def picks(q, kept, prior):
-    """The move of every arm, or None if an arm has less than half of its worlds. q: move -> value of each kept world; world k is number k // 3 against opponent k % 3."""
+    """The move of every arm; None for an arm with less than half of its worlds. q: move -> value of each kept world; world k is number k // 3 against opponent k % 3."""
     kept, out = np.array(kept), {}
     for arm, n in ARMS.items():
         use = np.array([k // 3 < n[k % 3] for k in kept])
         if 2 * use.sum() < sum(n):
-            return None
+            out[arm] = None
+            continue
         score = {x: float(v[use].mean()) + TAU * np.log(max(prior[x], 1e-12)) for x, v in q.items()}
         out[arm] = max(score, key=score.get)
     return out
@@ -70,18 +71,19 @@ def main():
             split = {}
             for i, r in roots.items():
                 q = {x: v.mean(1) for x, v in z[i].items()} if z[i] is not None else None
-                r["picks"] = picks(q, kept[i], r["menu"]) if q else None
-                if r["picks"] is None:
+                r["picks"] = picks(q, kept[i], r["menu"]) if q else dict.fromkeys(ARMS)
+                if r["picks"]["M2"] is None or r["picks"]["M3"] is None:  # only the two arms of the rule can void a decision
                     count["void: worlds"] += 1
-                    emit({"kind": "void", "id": i, "turn": r["turn"], "why": "worlds"})
+                    emit({"kind": "void", "id": i, "turn": r["turn"], "why": "worlds", "picks": r["picks"], "worlds": [sum(k % 3 == o for k in kept[i]) for o in range(3)] if q else None})
                     continue
-                r["q"] = {x: [round(float(np.mean(v[[k % 3 == o for k in kept[i]]])), 4) for o in range(3)] for x, v in q.items()}
-                if len(set(r["picks"].values())) > 1:
+                r["made"] = set(r["picks"].values()) - {None}
+                r["q"] = {x: [round(float(np.mean(v[[k % 3 == o for k in kept[i]]])), 4) if any(k % 3 == o for k in kept[i]) else None for o in range(3)] for x, v in q.items()}
+                if len(r["made"]) > 1:
                     split[i] = r
                 else:
                     count["same"] += 1
-                    emit({"kind": "same", "id": i, "turn": r["turn"], "v": r["v"], "menu": r["menu"], "q": r["q"], "pick": r["picks"]["M2"]})
-            jobs = {i: (r["side"], [(x, r["menu"][x]) for x in sorted(set(r["picks"].values()))], (int(i), r["side"], 1), r["turn"]) for i, r in split.items()}
+                    emit({"kind": "same", "id": i, "turn": r["turn"], "v": r["v"], "menu": r["menu"], "q": r["q"], "picks": r["picks"]})
+            jobs = {i: (r["side"], [(x, r["menu"][x]) for x in sorted(r["made"])], (int(i), r["side"], 1), r["turn"]) for i, r in split.items()}
             kept = {}
             z = playouts(net, host, jobs, worlds=a.ends, depth=400, temp=.5, device=a.device, seed=a.seed + 900_000_000, why=why_true, limit=a.limit, real=True, finish=True, other=[judge] * 3, kept=kept) if jobs else {}
             for i, r in split.items():
