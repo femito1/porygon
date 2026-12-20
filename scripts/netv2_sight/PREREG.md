@@ -38,3 +38,9 @@ The matches are played by `eval.sh` and `arm_eval.sh` (dove04, after the rare-mo
 
 ## Calibration, scored 2026-12-20 03:01Z
 The main run's 5.450B snapshot against BLIND-64, both blind and from the same start: **50.63 [50.31, 50.95]**, 40,000 pairs, 0 voids. The drift is above 0.5, so by the rule the lower bound of look 2a must be above **50.63**. Look 1 is unchanged.
+
+## Diagnostic (a), scored 2026-12-20 03:43Z, decides nothing
+P1's sighted network against itself with its own types hidden: **52.35 [52.04, 52.66]**, 40,000 pairs, 0 voids. It does use the input. It was trained with the types, so part of the 2.35 points can be the harm of taking away what it relies on; this is not the gain from sight.
+
+## BLIND-300 frozen, 2026-12-20 13:02Z, before any look 2 game
+`council/sight-20261220/blind-300.pt` = the main run's checkpoint at 5,685,033,806 steps (the first at or above S + 300M), sha 52f7aa82512e8deb. Still to be cooled 5M, like SIGHT.

@@ -1,4 +1,4 @@
-# RARE: lessons about moves the network dismisses (2026-12-20). PASS by the rule, cause not shown
+# RARE: lessons about moves the network dismisses (2026-12-20). PASS by the rule, larger than the luck between blind networks; a repeat training is still missing
 
 Rule: `scripts/netv2_rare/PREREG.md`. Two copies of the main gen 9 run trained 64 million decisions each from the same checkpoint. One also got 206,330 lessons: "this move you almost never play was better (or worse) than your usual one".
 Each then played the human-trained network P4, which neither had trained against: 20,000 pairs of games, the same teams for both.
@@ -24,3 +24,26 @@ So two explanations are open: the greater willingness itself helps, or this trai
 **The check.** Six snapshots of the main run, which never saw a lesson, play the same games against P4. The gain stands only if it is larger than the spread between such networks. Rule fixed before any of these games: `scripts/netv2_rare/DRIFT-PREREG.md`.
 
 **If it stands:** the search is tested with this network against Foul Play, as the rule says, and the training is repeated with another seed. P4 is one opponent; only that shows whether the gain carries over.
+
+## The check for training luck: STANDS (scored 2026-12-20 04:23Z)
+
+20,000 pairs against P4 for each network, the same teams. "Blind" means: never saw a lesson.
+
+| network | score against P4 |
+|---|---|
+| **with lessons** | **75.52** |
+| blind: the fork without lessons | 73.17 |
+| blind: the common start, 5.385B | 73.81 |
+| blind: main run at 5.405B | 73.86 |
+| blind: main run at 5.420B | 73.98 |
+| blind: main run at 5.435B | 73.17 |
+| blind: main run at 5.450B | 73.65 |
+| blind: main run at 5.465B | 72.72 |
+
+The seven blind networks average 73.48 with a standard deviation of 0.47. The rule asked for more than 74.70 (mean + 2.62 sd) and at least +1 over the mean. The network with lessons is **+2.04** over the mean: **STANDS**.
+Directly against the fork without lessons it scores **52.56 [52.11, 53.01]** (20,000 pairs, no rule). I recounted all of it from the raw games with separate code: same numbers, 1 void game in all.
+
+**The honest size is about +2, not +2.35**: the fork without lessons was a little below the average blind network.
+
+**What is still open.** There is still only one training run with lessons, and six of the seven blind networks come from one other run, so their spread may be too small. The lessons held out of training were still not learnt, so *why* it helps is not known.
+P4 is one opponent, and these are raw networks: with search, as the live bot plays, the gain can be smaller. Next: the same training with another seed, and the search test of the primary rule.
