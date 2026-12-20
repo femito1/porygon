@@ -234,3 +234,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-20 08:25Z — The live arena bot moved by itself from gpuvm35 to dove04.
 - 2026-12-20 13:02Z — THIRD, cut off at 175 of 200 seeds by the end of its allocation (09:00Z), continues on parrot with the missing 25. No score was read. The main run's snapshot at 5,685,033,806 steps is frozen as SIGHT's blind comparison at +300M.
 - 2026-12-20 14:38Z — THIRD scored once with all 200 seeds: +0.056 [-0.017, +0.129] a decision, OPEN. The search keeps its two opponents. Training against more opponents was not tested and stays an open question. The repeat of the RARE training (seed 9121802) started at 14:36Z on parrot.
+- 2026-12-20 15:09Z — The RARE repeat restarted from its beginning after running out of card memory at 14:45Z (0.3% done, no score); about 500 decisions a second since, no further memory failure by 15:28Z.
+- 2026-12-20 15:30Z — Codex reviews THIRD's result, the restart and training diversity. It finds that the learner plays the human-trained P3 in only about 2.4% of games (mix-01). Training with independently trained opponents becomes a candidate experiment.

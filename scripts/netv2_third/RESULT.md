@@ -20,10 +20,12 @@ Reported without a verdict (95% intervals, one look at each, not corrected for t
 | M3 minus S | 15.6% | +0.037 [-0.054, +0.128] | -0.189 [-0.310, -0.067] |
 
 **What it says.**
-- A third opponent is not shown to help. A large gain is unlikely: at some 20 searched decisions a game the upper end is about 2.6 points a game, if gains simply add up, which is not tested.
+- A third opponent is not shown to help. What that means for whole games is not known: adding the upper end up over some 20 searched decisions gives about 2.6 points a game, but that gains add up is an assumption.
 - The exploratory +0.19 and +0.18 of equal-01 did not show up at that size here. That was another comparison (mix against our network alone, other positions, 8 worlds); the nearest one here, M2 minus S, gives -0.020 [-0.102, +0.062].
 - So against this judge the second opponent of the live bot is not shown to help either. This does not touch the live setting: it was chosen on other evidence, and this judge is kin of P4 and of one kind only.
 
 **What follows, by the rule.** OPEN says nothing either way. The live search keeps its two opponents, and no whole games of M3 are played. **Training against several opponents was not tested here**: this measured only which opponents the search imagines. The result is no argument for such training and no argument against it. No extra seeds are added to this run: that would be a second look.
 
 **Limits.** As in `PREREG.md`: raw networks play on after the picked move, one judge, and the judge is kin of P4.
+
+**Checked by Codex (@Inui) the same day:** rebuilt on its own from the 200 files, same numbers; with the uncertainty grouped by seed [-0.014, +0.127], still OPEN. One deviation from the rule found: the search code drops a decision when fewer than half of all 192 worlds work, before the arms are looked at. The rule named only too few worlds in M2 or M3. All 190 void decisions fell at that gate; the saved data do not show how many M2 and M3 would have kept. They would have to average -6.2 points to cancel the mean.
