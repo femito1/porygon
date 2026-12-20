@@ -16,3 +16,8 @@ No new blind arm: the seven blind networks are the comparison.
 
 REPEATED means that lessons help raw networks of this recipe against P4. Whether the bot with search gets better is another test, and it alone decides what goes online.
 Also reported, no rule: the mean of the two runs minus the blind mean; the second network directly against the first; the held-out lessons.
+
+**Changed 2026-12-20 ~15:20Z, after a crash and before any score.** The first start (14:36Z) ran out of card memory at 14:45Z, at its first gradient measurement, 166,000 decisions in (0.3% of the length). No guard tripped, no game against P4 was played.
+- `--grad-ratio-every 0` instead of 10: the trainer's measurement of gradient noise and of the held-out lessons, every tenth update, held two batches on the card. It is only logged and no guard reads it. It also draws random numbers, so the games that follow differ, as with another seed. The held-out lessons are measured on the final network instead.
+- 96 instead of 160 pool networks on the card, 464 instead of 400 in memory: storage only.
+- The run starts again from S with the same seed, not from the crashed state, so the one permitted resume is still unused. The crashed files are kept in `crash-1/` and not used.

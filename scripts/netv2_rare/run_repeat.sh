@@ -32,8 +32,8 @@ say "start from $from ($(steps_of "$from")) to $N, seed $SEED, coef $C, at most 
   --kl-anchor $B/runs/pretrain/P3-g9-s2.pt --kl-anchor-coef 0.1 --kl-anchor-decay-steps 50000000 --critic-warmup-steps 1000000 \
   --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
   --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
-  --stacked-opp --snapshot-cache 160 --snapshot-cache-cpu 400 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 \
-  --eval-every 1000000000000 --grad-ratio-every 10 --resume "$from" --seed $SEED --rare "$D/labels-frozen/*.jsonl" --rare-batch 64 --rare-kappa 2.0 \
+  --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 \
+  --eval-every 1000000000000 --grad-ratio-every 0 --resume "$from" --seed $SEED --rare "$D/labels-frozen/*.jsonl" --rare-batch 64 --rare-kappa 2.0 \
   --rare-coef "$C" --total-steps $N --max-hours "$H" --run-dir "$R/run" --pool-dir "$R/pool" >> "$R/stdout.log" 2>&1
 rc=$?; got=$(steps_of "$R/run/final_model.pt"); say "trainer ended with $rc at $got steps"
 [ ! -e "$R/run/GUARD_TRIPPED" ] || fail "guard tripped: $(head -c 300 "$R/run/GUARD_TRIPPED")"
