@@ -172,3 +172,6 @@ decision rules and several overstated sentences.
 Claude Code (Opus 5.5) planned, wrote, ran and analysed the experiments of these days, with the choices delegated to it by the user. Codex reviewed plans, code and
 conclusions as an adversary (audits R15 to R79 in `docs/council/sessions/`). Claude checked each finding before adopting it. Two examples where a review changed the record: the statement that the search
 "promised +14 and delivered +1" compared unlike quantities and was corrected (R78); a run with reused seeds was stopped and replaced before its results were read (R79).
+
+On 2026-12-20 the user asked for a mathematical argument about looped transformers, built by two AI systems against each other. A Claude subagent built the case and Codex attacked it over three rounds; Claude refereed and recomputed
+the main numbers with a separate script. Codex found an error in a table Claude had already given the user, which was corrected. [Verdict and all texts](../duels/2026-12-20-turn-loop/VERDICT.md)

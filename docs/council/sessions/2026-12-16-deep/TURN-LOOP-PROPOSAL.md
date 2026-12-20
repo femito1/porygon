@@ -1,5 +1,7 @@
 # Turn loop: teaching the network what each move leads to
 
+> **Superseded on 2026-12-20** by `docs/duels/2026-12-20-turn-loop/VERDICT.md`: do not build it.
+
 Proposal, 20 December 2026. Nothing here is trained yet.
 
 **In short.** Loops alone will probably not help us, and Jev does not fit. The idea worth testing is a network that thinks in turns: each loop must describe the board one turn further on, for each move it considers, against several kinds of opponent. Our simulator can supply those lessons cheaply.
