@@ -175,3 +175,7 @@ conclusions as an adversary (audits R15 to R79 in `docs/council/sessions/`). Cla
 
 On 2026-12-20 the user asked for a mathematical argument about looped transformers, built by two AI systems against each other. A Claude subagent built the case and Codex attacked it over three rounds; Claude refereed and recomputed
 the main numbers with a separate script. Codex found an error in a table Claude had already given the user, which was corrected. [Verdict and all texts](../duels/2026-12-20-turn-loop/VERDICT.md)
+
+On 2026-12-20 Claude proposed to give the main gen 9 run its own Tera types, after finding in the saved networks that they lack them. Codex confirmed the fault in the code but corrected the argument: the live search already knows the real
+types through its simulator, the gen 4 / gen 9 comparison with MissingNo.Zero is not causal, and the planned 4,000 pairs were too few. Claude checked these points, then changed the design before launch: controls that stay blind and train
+equally long, and 40,000 pairs a contrast. [Plan with the corrections](../council/sessions/2026-12-20-sight/PLAN.md)
