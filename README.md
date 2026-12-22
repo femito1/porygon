@@ -1,118 +1,57 @@
 # Porygon
-A Pokémon Showdown agent for random battles (gen4, gen9): determinized MCTS on poke-engine with a fitted leaf
-evaluation and set inference, plus a PPO self-play network; in gen9 the benchmark bot is lookahead2 (a one-turn lookahead with network-valued leaves).
+A Pokémon Showdown agent for random battles (gen9, gen4). In gen9 it is a transformer policy-value network
+(about 5.8M parameters) trained by behaviour cloning on human games and then by PPO self-play (the main run, G9q, is past
+5.4 billion decisions), playing with a playout search: in 64 sampled worlds both sides are played by networks for
+8 turns, and the move with the best outcome is chosen. In gen4 it is determinized MCTS on poke-engine with a fitted
+leaf evaluation. It is the subject of an MSc thesis (`docs/thesis/`, the full record of runs and results).
 
-**Goal:** the best bot in gen4 and gen9 random battles, and a network strong enough to rival or beat search on
-its own. The bar is Jaxcalibur (gen9, closed source: self-play transformer + pUCT, peak 2557 Elo / 95.3 GXE, #1
-on the ladder); Foul Play (pmariglia, open source, peak 2341 / 88 in gen9) is the strongest bot we can benchmark.
-Metagross (a 142M-parameter policy on Foul Play's search) cannot be one: its weights are unreleased, its repo has no
-licence, and its author's own head-to-head against plain Foul Play is 44.0% [37.3, 50.9].
+**Goal:** the strongest random-battle bot. The bar is Jaxcalibur (gen9, closed source: self-play transformer + pUCT,
+peak 2557 Elo on the Showdown ladder) and the top bots of the [pkmn.bot](https://pkmn.bot) arena. Foul Play (pmariglia,
+open source) is the strongest bot we can run ourselves, so it is the offline benchmark.
 
-## Where it stands (95% intervals from duplicate pairs)
-| | vs Foul Play |
-|---|---|
-| gen4, search with fitted eval (default), 4 × 1 s, prior 0.25 | **59.2% ± 2.2%** (1599 games) |
-| gen4, same, compute matched (us 2 × 1 s / Foul Play 4 × 1 s) | 57.8% ± 2.2% / 58.4% ± 2.2% |
-| gen4, stock eval (and stock weights at ×2 scale) | 54.5% ± 1.5% (54.5% ± 2.3%) |
-| gen4, oracle: true sets of revealed mons / whole team | 62.1% ± 3.2% / 64.4% ± 3.0% |
-| gen4, **raw network** R1b-F@300M at T 0.5, no search (old v1 network: 46.2% ± 3.8%) | 55.6% ± 4.1% (400 games) |
-| gen9, **lookahead2** (the benchmark bot since 11-17): G9q-cd@805M, one-turn lookahead with net-valued leaves over 8 sampled worlds, margin 0.005 (overrides ~20% of moves) | **58.2% ± 2.9%** (1000 games); beats the previous benchmark hybrid **54.0% ± 2.8%** (1000 games, pre-registered: adopted) |
-| gen9, **raw network** G9q-cd@805M at T 0.5, no search | **57.8% ± 2.8%** (1000 games, confirmed); 56.9% ± 3.0% on the lookahead2 harness's pairs (lookahead2 − raw +1.3 ± 4.0, not shown); beats our pure gen9 search 55.5% ± 2.8% (1000 games) |
-| gen9, **raw network** G9q-cd@605M at T 0.5, no search | 58.8% ± 2.9% (1000 games, confirmed > 50%) |
-| gen9, network + search hybrid (benchmark bot 11-11 → 11-17): G9p-cd net at T 0.5, overridden by our search when its pick is > 0.0212 better in root Q (22% of moves) | 56.2% ± 2.8% (1000 games) |
-| gen9, pure engine search on the same team pairs | 51.6% ± 2.8% (1000 games); hybrid − search +4.6 ± 3.9 points |
-| gen9, pure engine search (no network), stock / stock ×2 / fitted ×2 | 51.7% / 53.3% / 53.3% (± 2.4%) |
-
-Opponent inference is near its ceiling (whole set right 56–58%, hidden item 82–88%, move 79–80%, ability
-96–97%). The gen9 fit beat stock 60.2% in engine self-play but not measurably against Foul Play. The hybrid
-(pre-registered, fixed n: `docs/netsearch/NETSEARCH-PREREG.md`) also beats our pure gen9 search head to head,
-55.0% ± 3.0% (1000 games). Our raw gen9 network now beats Foul Play on its own, and its point estimate is above the
-hybrid's (the two have not met head to head); re-freezing the hybrid on an earlier G9q net (G9q-cd@305M) did not
-beat the current one, 50.7% ± 2.8%. The target stays 65–75% against Foul Play; MissingNo.Zero's raw net scores
-66.7% in gen9 (61.6% in gen4).
-
-**Networks (2026-11-16).** v2 networks (`src/porygon/v2/`, `fastenv*.py`, `netsearch.py`, the replay corpus), raw
-at temperature 0.5:
+## Where it stands (2026-12-22; 95% intervals from duplicate pairs)
 | | result |
 |---|---|
-| gen4, v2 network @17M steps vs the old v1 network @46M | 56.9% ± 2.9% (1008 games) |
-| gen4, v2 network R1b-F @150M / @300M vs v1 @46M | 80.9% ± 2.3% / 84.6% ± 2.1% (≈ 1000 games each) |
-| gen4, R1b-F @50M / 100M / 150M / 300M vs v1 @500M (our best v1 net) | 49.8% / 52.6% / 56.4% / 60.7% (300M: ± 2.6%, 1008 games) |
-| gen9, v1-style BC vs v2 BC (P1), same human data | 22.4% ± 2.4% (1008 games) |
-| gen9, human BC vs P1: 0.92M / 2.29M / 7.05M decisions (P3, all ≥ 1900-rated) | 48.7% ± 2.1% / 52.8% ± 2.0% / 59.6% ± 2.0% (2000 games each) |
-| gen9, BC on P3's size rated ≥ 1500 (U7) vs P3 (≥ 1900) | 47.2% ± 1.2% (6000 games) |
-| gen9, P1 (v2 BC on ≥1900-rated replays) vs our gen9 search / vs Foul Play | 31.0% ± 4.3% / 33.8% ± 4.7% |
-| gen9, G9p-cd (PPO from P1, lr cooldown branch, 104.7M) vs our gen9 search / vs Foul Play | 43.4% ± 2.8% (1000 games) / 46.2% ± 4.6% (400) |
-| gen9, G9q (PPO from P3) vs G9p, step matched at 25M / 50M | 61.1% [55.8, 65.9] / 58.2% [53.8, 62.3] (sequential tests) |
-| gen9, G9q @112.5M vs G9p @338.6M | 49.4% ± 2.0% (2000 games) |
-| gen9, G9q-cd@605M vs our gen9 search / vs Foul Play | 52.5% ± 2.9% / 58.8% ± 2.9% (1000 games each) |
-| gen9, cooled at 50M vs G9q-cd: G9r (power-law lr decay) / G9t (GAE λ 0.5) | 49.5% ± 1.6% / 48.1% ± 1.4% (3200 / 4000 games) |
-| gen9, cooled at +50M vs G9q-cd: entropy-coefficient schedule 0.01 → 0.001 (G9qent) | 50.6% [48.9, 52.5] (3000 games) |
-| gen9, G9q2 (G9q's recipe, a new seed) vs G9q, step matched at 25M / 50M | 50.2% ± 1.7% / 50.7% ± 2.2% (2800 / 1600 games) |
-| gen9, G9q-cd@805M vs G9q-cd@605M | 52.5% [50.7, 54.2] (2800 games, sequential) |
-| gen9, **lookahead2** on G9q-cd@605M vs the same raw network | **53.2% [50.6, 55.7]** (1200 games, sequential) |
-| gen4, search with the R1b-F@150M / @300M prior vs the v1@500M prior | 51.1% ± 2.0% / 51.9% [50.0, 53.8] (2000 games each) |
+| gen9, **live bot** (8-turn playout search, simulated opponent half our network and half a human-trained one, G9q cooled at 4.96B) vs Foul Play at a fixed 200k iterations | **71.0% ± 2.7** (504 pairs, fresh teams) |
+| gen9, the same search before three repairs to how it rebuilds the battle (2026-12-16); one-turn search scored the same | 66.6% [63.7, 69.4] (504 pairs) |
+| gen9, the same network raw (no search, temperature 0.5) vs Foul Play (200k) | about 61% (504 pairs, 2026-12-16; search − raw +5.6 [1.8, 9.4]) |
+| gen9, **pkmn.bot arena**, live bot since 2026-12-19 | 432 of 1,239 battles won (34.9%): 32.9% vs awsome-battler v2, 33.3% vs MissingNoZero P4S4, 46.1% vs MissingNoZero P5 |
+| gen4, search + fitted leaf eval vs Foul Play (200k) | 59.5% [56.7, 62.3] (1000 games) |
+| gen4, raw network R1b-F-cd@640M vs Foul Play (200k) | 59.9% [56.9, 62.8] (1000 games) |
 
-The raw G9q-cd@805M beats our pure gen9 search 55.5% ± 2.8% (1000 games, confirmed) and Foul Play 57.8% ± 2.8%.
-Scoring the search's leaves with the network works at one ply: **lookahead2** simulates every pair of moves for one turn
-in sampled worlds, scores each outcome with the network's win probability, and overrides the raw network's pick only by
-a clear margin. It beats its own raw network 53.2% and the old hybrid 54.0%, so it is the gen9 benchmark bot (58.2% vs
-Foul Play), but its gain over the raw network against Foul Play (+1.3 ± 4.0) is not significant. Going deeper did not
-pay: a best-first deepening of lookahead2 at 4× the budget scored 51.7% [49.2, 54.4] against 1× (it changes few moves).
-A 2× wider network trained on the same human data plays even with the original (50.1%), and the head start from
-higher-rated human data (P4) fades under long RL (+1.8 points at 105M, +0.5 at 245M). Foul Play numbers depend on its
-search budget (57.8% at its default, 61.3% / 54.9% at ¼× / 4× the iterations), so new Foul Play benchmarks fix it at
-200k iterations per search. G9q is the main gen9 run (a cooldown branch at 1.35B is under test). In gen4 the R1b-F
-prior did not clearly help our search, so the v1@500M prior stays.
+Foul Play's strength depends on its budget, so every Foul Play figure here fixes it at 200k iterations per search.
+Beating Foul Play offline does not carry over to the arena: the best bots there are still clearly ahead of us.
 
-**Tried, no gain — don't retry as is:**
-- **Search:** 8 determinizations instead of 4; root PUCT on the prior (`--c-puct`); regret matching in the tree
-  (`--rm-gamma`); Bayesian root game (`--root-game max`; `sample` is −13 points); prior weight 0.5 / 1.0; one-turn
-  value lookahead (`--value-weight`); a G9p prior in the gen9 search (51.5% ± 4.5% vs none).
-- **Leaf evaluation and engine:** luck-adjusted fit targets (raw outcomes are as good); patched vs stock engine
-  (a correctness fix, neutral).
-- **v1 network training:** PPO 400M → 600M and +40M steps at the learning-rate floor; constant lr 3·10⁻⁵ from 600M
-  (worse); boosted embedding learning (`--embedding-lr-mult`); one round of expert iteration (9k battles); SWA of
-  late checkpoints; direct weight edits (weight-space programming).
-- **Search labels as BC targets** (4 × 500 ms search, 108k decisions): 34.9% ± 2.8% vs human BC.
-- **PPO settings:** bf16 autocast (broke SB3 PPO); lr 2·10⁻⁴ for v2 (degraded after 7.5M).
-- **v2 recipe arms (gen9, one change each from G9q's recipe):** power-law lr decay over 300M (G9r) and GAE λ 0.5
-  (G9t, the value a pre-registered pre-check picked) both lost cooled-vs-cooled to G9q-cd at 50M; an entropy
-  schedule (G9qent) tied (table). bf16 autocast was only 1.02× faster on an A40, so v2 stays fp32 (TF32 on).
-- **A small CPU value net inside the engine (NNUE route):** a 155k-parameter student distilled from G9q, on
-  poke-engine state features, was no better than the hand evaluation at determinized human positions (AUC 0.714 vs
-  0.718; the teacher 0.748) and cost ~90 µs per forward; it failed its pre-registered offline gate.
-- **Actor-stream overlap** (`--actor-stream`, one update of policy lag): +38% steps/s and non-inferior over 5M
-  steps, but after 25M steps G9p scored 46.0% ± 2.0% against its own start (a synchronous control over the same
-  span: 49.6% ± 2.0%). Reverted. Pair every recipe change with a long-horizon drift check.
-- **Judging networks:** oracle labels from the same engine side with the search, so they cannot judge the network.
+**What the December experiments showed** (most pre-registered; rows in `docs/thesis/results.md`):
+- **Our own network is a misleading opponent.** Searching 8 turns instead of one gains +6.95 [4.57, 9.33] points
+  against our own network but about nothing against Foul Play (−1.15 [−4.92, 2.63]). Arena bots play orders our
+  network gives under 2% probability in 15% of cases, against 2% in our own games. The live search therefore simulates
+  a mix of our network and a human-trained one (+2.65 [0.51, 4.79] against a human-trained opponent).
+- **Lessons on moves the network dismisses help.** Training a 64M-decision fork on playout lessons about moves it
+  gives under 1% raised it to 75.5 against a human-trained network, against 73.5 ± 0.5 for seven networks trained
+  without them. A second run with another seed scored 75.47: the gain (about +2 points, raw networks) is repeated.
+  Whether it helps the bot with search is being tested.
+- **Closed, don't retry as is:** distilling the search into the network (expert iteration, hard and soft targets,
+  playout targets: the student memorises and does not generalise); 8 layers instead of 4; deeper MCTS with the
+  network inside; a small CPU value net in the engine; searching every legal move; weighing hidden sets by the
+  opponent's past orders; a looped transformer (forecast gain about 0); a third simulated opponent; recipe changes
+  (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
-The 0.25 network prior does help the gen4 search (+3.8 ± 3.5 vs none, 800 games).
+**Running now:**
+- **SIGHT:** a copy of the main run that sees its own Tera types (the network has been blind to them), against
+  blind controls, decided at +300M decisions.
+- **DIVERSITY:** does training against one kind of outside opponent raise the win rate against another kind?
+  15 runs in 5 blocks, rule fixed before any run (`scripts/netv2_diversity/PREREG.md`). Today the learner plays its
+  own line in about 94% of its games.
+- **RARE search test:** the rare-move network with the live search, against a blind network and the live one.
 
 ## Roadmap
-1. **A stronger raw network.** G9q keeps training and still improves (cd@805 beat cd@605); confirm the raw net past
-   our gen9 search (done) and grow it toward MissingNo.Zero's 66.7% against Foul Play. Long training of one main run
-   plus lr-cooldown branches is what has worked; recipe levers (lr annealing, GAE λ, entropy schedule, bf16,
-   actor-stream), a wider network and higher-rated human data did not. gen4: R1b-F keeps training under its strength
-   guard.
-2. **Distil the search into the network (expert iteration):** lookahead2 beats the raw net head to head, so it is a
-   teacher worth copying (search labels from the weaker hand-evaluation search did not help). A pre-registered pilot
-   fine-tunes the net toward lookahead2's policy, with a control fine-tuned toward its own policy
-   (`docs/netsearch/EXIT-LA2-PREREG.md`); a win is iterated.
-3. **Search depth:** one ply of network-valued leaves is the only depth that has paid. V3 (the network inside an MCTS
-   tree), a CPU student inside the engine (NNUE gate 1) and best-first deepening (scale gate) did not scale
-   (`docs/netsearch/`).
-4. **Leaf evaluation, round 2:** refit on self-play played with the fitted evaluation; TreeStrap-style targets
-   from deeper search; recheck the leaf scale whenever the time per move changes. Engine-only head-to-heads
-   over-predict Showdown gains (gen9: 60% in self-play, +1.6 ± 3.4 vs Foul Play): confirm on Showdown.
-5. **Paper** (`docs/paper/`): IEEE CoG / workshop on the fitted evaluation; see `docs/paper/README.md` (which also
-   notes what the network results could and could not claim as new).
-6. **Search fidelity left:** locked moves always last 3 turns (gen4: 2–3); a taunt applied after its target moved
-   misses that turn; encore needs the engine's last-move tracking; damage evidence ignores crits, stat stages and
-   screens; gen9 team sampling lacks the Fire / Freeze-Dry weakness caps.
-7. **A public rating:** Showdown's bot registry (2026-10-13) and opt-in bot matchmaking (2026-10-20) let a
-   registered bot ladder against other bots and opted-in humans, from home IPs only. pkmn.bot is a bot-only
-   ladder with a gen9 random-battles table. Both need the owner's logins.
+1. Put online only what wins with search: the RARE search test, then a randomised live trial on pkmn.bot.
+2. SIGHT's decision, then DIVERSITY's; a YES there makes outside opponents part of the training recipe.
+3. Network size: the network is small next to the arena's leaders; a size test with equal training compute is
+   the next candidate after SIGHT and DIVERSITY.
+4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
+5. Thesis and paper (`docs/thesis/`, `docs/paper/`).
 
 ## Layout
 | | |
@@ -137,6 +76,9 @@ The 0.25 network prior does help the gen4 search (+3.8 ± 3.5 vs none, 800 games
 | `scripts/vs_foulplay.py`, `slurm_foulplay.sbatch` | benchmark vs Foul Play |
 | `scripts/slurm_*.sbatch` | cluster jobs: train (and `--arm` experiments), search / net head-to-heads, self-play, fit, expert |
 | `scripts/oracle_labels.py`, `probe_embeddings.py` | network diagnostics (oracle-labelled decisions; embedding probes) |
+| `scripts/netv2_*/` | one folder per gen9 experiment: its pre-registration (`PREREG.md`), scripts and result |
+| `scripts/pkmnbot/` | the pkmn.bot arena client, the live bot's settings (`best.json`) and its scoring |
+| `docs/thesis/` | the thesis record: methods, every result with provenance, runs, compute, timeline |
 | `docs/paper/` | paper draft, figure, literature review and search tool |
 
 ## Setup
@@ -150,7 +92,7 @@ node scripts/build_set_library.js 2000000 4 gen9randombattle   # only when pokem
 ```
 The generation is process-wide: `PORYGON_GEN=9 PYTHONPATH=$PWD/.engine-gen9:$PWD/src` selects gen9 (inference,
 conversion, action space, set library, engine build). gen9 search runs without a network: MODEL `none`; the gen9
-benchmark bot is the hybrid (Benchmark).
+bot is the network with its playout search (`scripts/pkmnbot/`).
 
 ## Train
 ```bash
@@ -189,7 +131,7 @@ Judge changes by general strength: confirm a Foul Play gain head-to-head against
 Options: `--oracle revealed|all` (diagnosis), `--engine-python` (another engine build),
 `--eval-config FILE|stock`, `--prior-weight` (default 0.25; 0 with MODEL none), `--log-oracle`.
 
-The gen9 hybrid is the player spec `netsearch:NET,margin=0.0212,temperature=0.5,ms=1000,samples=4,workers=11`
+The old gen9 hybrid (benchmark bot 11-11 → 11-17) is the player spec `netsearch:NET,margin=0.0212,temperature=0.5,ms=1000,samples=4,workers=11`
 (`vs_foulplay.py SPEC --player spec`); the pre-registered runs used `scripts/fastenv/netsearch_slot.sbatch PLAN`
 with the plans in `scripts/fastenv/plans/` (`stage3b.env`: hybrid and pure search vs Foul Play).
 
