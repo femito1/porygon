@@ -47,3 +47,20 @@ Directly against the fork without lessons it scores **52.56 [52.11, 53.01]** (20
 
 **What is still open.** There is still only one training run with lessons, and six of the seven blind networks come from one other run, so their spread may be too small. The lessons held out of training were still not learnt, so *why* it helps is not known.
 P4 is one opponent, and these are raw networks: with search, as the live bot plays, the gain can be smaller. Next: the same training with another seed, and the search test of the primary rule.
+
+## The repeat with another seed: REPEATED (scored 2026-12-22 16:04Z)
+
+Rule fixed before its first training step: `scripts/netv2_rare/REPEAT-PREREG.md`. The same training with lessons again, seed 9121802 instead of 9121801, on an A16 (job 1582534, parrot). It ended cleanly at 5,449,021,707 steps (sha 48127d8ddb0c0980), with no guard trip and without using its one allowed resume; the only earlier start crashed at 0.3% and was restarted from S, as recorded in the rule.
+The games are the primary test's: 20,000 pairs against P4, seed 121820, the same teams. Played by `scripts/netv2_rare/repeat_eval.sh` and scored once by `repeat_score.py`, which checks every pair and that the teams are the primary test's.
+
+| network | score against P4 |
+|---|---|
+| **with lessons, second run** | **75.47 ± 0.40** |
+| with lessons, first run | 75.52 |
+| the seven blind networks (mean) | 73.48 (sd 0.47) |
+
+0 void games of 40,000. The rule asked for more than 74.70 and at least +1 over the blind mean: the second run is **+1.99** over it, **REPEATED**.
+Reported, no rule: the second run minus the first, pair by pair, is −0.04 ± 0.56; the mean of the two runs is +2.02 over the blind mean; directly against the first run the second scores 50.24 ± 0.45 (20,000 pairs, seed 121823, 0 void). Two training runs with different seeds land at the same strength.
+
+**What this means.** Lessons about moves the network dismisses make raw networks of this recipe stronger against P4, by about 2 points, and the gain is not one lucky run. It does not say that the bot with search gets better: that is the search test (`scripts/netv2_rare/SEARCH-PREREG.md`, running on dove04), and it alone decides what goes online.
+**Still open.** P4 is one opponent. The seven blind networks share most of their history, so 74.70 is a working threshold, not an exact probability. The held-out lessons of the second run have not been measured yet, so *why* it helps is still not known.
