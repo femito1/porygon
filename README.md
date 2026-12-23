@@ -9,13 +9,13 @@ leaf evaluation. It is the subject of an MSc thesis (`docs/thesis/`, the full re
 peak 2557 Elo on the Showdown ladder) and the top bots of the [pkmn.bot](https://pkmn.bot) arena. Foul Play (pmariglia,
 open source) is the strongest bot we can run ourselves, so it is the offline benchmark.
 
-## Where it stands (2026-12-22; 95% intervals from duplicate pairs)
+## Where it stands (2026-12-23; 95% intervals from duplicate pairs)
 | | result |
 |---|---|
 | gen9, **live bot** (8-turn playout search, simulated opponent half our network and half a human-trained one, G9q cooled at 4.96B) vs Foul Play at a fixed 200k iterations | **71.0% ± 2.7** (504 pairs, fresh teams) |
 | gen9, the same search before three repairs to how it rebuilds the battle (2026-12-16); one-turn search scored the same | 66.6% [63.7, 69.4] (504 pairs) |
 | gen9, the same network raw (no search, temperature 0.5) vs Foul Play (200k) | about 61% (504 pairs, 2026-12-16; search − raw +5.6 [1.8, 9.4]) |
-| gen9, **pkmn.bot arena**, live bot since 2026-12-19 | 432 of 1,239 battles won (34.9%): 32.9% vs awsome-battler v2, 33.3% vs MissingNoZero P4S4, 46.1% vs MissingNoZero P5 |
+| gen9, **pkmn.bot arena**, live bot since 2026-12-19 | 540 of 1,501 battles won (36.0%): 33.3% vs awsome-battler v2, 34.5% vs MissingNoZero P4S4, 46.1% vs MissingNoZero P5 |
 | gen4, search + fitted leaf eval vs Foul Play (200k) | 59.5% [56.7, 62.3] (1000 games) |
 | gen4, raw network R1b-F-cd@640M vs Foul Play (200k) | 59.9% [56.9, 62.8] (1000 games) |
 

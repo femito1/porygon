@@ -241,3 +241,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-21 — The pkmn.ai Discord history (1,529 days), the Jaxcalibur write-up and Mamun et al. (arXiv 2612.08749) are read as outside evidence. The top RAND bot (awsome-battler v2) is a 70M network with about 3B games and no search; the opponent mismatch and the fading gain of search are reported there too. A size test is noted as the next candidate, after SIGHT and DIVERSITY.
 - 2026-12-22 00:52Z — The RARE repeat (seed 9121802) finishes training cleanly at 5,449,021,707 steps.
 - 2026-12-22 16:04Z — RARE repeat scored once: 75.47 against P4 (first run 75.52, blind mean 73.48, bound 74.70): REPEATED. The two runs with lessons are level with each other (50.24 directly). What goes online still waits for the search test.
+- 2026-12-23 02:10Z — SIGHT reaches +300M decisions (5,685,054,256 steps); two cooldowns and look 2 follow.
+- 2026-12-23 02:51Z — The live bot's 1,500 battles since 2026-12-19 are scored once: 540 wins of 1,501 (36.0%), +1.36 ± 3.66 points against our earlier versions within the same opponents: no improvement shown.
