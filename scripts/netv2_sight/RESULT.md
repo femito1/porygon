@@ -21,3 +21,6 @@ Networks: SIGHT `sight-cd.pt` (5,690,085,843 steps, sha 7969697382c42b9d), BLIND
 
 ## Next
 Search with SIGHT against search with BLIND, under its own rule, fixed before any game.
+
+## Raw against P3 (registered diagnostic of SEARCH-PREREG.md, read 2026-12-23, no rule)
+Sight 75.71 ± 0.40, blind 74.62 ± 0.41; paired **+1.08 ± 0.56** (20,000 pairs each, no void game, seed 8291000). The raw gain is there against P3 as well, but smaller than the +1.89 ± 0.44 against G9P4. P3 was in the training pool of both networks.
