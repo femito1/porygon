@@ -47,3 +47,9 @@ P1's sighted network against itself with its own types hidden: **52.35 [52.04, 5
 
 ## Look 1, scored 2026-12-20 18:52Z
 SIGHT at 5,449,030,731 steps (sha 0f7685eb9b957788) against BLIND-64, both uncooled: **51.46 [51.14, 51.78]**, 40,000 pairs, 0 voids. The upper bound is not below 50.5, so by the rule training **continues** to +300M. This look cannot declare a success. BLIND-64 was also the weaker of the two blind networks in the calibration (50.63 for the other one), so part of the 1.46 points can be luck of training.
+
+## Look 2 set up, 2026-12-23 02:25Z, before any look 2 game
+- SIGHT reached +300M: `sight-300.pt`, 5,685,054,256 steps, sha a99f350ed3659e31. Its 5M cooldown is running; BLIND-300's follows on the same card.
+- The human-trained opponent of look 2b is frozen: `g9p4.pt` = G9P4 at 3,290,021,680 steps, sha b585f6a0914aa997, the newest checkpoint there is.
+- The matches are played by `arm2_eval.sh` with `eval.sh` unchanged, on an A16 that trains nothing, as soon as each cooled network is published. A 16-pair trial on that card with the trial seed 773 only checked that the code runs there.
+- The rule stands: PASS needs the lower bound of 2a above **50.63** (the calibration's drift) and the lower bound of (SIGHT - BLIND) in 2b above 0.
