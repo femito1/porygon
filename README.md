@@ -27,11 +27,12 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   against our own network but about nothing against Foul Play (−1.15 [−4.92, 2.63]). Arena bots play orders our
   network gives under 2% probability in 15% of cases, against 2% in our own games. The live search therefore simulates
   a mix of our network and a human-trained one (+2.65 [0.51, 4.79] against a human-trained opponent).
-- **Lessons on moves the network dismisses help.** Training a 64M-decision fork on playout lessons about moves it
+- **Lessons on moves the network dismisses help the raw network only, so far.** Training a 64M-decision fork on playout lessons about moves it
   gives under 1% raised it to 75.5 against a human-trained network, against 73.5 ± 0.5 for seven networks trained
   without them. A second run with another seed scored 75.47: the gain (about +2 points, raw networks) is repeated.
   With the live bot's search it is not shown: +0.11 [−1.43, +1.66] against the blind network, +0.46 [−1.08, +2.01]
-  against the live one (97.5% intervals), so the live network stays.
+  against the live one (97.5% intervals), so the live network stays. The same networks without search, against the
+  same two opponents, show the gain again (+2.04 ± 0.42): most of it is missing once both sides search.
 - **Seeing its own Tera types makes the raw network stronger.** After 300M more decisions the sighted copy scores
   52.07 [51.75, 52.39] against its blind twin, and 1.89 [1.44, 2.33] points more against a human-trained network
   (one training run each). The search already knows the types, so it still has to win with the search.
@@ -42,11 +43,11 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
-- **SIGHT with the search:** being prepared; the raw network passed its test (above).
+- **SIGHT with the search:** 18,000 pairs of games, rule fixed before the first one
+  (`scripts/netv2_sight/SEARCH-PREREG.md`); the raw network passed its test (above).
 - **DIVERSITY:** does training against one kind of outside opponent raise the win rate against another kind?
   15 runs in 5 blocks, rule fixed before any run (`scripts/netv2_diversity/PREREG.md`). Today the learner plays its
   own line in about 94% of its games.
-- **RARE diagnostic:** the same three networks without search, to see where the raw gain goes.
 
 ## Roadmap
 1. Put online only what wins with search: SIGHT with the search, then a randomised live trial on pkmn.bot.

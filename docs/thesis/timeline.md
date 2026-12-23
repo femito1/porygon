@@ -245,3 +245,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-23 02:51Z — The live bot's 1,500 battles since 2026-12-19 are scored once: 540 wins of 1,501 (36.0%), +1.36 ± 3.66 points against our earlier versions within the same opponents: no improvement shown.
 - 2026-12-23 09:53Z — The live bot moves to the next job on the same card by itself, after 48 minutes offline.
 - 2026-12-23 16:19Z — Two tests scored once. SIGHT look 2: PASS (52.07 against the blind twin, +1.89 against G9P4), raw networks. RARE with the search: OPEN on both questions (+0.11 against blind, +0.46 against live); the live network stays. The raw diagnostic of RARE starts on the A16.
+- 2026-12-23 16:54Z — SIGHT with the search starts on the T4 of dove04: 18,000 pairs, rule fixed before (`scripts/netv2_sight/SEARCH-PREREG.md`).
+- 2026-12-23 18:30Z — RARE raw diagnostic read: +2.04 ± 0.42 over the blind network against P3 and J too, so the gain was not specific to P4; with the search on both sides most of it is missing.
