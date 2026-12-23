@@ -243,3 +243,5 @@ random stuff loop" (undated, memory `benchmark-method.md`). [M memory / PLAN.md 
 - 2026-12-22 16:04Z — RARE repeat scored once: 75.47 against P4 (first run 75.52, blind mean 73.48, bound 74.70): REPEATED. The two runs with lessons are level with each other (50.24 directly). What goes online still waits for the search test.
 - 2026-12-23 02:10Z — SIGHT reaches +300M decisions (5,685,054,256 steps); two cooldowns and look 2 follow.
 - 2026-12-23 02:51Z — The live bot's 1,500 battles since 2026-12-19 are scored once: 540 wins of 1,501 (36.0%), +1.36 ± 3.66 points against our earlier versions within the same opponents: no improvement shown.
+- 2026-12-23 09:53Z — The live bot moves to the next job on the same card by itself, after 48 minutes offline.
+- 2026-12-23 16:19Z — Two tests scored once. SIGHT look 2: PASS (52.07 against the blind twin, +1.89 against G9P4), raw networks. RARE with the search: OPEN on both questions (+0.11 against blind, +0.46 against live); the live network stays. The raw diagnostic of RARE starts on the A16.
