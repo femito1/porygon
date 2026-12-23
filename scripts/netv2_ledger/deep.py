@@ -20,7 +20,6 @@ from pathlib import Path
 import numpy as np
 import torch
 from porygon.v2.model import batch_to_tensors, load
-from porygon.v2.spec import v21_view
 from scripts.netv2_ledger.honest import SEATS
 from scripts.netv2_ledger.ledger import DTYPES, Host, rng, words
 
@@ -39,7 +38,7 @@ def evaluate(net, host, observations, device, temp):
     rows = np.frombuffer(b"".join(base64.b64decode(o) for o in observations), dtype=host.row)
     arrays = {n: rows[n].copy() for n in host.fields}
     if host.own_tera and not getattr(net, "own_tera_visible", False):
-        arrays = v21_view(arrays)
+        arrays |= {"tera": rows["tera_v21"].copy(), "tera_p": rows["tera_p_v21"].copy()}  # the exact v2.1 columns; v21_view errs under Illusion
     result = []
     for b in range(0, len(rows), 512):
         part = {n: x[b:b + 512] for n, x in arrays.items()}
