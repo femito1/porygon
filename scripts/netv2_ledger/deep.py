@@ -46,7 +46,7 @@ def evaluate(net, host, observations, device, temp):
         logits = out["logits"].float().cpu().numpy().astype(np.float64)
         values = (out["value"].float().cpu().numpy().astype(np.float64).reshape(-1) + 1) / 2
         for row, mask, value in zip(logits, part["action_mask"], values, strict=True):
-            legal = np.flatnonzero(mask)
+            legal = np.flatnonzero(mask) if mask.any() else np.arange(len(mask))  # no legal move known (a copied disguise, ...): any, the simulator makes it a valid or the default one
             w = np.exp((row[legal] - row[legal].max()) / temp)
             result.append((legal, w / w.sum(), float(value)))
     return result
