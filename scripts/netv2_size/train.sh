@@ -56,7 +56,7 @@ await GO
 [ $ARM = small ] && START=$D/base.pt || START=$D/wide.pt
 [ -e "$START" ] || die "no $START"
 run warm $SEED "$START" "$D/pool" $((S0 + WARM)) --reset-optimizer --lr 1e-05
-S1=$(steps_of "$A/warm/final.pt")
+S1=$(steps_of "$A/warm/final.pt"); [ "$S1" -ge $((S0 + WARM)) ] || die "warm/final.pt reads $S1"
 if [ $ARM = small ]; then RATES="7e-05"; else RATES="7e-05 5e-05 3.5e-05"; fi
 for x in $RATES; do run "rate-$x" $((SEED + 100)) "$A/warm/final.pt" "$A/warm/pool" $((S1 + RATE)) --lr "$x"; done
 LR=7e-05 F=1
@@ -75,6 +75,7 @@ if [ $ARM = big ]; then
   T_FULL=$(cat "$D/FULL") C=$(cat "$D/COOL")
 fi
 run full $((SEED + 300)) "$A/half/final.pt" "$A/half/pool" "$T_FULL" --lr "$LR"
-S2=$(steps_of "$A/full/final.pt")
+S2=$(steps_of "$A/full/final.pt"); [ "$S2" -ge "$T_FULL" ] || die "full/final.pt reads $S2"
 run cd $((SEED + 400)) "$A/full/final.pt" "$A/full/pool" $((S2 + C)) --lr "$LR" --cooldown-start "$S2" --final-lr-frac 0.1 --guard-entropy-min 0.35
+[ "$(steps_of "$A/cd/final.pt")" -ge $((S2 + C)) ] || die "cd/final.pt"
 say DONE; touch "$A/DONE"

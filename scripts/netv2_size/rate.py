@@ -17,10 +17,15 @@ LINE = re.compile(r"upd \d+ steps ([\d,]+) \(\+(\d+)\) sps (\d+) .* kl (\d+\.\d+
 def read(arm, stage):
     """(steps after the update, its steps, speed, kl) of every update that counts: a restart goes back to a checkpoint, and what came after that checkpoint is dropped."""
     rows = []
-    for m in LINE.finditer((D / arm / stage / "stdout.log").read_text()):
+    for line in (D / arm / stage / "stdout.log").read_text().splitlines():
+        if not re.search(r"\bupd \d+ steps [\d,]+ \(\+", line):
+            continue
+        m = LINE.search(line)
+        assert m and 0 <= float(m[4]) < 1 and float(m[3]) > 0, (arm, stage, "unreadable update", line[:200])  # nan, a cut line
         s, n = int(m[1].replace(",", "")), int(m[2])
         while rows and rows[-1][0] > s - n:
             rows.pop()
+        assert not rows or rows[-1][0] == s - n, (arm, stage, "updates missing before", s)
         rows.append((s, n, float(m[3]), float(m[4])))
     return rows
 
@@ -56,7 +61,8 @@ else:
     (ts, vs, _), (tb, vb, at) = spent("small", "warm", "rate-7e-05", "half", *last), spent("big", "warm", f"rate-{rate}", "half", *last)
     if last:
         extra = sum(spent("big", f"rate-{r}")[0] for r in RATES if r != rate)
-        sys.exit(print(f"in all: small {ts / 3600:.1f} h, big {tb / 3600:.1f} h ({100 * (tb / ts - 1):+.1f}%), and {extra / 3600:.1f} h for the two rates not taken"))
+        off = max(ts, tb) / min(ts, tb) - 1
+        sys.exit(print(f"{'EQUAL TIME' if off <= .05 else 'NOT EQUAL TIME (more than 5%)'}, in all: small {ts / 3600:.1f} h, big {tb / 3600:.1f} h ({100 * (tb / ts - 1):+.1f}%), and {extra / 3600:.1f} h for the two rates not taken"))
     more = (ts + HALF / vs - tb) * vb
     assert more > 20_000_000, ("too little time left for the big one", more)
     full = at + round(more / 1e6) * 1_000_000

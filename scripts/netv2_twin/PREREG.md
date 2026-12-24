@@ -22,6 +22,8 @@ Written 2026-12-24, before any game of this test and before any score of SIGHT w
 
 **Played whatever SIGHT's search test says** (changed 2026-12-24 ~20:10Z, before any score of SIGHT's search was opened and before any game here; found by Codex). First it was to be played only if SIGHT did not beat live. That would have let a lucky live arm, which is used again here, both start this test and make it harder to pass. The half on new seeds is reported next to the result.
 
+**Reported without a rule** (added before any score was opened; Codex's idea): SIGHT's own arm minus twin on the 6,000 pairs that both play. There the simulated opponent is the same, T, and only our own player and its values differ (T against S). It shows which role a gain of SIGHT comes from.
+
 **Checked by Codex (@Enji) before the start:** the whole main loop against a made-up host: the mirror plays only the opponent in the even worlds, gives no value, and every network sees its own kind of row; pairing, seeds and scorer on made-up results.
 
 **Limits.** T also had 0.73 billion more steps than S, so a yes would not prove that sight is the reason; it would still be a better bot. One training run of T. Two opponents of our own making. The program runs every search to its end; the live bot stops after 19 s.
