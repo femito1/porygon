@@ -36,6 +36,9 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
 - **Seeing its own Tera types makes the raw network stronger.** After 300M more decisions the sighted copy scores
   52.07 [51.75, 52.39] against its blind twin, and 1.89 [1.44, 2.33] points more against a human-trained network
   (one training run each). The search already knows the types, so it still has to win with the search.
+- **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
+  gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
+  a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
 - **Closed, don't retry as is:** distilling the search into the network (expert iteration, hard and soft targets,
   playout targets: the student memorises and does not generalise); 8 layers instead of 4; deeper MCTS with the
   network inside; a small CPU value net in the engine; searching every legal move; weighing hidden sets by the
@@ -45,13 +48,10 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
 **Running now:**
 - **SIGHT with the search:** 18,000 pairs of games, rule fixed before the first one
   (`scripts/netv2_sight/SEARCH-PREREG.md`); the raw network passed its test (above).
-- **DIVERSITY:** does training against one kind of outside opponent raise the win rate against another kind?
-  15 runs in 5 blocks, rule fixed before any run (`scripts/netv2_diversity/PREREG.md`). Today the learner plays its
-  own line in about 94% of its games.
 
 ## Roadmap
 1. Put online only what wins with search: SIGHT with the search, then a randomised live trial on pkmn.bot.
-2. DIVERSITY's decision; a YES there makes outside opponents part of the training recipe.
+2. DIVERSITY's trend: does its small gain grow with longer training? Only then is a mix of opponents worth computing.
 3. Network size: the network is small next to the arena's leaders; a size test with equal training compute is
    the next candidate after SIGHT and DIVERSITY.
 4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
