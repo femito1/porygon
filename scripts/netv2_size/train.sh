@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# train.sh small | big : one arm of PREREG.md on one T4, from the same sighted network. small = as it is (5.8M parameters), big = twice as wide (widen.py, 19.5M). Started again, it goes on
+# from its newest regular checkpoint. Stages: warm (1.5M steps at a seventh of the rate: the optimizer starts empty) -> rate (1M steps; big tries three rates) -> main to look 1 -> main to the end -> cooldown.
+# Files in council/size-20261224: STATUS, base.pt, wide.pt, pool/, {small,big}/{warm,rate-*,main,cd}/, RATE, STEPS, GO, GO2, STOP.
+set -u; ulimit -Su hard
+B=/vol/bitbucket/fr1226/porygon-ws-netv2; D=$B/council/size-20261224; ARM=$1; A=$D/$ARM; T=$B/tree-2e03cc6; mkdir -p "$A"
+. $B/pkmnbot/common.sh
+PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; export PYTHONPATH=$T/src:$D/code OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+SEED=9122401 S0=5685054256 WARM=1500000 RATE=1000000 HALF=150000000 FULL=300000000 COOL=5000000
+END=${SLURM_JOB_END_TIME:?}; MARGIN=1200
+exec 9> "$A/lock"; flock -n 9 || { echo "$ARM already runs"; exit 1; }
+say() { echo "$(date -u +%FT%TZ) ${SLURM_JOB_ID:-} $ARM: $*" | tee -a "$D/STATUS"; }
+die() { say "STOPPED: $*"; echo "$*" > "$A/FAILED"; exit 1; }
+[ ! -e "$A/FAILED" ] || die "$(cat "$A/FAILED")"
+sum() { sha256sum "$1" | cut -c1-16; }
+steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_location='cpu', mmap=True, weights_only=False)['counters']['steps'])" "$1" 2>/dev/null || echo 0; }
+left() { echo $(( END - MARGIN - $(date -u +%s) )); }
+await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
+
+run() { # NAME FROM POOL_FROM TOTAL ARGS... : the stage NAME from the network FROM to TOTAL steps; leaves NAME/final.pt
+  local r=$A/$1 from=$2 pool=$3 total=$4 best f k rc got crash=0; shift 4
+  [ ! -e "$r/final.pt" ] || return 0
+  if [ ! -d "$r/pool" ]; then mkdir -p "$r"; rm -rf "$r/pool.tmp"; cp -al "$pool" "$r/pool.tmp" && mv "$r/pool.tmp" "$r/pool" || die "$r: pool"; fi
+  while :; do
+    f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
+    for k in "$r"/run*/checkpoints/ckpt_*.pt "$r"/run/final_model.pt; do [ -f "$k" ] || continue; got=$(steps_of "$k"); [ "$got" -le "$best" ] || { best=$got; f=$k; }; done
+    [ "$best" -lt "$total" ] || { cp "$f" "$r/final.tmp" && chmod a-w "$r/final.tmp" && mv "$r/final.tmp" "$r/final.pt" || die "$r: publish"; say "$(basename "$r"): $best steps, $(sum "$r/final.pt")"; return 0; }
+    for k in "$r"/pool/[0-9]*.pt; do got=$(basename "$k" .pt); [ $((10#$got)) -le "$best" ] || rm -f "$k"; done  # snapshots newer than the state we go on from
+    [ "$(left)" -gt 1800 ] || { say "$(basename "$r") waits at $best for the next job"; exit 0; }
+    say "$(basename "$r"): from $(basename "$f") ($best) to $total on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
+    "$PY" -u -m porygon.v2.train --format gen9randombattle --collector fastenv --fastenv-workers 8 --fastenv-battles 48 --n-battles 16 --pool-battles 16 --ports 24448-24448 \
+      --rollout 40960 --batch-size 4096 --micro-batch 1024 --n-epochs 3 --lr 7e-05 --warmup-steps 1000000 --clip-range 0.1 --gamma 0.9999 --gae-lambda 0.754 \
+      --ent-coef 0.01 --zero-avoid-coef 0.003 --vf-coef 0.5 --aux-coef 0.1 --max-grad-norm 0.5 --weight-decay 0.01 --ema-decay 0.999 --no-bf16 --no-overlap \
+      --kl-anchor $B/runs/pretrain/P3-g9-s2.pt --kl-anchor-coef 0.1 --kl-anchor-decay-steps 50000000 --critic-warmup-steps 1000000 \
+      --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
+      --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
+      --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 10000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
+      --own-tera-visible --seed $SEED --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$r/pool" "$@" >> "$r/stdout.log" 2>&1 9>&-
+    rc=$?; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
+    got=$(steps_of "$r/run/final_model.pt"); [ "$got" -ge "$total" ] && continue
+    [ "$(left)" -gt 1800 ] || { say "$(basename "$r") pauses at $got"; exit 0; }
+    crash=$((crash + 1)); say "$(basename "$r"): trainer ended with $rc at $got"; [ $crash -lt 3 ] || die "$(basename "$r"): 3 early ends"; sleep 30
+  done
+}
+
+await GO
+[ "$(sum "$D/base.pt")" = "$(cat "$D/BASE_SHA")" ] || die "base"
+[ $ARM = small ] && START=$D/base.pt || START=$D/wide.pt
+[ -e "$START" ] || die "no $START"
+run warm "$START" "$D/pool" $((S0 + WARM)) --reset-optimizer --lr 1e-05
+S1=$(steps_of "$A/warm/final.pt")
+if [ $ARM = small ]; then RATES="7e-05"; else RATES="7e-05 5e-05 3.5e-05"; fi
+for x in $RATES; do run "rate-$x" "$A/warm/final.pt" "$A/warm/pool" $((S1 + RATE)) --lr "$x"; done
+LR=7e-05 F=1
+if [ $ARM = big ]; then
+  await small/rate-7e-05/final.pt
+  if [ ! -e "$D/STEPS" ]; then "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" > "$D/rate.txt" || die "rate.py"; say "$(cat "$D/rate.txt")"; fi
+  LR=$(cat "$D/RATE") F=$(cat "$D/STEPS")
+fi
+part() { awk -v n="$1" -v f="$F" 'BEGIN {printf "%d", n * f}'; }
+run half "$A/rate-$LR/final.pt" "$A/rate-$LR/pool" $((S0 + $(part $HALF))) --lr "$LR"
+await GO2   # look 1 (raw, PREREG.md) allows the second half
+run full "$A/half/final.pt" "$A/half/pool" $((S0 + $(part $FULL))) --lr "$LR"
+S2=$(steps_of "$A/full/final.pt"); C=$(part $COOL)
+run cd "$A/full/final.pt" "$A/full/pool" $((S2 + C)) --lr "$LR" --cooldown-start "$S2" --final-lr-frac 0.1 --guard-entropy-min 0.35
+say DONE; touch "$A/DONE"

@@ -34,7 +34,7 @@ def check(r, name, net):
     assert (c["sha"]["net"] if isinstance(c["sha"], dict) else c["sha"]) == net, "network"
     assert ("worlds" in c) == (module == "deep") and all(c.get(k) == v for k, v in want.items()), "arm settings"
     assert all(c.get(k, v) == want.get(k, v) for k, v in (("first", "0.5"), ("later", "0.5"), ("foe_depth", "0"), ("foe_worlds", "32"))), "the simulated or the real opponent"
-    assert all(c.get(k, "None") == want.get(k, "None") and c.get(f"{k}_sha") == NETS.get(want.get(k)) for k in ("foe_net", "other")), "the second networks"
+    assert all(c.get(k, "None") == want.get(k, "None") and c.get(f"{k}_sha") == NETS.get(want.get(k)) for k in ("foe_net", "other", "mirror")), "the second networks"
     assert c.get("know", "None") == want.get("know", "None"), "what the search is told"
     assert float(c.get("trust", "0.0")) == float(want.get("trust", "0.0")), "weight of the past orders"
     assert name.split("-")[0] not in ("persona", "ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke") or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"

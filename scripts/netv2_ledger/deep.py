@@ -95,12 +95,13 @@ def choice_evidence(nets, host, past, teams, key, seed, device, why):
     return total
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False, kept=None):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False, kept=None, mirror=None):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
     `first`, `later`: temperature of the simulated opponent in its first reply, and after that (`temp` if None).
     `other`: a second network; in every odd world it plays the opponent (its critic is never used). A list of n networks: world k is played against net if k % (n + 1) is 0, else against number k % (n + 1).
+    `mirror`: this network plays the opponent in the worlds where `net` would (scripts/netv2_twin); our side and every value stay with `net`.
     `kept`: filled with root id -> the numbers of the worlds that count, in the order of the rows returned.
     `know` ('seen', 'items' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities) or for all (evaluation only, never to play).
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
@@ -111,7 +112,9 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     why = Counter() if why is None else why
     first, later = first or temp, later or temp
     nets = [net] if other is None else [net, *other] if isinstance(other, (list, tuple)) else [net, other]
-    foe = lambda k: int(k) % len(nets)  # noqa: E731 - which network plays the opponent in world k
+    n_foes = len(nets)
+    nets += [mirror] if mirror is not None else []
+    foe = lambda k: int(k) % n_foes or (n_foes if mirror is not None else 0)  # noqa: E731 - which network plays the opponent in world k
     turns = {r: j[3] for r, j in jobs.items()}
     out = {}
     roots, size = [], 0
@@ -248,6 +251,7 @@ def main():
     ap.add_argument("--foe-worlds", type=int, default=32)
     ap.add_argument("--foe-net", type=Path, help="the opponent's network (default: --net)")
     ap.add_argument("--other", type=Path, help="a second network: it plays the simulated opponent in every odd world")
+    ap.add_argument("--mirror", type=Path, help="this network plays the simulated opponent in the worlds where our own would (netv2_twin)")
     ap.add_argument("--know", choices=("seen", "items"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities")
     ap.add_argument("--trust", type=float, default=0.0, help="weigh the drawn teams by how well they explain the opponent's past orders, to this power (scripts/netv2_evidence)")
     ap.add_argument("--exact", action="store_true", help="draw the unseen Pokemon of the opponent by Showdown's own team generator")
@@ -258,17 +262,17 @@ def main():
     a = ap.parse_args()
     from scripts.netv2_ledger.replies import order  # it imports this file
     net = load(a.net, a.device).eval()
-    foe_net, other = (load(x, a.device).eval() if x else y for x, y in ((a.foe_net, net), (a.other, None)))
+    foe_net, other, mirror = (load(x, a.device).eval() if x else y for x, y in ((a.foe_net, net), (a.other, None), (a.mirror, None)))
     with a.out.open("x") as out, subprocess.Popen(
             [os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("host.js"))],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
-        host = PackedHost(proc, bool(getattr(net, "own_tera_visible", False)), a.fast)
+        host = PackedHost(proc, any(getattr(x, "own_tera_visible", False) for x in (net, mirror)), a.fast)
 
         def emit(r):
             print(json.dumps(r, allow_nan=False), file=out, flush=True)
 
         emit({"kind": "config", **{k: str(v) for k, v in vars(a).items()}, "sha": hashlib.sha256(a.net.read_bytes()).hexdigest(),
-              **{f"{k}_sha": hashlib.sha256(x.read_bytes()).hexdigest() for k, x in (("foe_net", a.foe_net), ("other", a.other)) if x}})
+              **{f"{k}_sha": hashlib.sha256(x.read_bytes()).hexdigest() for k, x in (("foe_net", a.foe_net), ("other", a.other), ("mirror", a.mirror)) if x}})
         errors, void, why = 0, [0, 0], Counter()
         for start in range(0, a.pairs, a.batch):
             ids = [(p, seat) for p in range(start, min(a.pairs, start + a.batch)) for seat in (0, 1)]
@@ -312,7 +316,7 @@ def main():
                     for i in now:
                         asked[i].append((f"{i}!{step}", len(saw[i][0]), turn[i]))
                 host.call("isave", batch=[{"id": i, "root": i, "focal": focal[i]} for i in jobs])
-                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, know=a.know, past=past, trust=a.trust, exact=a.exact)
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, mirror=mirror, know=a.know, past=past, trust=a.trust, exact=a.exact)
                 host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
                 if foes:
                     host.call("isave", batch=[{"id": r.split("~")[0], "root": r, "focal": j[0]} for r, j in foes.items()])
