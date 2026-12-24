@@ -89,7 +89,8 @@ def sample(logits, mask, temp: float):
     import torch
     m = torch.as_tensor(mask, device=logits.device)
     m = m | ~m.any(-1, keepdim=True)
-    z = torch.where(m, logits.float() / temp, torch.tensor(float("-inf"), device=logits.device))
+    low = torch.finfo(torch.float32).min  # the network itself gives every move this value when none is legal; divided by temp < 1 it became -inf, and the softmax NaN
+    z = torch.where(m, (logits.float() / temp).clamp_min(low), torch.tensor(float("-inf"), device=logits.device))
     return torch.multinomial(torch.softmax(z, -1), 1).squeeze(1).cpu().numpy()
 
 

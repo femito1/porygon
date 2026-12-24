@@ -46,3 +46,14 @@ Simulated error rates (stein.py; 20,000 experiments a case): wrong YES at zero g
 - A score counts only if score.py has checked networks, seeds, teams, settings, code and winners of every shard.
 - More than 1% void games in a cell: the cell is replayed once on team seed + 500, and the replay counts.
 - No score is computed before every deciding cell of blocks 1 to 5 exists. No arm, seed, length, judge or threshold changes after the first run starts.
+
+## Change of 2026-12-24, before any score was computed or seen
+Shard 5 of b02 O-G9s crashed three times, and block 2 stopped there. Cause: in a position where the match program finds no legal move for a player, the network gives every
+move the lowest number a float can hold; divided by the temperature 0.5 it overflows, and the probabilities are not numbers. The program's own fallback (any move, with equal
+chances) only worked at temperature 1. The caught position: Ditto, the last one standing, copied a Hisuian Zoroark disguised as Tauros, so its moves are not in the program's
+list. Any choice there becomes a valid or the default one in the simulator, for either player.
+- Repair: one line in `scripts/wsp/spd_h2h.py` keeps the value at that lowest number, so the fallback works as written. On 200,000 made-up rows with a legal move the
+  probabilities are the same bit for bit.
+- Shards finished before stay: a shard that met such a position could not finish, so none of them did. Replaying with the old code until a shard gets through would drop such
+  games; that is not done. Shards that start from now on use the repaired program; `score.py` accepts exactly these two versions of it, with the same simulator.
+- Networks, seeds, teams, sizes, threshold and rule are unchanged.

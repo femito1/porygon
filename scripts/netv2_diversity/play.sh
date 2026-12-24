@@ -14,6 +14,7 @@ declare -A NET=([P4]=$R/pkmnbot/P4.pt [G9s]=$R/runs/g9s-parked/final_model.pt [G
 src=$R/council/resume-20261214/cd4955/source.tar.gz; [ "$(sum "$src")" = 123dd49dd8db6d202a37c079e563e427063541961b8dfab5a9c377fbe6a92c06 ]
 T=$(mktemp -d /tmp/diversity.XXXXXX); trap 'rc=$?; rm -rf "${T:?}"; [ "$rc" = 0 ] || say "FAILED ($rc)"' EXIT
 tar -xzf "$src" -C "$T"; cd "$T"; unset PORYGON_V22A
+fix=$D/spd_h2h.fixed.py; [ "$(sum "$fix")" = e0fcc4933926979e08f4f69037bacd464f4dba6a67324aee6b91e1ef70ed3003 ]; cp "$fix" scripts/wsp/spd_h2h.py # PREREG.md, "Change of 2026-12-24": a position without a legal move no longer ends the match
 export PORYGON_NODE="$G/.node/bin/node" PORYGON_PS="$B/porygon-ws-fastenv/ps-2026-11" SPD_FASTENV_JS="$T/fastenv/js" PYTHONPATH="$T/src:$T" OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 play() { # BLOCK CELL SEED SHARD [.replay] : CELL = A-B, A one of O H S, B one of O P4 G9s G9P4
   local b=$1 cell=$2 dir=$2${5:-} to new a o; to=$OUT/$b/$dir/$(printf 'shard-%04d' "$4"); [ ! -d "$to" ] || return 0

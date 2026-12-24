@@ -8,6 +8,7 @@ from pathlib import Path
 E, N, PER, N0, CAP, DELTA, TA, TB = Path(sys.argv[1]).resolve(), 20000, 2000, 5, 16, 1.0, 2.132, 0.941
 TG = 3.961  # Student, 4 degrees of freedom, one-sided 5% shared between the six guards
 CODE = set()
+H2H = {"9b2c31c873c3", "586041655f2e"}  # the match program as registered, and with the repair of 2026-12-24 (PREREG.md)
 W = E.parents[2]
 PLAYED = {"P4": W / "pkmnbot/P4.pt", "G9s": W / "runs/g9s-parked/final_model.pt", "G9P4": W / "council/transfer-20261216/g9p4-3085.pt"}
 OPP = {"P4": "48926a2c88fe211aaa71b44d267eed3f1512033c14030ff2e2badf4407cae16d", "G9s": "f0cacfd680b28b0a151f2d4860d4f91e6a175825aff28574d30e4f25fe376e1d", "G9P4": "d4cab2e4988a70aeb09ee170860a1c2fc41eb521139aa37723c7be72cc78d1b5"}
@@ -64,7 +65,7 @@ def cell(b, name):
                 need(r["score"] == sum({"A": 1.0, "B": 0.0, "tie": 0.5}[x["winner"]] for x in g) / 2, f"{s} pair {r['pair']}: score and winners disagree")
                 total += r["score"]
                 void += sum(bool(x["void"] or x["truncated"]) for x in g)
-        need(len(CODE) == 1, "played by different code")
+        need(len({(host, ps) for host, _, ps in CODE}) == 1 and {h2h for _, h2h, _ in CODE} <= H2H, "played by different code")
         if void <= 0.01 * 2 * N:
             return 100 * total / N
         print(f"b{b:02d} {name}{suffix}: {void} void games" + ("" if suffix else ", the replay counts"))
