@@ -17,50 +17,64 @@ steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_loca
 left() { echo $(( END - MARGIN - $(date -u +%s) )); }
 await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
 
-run() { # NAME FROM POOL_FROM TOTAL ARGS... : the stage NAME from the network FROM to TOTAL steps; leaves NAME/final.pt
-  local r=$A/$1 from=$2 pool=$3 total=$4 best f k rc got crash=0; shift 4
+run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the network FROM to TOTAL steps; leaves NAME/final.pt. Every start of a stage draws new teams (SEED + 0, 1, ...), the same ones in
+  # both arms. Trusted are regular checkpoints and the last state of a trainer that ended cleanly (it becomes one); after a crash final_model.pt may hold half an update and is ignored.
+  local r=$A/$1 seed=$2 seed_now from=$3 pool=$4 total=$5 best f k rc got crash=0; shift 5
   [ ! -e "$r/final.pt" ] || return 0
   if [ ! -d "$r/pool" ]; then mkdir -p "$r"; rm -rf "$r/pool.tmp"; cp -al "$pool" "$r/pool.tmp" && mv "$r/pool.tmp" "$r/pool" || die "$r: pool"; fi
   while :; do
     f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
-    for k in "$r"/run*/checkpoints/ckpt_*.pt "$r"/run/final_model.pt; do [ -f "$k" ] || continue; got=$(steps_of "$k"); [ "$got" -le "$best" ] || { best=$got; f=$k; }; done
+    for k in "$r"/run/checkpoints/ckpt_*.pt; do [ -f "$k" ] || continue; got=$(steps_of "$k"); [ "$got" -le "$best" ] || { best=$got; f=$k; }; done
     [ "$best" -lt "$total" ] || { cp "$f" "$r/final.tmp" && chmod a-w "$r/final.tmp" && mv "$r/final.tmp" "$r/final.pt" || die "$r: publish"; say "$(basename "$r"): $best steps, $(sum "$r/final.pt")"; return 0; }
     for k in "$r"/pool/[0-9]*.pt; do got=$(basename "$k" .pt); [ $((10#$got)) -le "$best" ] || rm -f "$k"; done  # snapshots newer than the state we go on from
     [ "$(left)" -gt 1800 ] || { say "$(basename "$r") waits at $best for the next job"; exit 0; }
-    say "$(basename "$r"): from $(basename "$f") ($best) to $total on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
+    k=$(cat "$r/starts" 2>/dev/null || echo 0); echo $((k + 1)) > "$r/starts"; seed_now=$((seed + k))
+    say "$(basename "$r"): from $(basename "$f") ($best) to $total, seed $seed_now, on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
     "$PY" -u -m porygon.v2.train --format gen9randombattle --collector fastenv --fastenv-workers 8 --fastenv-battles 48 --n-battles 16 --pool-battles 16 --ports 24448-24448 \
       --rollout 40960 --batch-size 4096 --micro-batch 1024 --n-epochs 3 --lr 7e-05 --warmup-steps 1000000 --clip-range 0.1 --gamma 0.9999 --gae-lambda 0.754 \
       --ent-coef 0.01 --zero-avoid-coef 0.003 --vf-coef 0.5 --aux-coef 0.1 --max-grad-norm 0.5 --weight-decay 0.01 --ema-decay 0.999 --no-bf16 --no-overlap \
       --kl-anchor $B/runs/pretrain/P3-g9-s2.pt --kl-anchor-coef 0.1 --kl-anchor-decay-steps 50000000 --critic-warmup-steps 1000000 \
       --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
       --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
-      --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 10000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
-      --own-tera-visible --seed $SEED --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$r/pool" "$@" >> "$r/stdout.log" 2>&1 9>&-
+      --stacked-opp --snapshot-cache 32 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
+      --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$r/pool" "$@" >> "$r/stdout.log" 2>&1 9>&-
     rc=$?; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
-    got=$(steps_of "$r/run/final_model.pt"); [ "$got" -ge "$total" ] && continue
+    got=$best
+    if [ $rc = 0 ]; then
+      got=$(steps_of "$r/run/final_model.pt"); [ "$got" -gt "$best" ] || die "$(basename "$r"): a clean end without progress"
+      k=$r/run/checkpoints/ckpt_$(printf %011d "$got").pt; mkdir -p "$r/run/checkpoints"; [ -e "$k" ] || mv "$r/run/final_model.pt" "$k" || die "$(basename "$r"): $k"
+      [ "$got" -lt "$total" ] || continue
+    fi
     [ "$(left)" -gt 1800 ] || { say "$(basename "$r") pauses at $got"; exit 0; }
     crash=$((crash + 1)); say "$(basename "$r"): trainer ended with $rc at $got"; [ $crash -lt 3 ] || die "$(basename "$r"): 3 early ends"; sleep 30
   done
 }
 
+await READY  # job.sbatch big has made the common start
 await GO
 [ "$(sum "$D/base.pt")" = "$(cat "$D/BASE_SHA")" ] || die "base"
 [ $ARM = small ] && START=$D/base.pt || START=$D/wide.pt
 [ -e "$START" ] || die "no $START"
-run warm "$START" "$D/pool" $((S0 + WARM)) --reset-optimizer --lr 1e-05
+run warm $SEED "$START" "$D/pool" $((S0 + WARM)) --reset-optimizer --lr 1e-05
 S1=$(steps_of "$A/warm/final.pt")
 if [ $ARM = small ]; then RATES="7e-05"; else RATES="7e-05 5e-05 3.5e-05"; fi
-for x in $RATES; do run "rate-$x" "$A/warm/final.pt" "$A/warm/pool" $((S1 + RATE)) --lr "$x"; done
+for x in $RATES; do run "rate-$x" $((SEED + 100)) "$A/warm/final.pt" "$A/warm/pool" $((S1 + RATE)) --lr "$x"; done
 LR=7e-05 F=1
 if [ $ARM = big ]; then
   await small/rate-7e-05/final.pt
-  if [ ! -e "$D/STEPS" ]; then "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" > "$D/rate.txt" || die "rate.py"; say "$(cat "$D/rate.txt")"; fi
+  if [ ! -e "$D/STEPS" ]; then "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" rate > "$D/rate.txt" || die "rate.py"; say "$(cat "$D/rate.txt")"; fi
   LR=$(cat "$D/RATE") F=$(cat "$D/STEPS")
 fi
-part() { awk -v n="$1" -v f="$F" 'BEGIN {printf "%d", n * f}'; }
-run half "$A/rate-$LR/final.pt" "$A/rate-$LR/pool" $((S0 + $(part $HALF))) --lr "$LR"
+part() {  # small: the steps themselves; big: its share
+  awk -v n="$1" -v f="$F" 'BEGIN {printf "%d", n * f}'; }
+run half $((SEED + 200)) "$A/rate-$LR/final.pt" "$A/rate-$LR/pool" $((S0 + $(part $HALF))) --lr "$LR"
 await GO2   # look 1 (raw, PREREG.md) allows the second half
-run full "$A/half/final.pt" "$A/half/pool" $((S0 + $(part $FULL))) --lr "$LR"
-S2=$(steps_of "$A/full/final.pt"); C=$(part $COOL)
-run cd "$A/full/final.pt" "$A/full/pool" $((S2 + C)) --lr "$LR" --cooldown-start "$S2" --final-lr-frac 0.1 --guard-entropy-min 0.35
+T_FULL=$((S0 + FULL)) C=$COOL
+if [ $ARM = big ]; then
+  if [ ! -e "$D/FULL" ]; then "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" half > "$D/half.txt" || die "rate.py half"; say "$(cat "$D/half.txt")"; fi
+  T_FULL=$(cat "$D/FULL") C=$(cat "$D/COOL")
+fi
+run full $((SEED + 300)) "$A/half/final.pt" "$A/half/pool" "$T_FULL" --lr "$LR"
+S2=$(steps_of "$A/full/final.pt")
+run cd $((SEED + 400)) "$A/full/final.pt" "$A/full/pool" $((S2 + C)) --lr "$LR" --cooldown-start "$S2" --final-lr-frac 0.1 --guard-entropy-min 0.35
 say DONE; touch "$A/DONE"

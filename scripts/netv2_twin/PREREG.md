@@ -20,8 +20,10 @@ Written 2026-12-24, before any game of this test and before any score of SIGHT w
 - **NOT WORTH IT**: upper end below +1. Dropped.
 - otherwise **OPEN**: the live bot stays, no further games for this idea.
 
-**If SIGHT's search test says BETTER THAN LIVE**, this test is not started: then the sighted network goes to the trial in both roles, and the question here would only be which role made the gain.
+**Played whatever SIGHT's search test says** (changed 2026-12-24 ~20:10Z, before any score of SIGHT's search was opened and before any game here; found by Codex). First it was to be played only if SIGHT did not beat live. That would have let a lucky live arm, which is used again here, both start this test and make it harder to pass. The half on new seeds is reported next to the result.
+
+**Checked by Codex (@Enji) before the start:** the whole main loop against a made-up host: the mirror plays only the opponent in the even worlds, gives no value, and every network sees its own kind of row; pairing, seeds and scorer on made-up results.
 
 **Limits.** T also had 0.73 billion more steps than S, so a yes would not prove that sight is the reason; it would still be a better bot. One training run of T. Two opponents of our own making. The program runs every search to its end; the live bot stops after 19 s.
 
-**Checks before the first shard:** (1) the new program without `--mirror` gives a finished live shard again, record for record; (2) with S itself as the mirror it gives the same shard too, up to rounding (S then sees its positions in other batches, so single records may differ in the last digit, and a game may part where two moves were level); (3) one smoke pair for each kind of task (seed 8298000, 8298500) without errors. No result is read.
+**Checks before the first shard:** (1) the new program without `--mirror` gives a finished live shard again, record for record; (2) with S itself as the mirror it gives the same shard too, up to rounding (S then sees its positions in other batches, so single records may differ in the last digit, and a game may part where two moves were level; I read this one before the file GO allows the matches); (3) one smoke pair for each kind of task (seed 8298000, 8298500) without errors. No result is read.

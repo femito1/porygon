@@ -9,20 +9,24 @@ Written 2026-12-24, before any training or game of this test; fixed by the commi
 | arm | width | parameters | steps |
 |---|---|---|---|
 | small | 256 | 5.8M | 300M |
-| big | 512 | 19.5M | 300M x (its speed / the small one's speed) |
+| big | 512 | 19.5M | as many as fit in the same training time |
 
-**Training** (`train.sh`), one T4 and 12 cores each, the same recipe and frozen pool as SIGHT, the same seed; differences to SIGHT's run for both arms alike: smaller micro-batches (memory only), an empty optimizer.
+**Training** (`train.sh`), one T4 and 12 cores each, the same recipe and frozen pool as SIGHT, the same seeds in both arms (a new one for every stage and restart); differences to SIGHT's run for both arms alike: smaller micro-batches (memory only), an empty optimizer.
 1. Warm: 1.5M steps at a seventh of the rate, because the optimizer starts empty.
-2. Rate: 1M steps. The big network tries 7e-5, 5e-5 and 3.5e-5: a wider network moves further at the same rate. Taken is the rate whose KL per update is nearest to the small network's at 7e-5. The measured speeds fix the big one's steps. Both by `rate.py`, from the trainers' logs, without a game. The trials of the rates not taken are extra time, not extra training.
-3. Main to half, look 1, main to the end, then a cooldown of 5M steps (big: its share).
+2. Rate: 1M steps. The big network tries 7e-5, 5e-5 and 3.5e-5: a wider network moves further at the same rate. Taken is the rate whose KL per update is nearest to the small network's at 7e-5. The measured speeds fix the big one's steps to the half. Both by `rate.py`, from the trainers' logs, without a game. The trials of the rates not taken are extra time, not extra training.
+3. Main to half, look 1, main to the end, then a cooldown of 5M steps (big: its share). The big one slows down as the pool fills with wide networks, so after look 1 the time spent by both is counted from the logs and the big one's end is set so that both get the same time in all (`rate.py half`).
 
-**Look 1, half way, raw networks**, big against small directly, 40,000 duplicate pairs (about +-0.32), temperature 0.5. Only a way out: if the upper end of the 95% interval is below 0, the test ends as STAY SMALL FOR NOW (no gain in sight after about three days of GPU time). Otherwise the training goes on, whatever the number.
+**Look 1, half way, raw networks**, big against small directly, 40,000 duplicate pairs (about +-0.32), temperature 0.5. Only a way out, a matter of budget: if the upper end of the 95% interval is below -1, the test ends as STAY SMALL FOR NOW. (Not below 0: two forks of one network already differ by about 0.7 raw by the luck of training, one standard deviation, and raw play is not what is judged.) Otherwise the training goes on, whatever the number.
 
-**Final, with the search.** The live bot's program against P3 and G as in netv2_sight/SEARCH-PREREG.md, on the seeds of netv2_twin/PREREG.md: 12,000 pairs an arm. small: 64 worlds. big: as many worlds (at most 64) as give the same mean time per searched decision as small on the same 200 recorded decisions on the same idle card, measured before the first game. D = big minus small, paired, equal weight for the opponents, 95% (about +-0.8), scored once:
-- **BIGGER**: D at least +1.5 and the lower end above 0. Then the same again with another seed; if that agrees, a network of about 70M is planned.
+**Final, with the search.** The live bot's program against P3 and G as in netv2_sight/SEARCH-PREREG.md, on the seeds of netv2_twin/PREREG.md: 12,000 pairs an arm. small: 64 worlds. big: the largest even number of worlds, at most 64, whose mean time per searched decision is not above small's. Measured before the first game with the live player's own code, one decision at a time, on the same 200 recorded decisions and the same idle card, the two networks in turn, three passes, the middle one counts. D = big minus small, paired, equal weight for the opponents, 95% (about +-0.8), scored once:
+- **BIGGER**: D at least +1.5 and the lower end above 0. Then both arms are trained and played again with other seeds. If the mean of the two D is at least +1.5 with its lower end above 0, a network of about 70M is planned. (With a true gain of 1.5 the first step alone is passed only every second time: this is a high bar on purpose, because 70M would take most of our machines.)
 - **STAY**: upper end below +1.
 - otherwise **OPEN**; we stay at 5.8M for now.
 
 Reported without a rule: the raw match at the end, big and small against the live network (the live arm of netv2_twin, the same seeds, if it was played), both at 64 worlds if D is positive. A final network goes online only through the usual way: Foul Play as a check for harm, then a randomised trial in the arena.
+
+**Equal time** is checked at the end from the logs (`rate.py end`): if the two arms' training times differ by more than 5%, the verdict is given with that said next to it, and a BIGGER with more time for big does not count. The time of the rate trials not taken is reported apart. During the warm stage the memory and the speed are looked at; a run that does not fit a T4 is changed for both arms alike before its half.
+
+**Checked by Codex (@Enji) before the start**, three rounds: restarts, seeds, saved states, the time split, the way out, the widening at full size (largest difference 3e-7), how fast the copies part (2.6% after twelve steps).
 
 **What this can not show.** One training run of each kind: the interval covers the games, not the luck of training (forks of the same network differed by 0.5 raw, one standard deviation). A no speaks for about five days of T4 time and this recipe; a big network may need billions of steps. The start was found by a small network, which may hold the big one back. Width only: more layers did not help to judge positions (netv2_depth).

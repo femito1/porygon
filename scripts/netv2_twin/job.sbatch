@@ -6,7 +6,7 @@
 #SBATCH --mem=48G
 #SBATCH --time=3-00:00:00
 #SBATCH --output=/vol/bitbucket/fr1226/porygon-ws-netv2/council/twin-20261224/%j.out
-# job.sbatch WORKERS : prepares and checks once, then waits for the file GO (SIGHT's score says that this test is wanted, PREREG.md) and plays until all shards are there
+# job.sbatch WORKERS : prepares and checks once, then waits for the file GO (the checks were read) and plays until all shards are there
 D=/vol/bitbucket/fr1226/porygon-ws-netv2/council/twin-20261224; ulimit -Su hard
 [ -e "$D/run/REGISTRATION.sha256" ] || bash "$D/new/run.sh" prepare || exit 1
 [ -e "$D/CHECKED" ] || { bash "$D/new/run.sh" checks && bash "$D/new/run.sh" smoke && touch "$D/CHECKED"; } || exit 1

@@ -37,7 +37,7 @@ def check(r, name, net):
     assert all(c.get(k, "None") == want.get(k, "None") and c.get(f"{k}_sha") == NETS.get(want.get(k)) for k in ("foe_net", "other", "mirror")), "the second networks"
     assert c.get("know", "None") == want.get("know", "None"), "what the search is told"
     assert float(c.get("trust", "0.0")) == float(want.get("trust", "0.0")), "weight of the past orders"
-    assert name.split("-")[0] not in ("persona", "ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke") or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"
+    assert name.split("-")[0] not in ("persona", "ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke", "twin", "twinnew", "twinsmoke") or (r[-1]["errors"] == 0 and {"first", "later", "foe_depth", "foe_worlds"} <= set(c)), "errors, or an old program"
     assert all(c.get(k, "False") == want.get(k, "False") for k in FLAGS), "arm flags"
     assert c["tau"] == want.get("tau", "0.01") and c["min_prob"] == want.get("min_prob", "0.01") and c["temperature"] == "0.5", "search settings"
     assert sorted(x["id"] for x in r if x["kind"] == "game") == sorted(f"{p}:{s}" for p in range(n) for s in (0, 1)), "games"

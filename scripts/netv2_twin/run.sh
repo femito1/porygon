@@ -18,13 +18,13 @@ from deep_tasks import task
 for n in ('twinsmoke-P3-0', 'twinsmoke-TP3-0', 'twinsmoke-TG-0'):
     m, s, p, a = task(n); print(n, m, s, p, *a)") > tasks-twinsmoke.txt
   { find -L code -type f ! -path '*/__pycache__/*' | sort; echo net.pt; ls ../*.pt tasks-*.txt; } | xargs -d '\n' sha256sum > REGISTRATION.sha256; say "prepared" ;;
-checks) # a finished live shard again, by the new program: plain, and with our own network as the mirror. Only how many records agree is printed
+checks) # a finished live shard again, by the new program: plain, and with our own network as the mirror. Only how many records agree is printed; the plain one must agree in all, the other is for a person to accept before GO
   export PYTHONPATH="$D/code/src:$D/code" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11 PORYGON_NODE=/vol/bitbucket/fr1226/gloria/.node/bin/node OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 UV_THREADPOOL_SIZE=1 PYTHONDONTWRITEBYTECODE=1
-  mkdir -p "$D/checks"; cd "$D/code"; L=$O/live
+  mkdir -p "$D/checks"; cd "$D/code"; L=$O/live; pids=()
   for m in plain mirror; do for t in P3 G; do
-    f=$(ls "$L"/done/sightsearch-$t-*.jsonl.gz | head -1); n=$(basename "$f" .jsonl.gz); rm -f "$D/checks/$m-$t.jsonl"
+    n=sightsearch-$t-0; f=$L/done/$n.jsonl.gz; rm -f "$D/checks/$m-$t.jsonl"
     (extra=(); [ $m = plain ] || extra=(--mirror "$L/net.pt")
-     "$PY" -m scripts.netv2_ledger.deep --net "$L/net.pt" --seed $((8292000 + ${n##*-} + $([ $t = G ] && echo 500 || echo 0))) --pairs 8 --worlds 64 --depth 8 --mean --fast --foe-depth 4 --foe-net "$D/$t.pt" --first 1.0 --later 1.0 --other "$D/P4.pt" \
+     "$PY" -m scripts.netv2_ledger.deep --net "$L/net.pt" --seed $((8292000 + $([ $t = G ] && echo 500 || echo 0))) --pairs 8 --worlds 64 --depth 8 --mean --fast --foe-depth 4 --foe-net "$D/$t.pt" --first 1.0 --later 1.0 --other "$D/P4.pt" \
        "${extra[@]}" --device cuda --out "$D/checks/$m-$t.jsonl" 2> "$D/checks/$m-$t.err"
      "$PY" -c "
 import gzip, json, sys
@@ -32,9 +32,10 @@ a, b = ([x for x in map(json.loads, o(p, 'rt')) if x['kind'] != 'config'] for o,
 for x in a + b: x.pop('seconds', None)
 n = sum(x == y for x, y in zip(a, b))
 g = [[(x['id'], x['score'], x['turn']) for x in r if x['kind'] == 'game'] for r in (a, b)]
-print(sys.argv[3], len(a), len(b), 'records,', n, 'equal, games', 'same' if g[0] == g[1] else 'different')" "$f" "$D/checks/$m-$t.jsonl" "$m $n" | tee "$D/checks/$m-$t.txt") &
-  done; done; wait; say "checks: $(cat "$D"/checks/*.txt | tr '\n' ';')" ;;
-smoke) bash "$D/code/scripts/netv2_ledger/deep_worker.sh" "$D/run" twinsmoke 3 0; ls "$D/run/done"; cat "$D/run/problems.txt" 2>/dev/null || true ;;
+print(sys.argv[3], len(a), len(b), 'records,', n, 'equal, games', 'same' if g[0] == g[1] else 'different')
+sys.exit(sys.argv[3].startswith('plain') and a != b)" "$f" "$D/checks/$m-$t.jsonl" "$m $n" > "$D/checks/$m-$t.txt") & pids+=($!)
+  done; done; for p in "${pids[@]}"; do wait "$p" || { say "a check failed"; exit 1; }; done; say "checks: $(cat "$D"/checks/*.txt | tr '\n' ';')" ;;
+smoke) bash "$D/code/scripts/netv2_ledger/deep_worker.sh" "$D/run" twinsmoke 3 0; [ ! -s "$D/run/problems.txt" ]; [ "$(find "$D/run/done" -name 'twinsmoke-*' | wc -l)" = 3 ]; say "smoke: 3 of 3" ;;
 run)
   [ -e "$D/GO" ] || { echo "no GO"; exit 1; }
   exec 9> "$D/lock-$H"; flock -n 9 || { echo "already running here"; exit 1; }
