@@ -160,7 +160,7 @@ class ArenaPlayer(HonestPlayer):
         return (battle._last_request or {}).get("rqid", 0)
 
     def raw_order(self, battle) -> str:
-        probs, mask = policy_probs(next(iter(self.searches.values())).raw, battle, 0.5)
+        probs, mask = policy_probs(self.searches[self.arm(battle.battle_tag)].raw, battle, 0.5)  # the network of the battle's own arm
         if not (mask > 0).any():
             return Player.choose_random_move(battle).message
         return SinglesEnv.action_to_order(np.int64(self.rng.choice(len(probs), p=probs)), battle, strict=False).message
@@ -333,7 +333,7 @@ def main() -> int:
     ap.add_argument("--results", type=Path, default=Path("arena-results.jsonl"))
     ap.add_argument("--deep", type=json.loads, help='settings of DeepSearcher, for example {"weights": [0, 0, 0, 1], "worlds": 64}')
     ap.add_argument("--share", type=float, default=1.0, help="with --deep: this share of the battles, the one-turn search plays the others")
-    ap.add_argument("--arms", type=json.loads, help="with --trial: name -> settings of DeepSearcher, or null for the one-turn search; equal shares")
+    ap.add_argument("--arms", type=json.loads, help='with --trial: name -> settings of DeepSearcher, or null for the one-turn search; equal shares; the key net in an arm\'s settings: its own network file')
     ap.add_argument("--trial", help="name of the trial: decides with the battle's number which arm plays it")
     a = ap.parse_args()
     if bool(a.arms) != bool(a.trial) or (a.arms and (a.deep or a.share != 1 or len(a.arms) < 2)):
@@ -341,7 +341,9 @@ def main() -> int:
     name, token = credentials()
     seed, searches = int.from_bytes(os.urandom(3), "big"), {}  # all loaded before the first connection
     for arm, deep in (a.arms or {}).items():
-        searches[arm] = Search(load(a.net, "cpu" if deep is None else deep.get("device", "cpu")), seed, deep)
+        net, deep = (deep or {}).get("net", a.net), None if deep is None else {k: v for k, v in deep.items() if k != "net"}
+        searches[arm] = Search(load(Path(net), "cpu" if deep is None else deep.get("device", "cpu")), seed, deep)
+        say(f"arm {arm}: network {hashlib.sha256(Path(net).read_bytes()).hexdigest()[:16]}, sees its own Tera types: {bool(getattr(searches[arm].net, 'own_tera_visible', False))}")
     if not a.arms and (not a.deep or a.share < 1):
         searches["one"] = Search(load(a.net, "cpu"), seed)
     if a.deep:

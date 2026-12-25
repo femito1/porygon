@@ -1,6 +1,6 @@
 """python -m scripts.pkmnbot.trial_score TRIAL A B FIRST N [LIST.json] : B minus A on the arena (TRIAL2-PREREG.md).
 From the arena's own public list, so that no battle is missing because our process died: the first N rated battles from number FIRST on, in the order in which they began; the arm follows from the number.
-No difference is shown before all N are finished. LIST.json: a saved list in place of the arena's."""
+Before all N are finished only losses for another reason than a normal end are shown (the safety look), no score and no count of normal losses. LIST.json: a saved list in place of the arena's."""
 import json
 import math
 import sys
@@ -34,7 +34,9 @@ def main(trial, a, b, first, n, saved=None):
     open_ = Counter(r[4] for r in rows if r[2] is None)
     print(f"{len(rows)} of {n} battles of {trial} from number {first} on; not finished: {dict(open_)}")
     for arm in (a, b):
-        print(f"{arm:6s} {sum(r[0] == arm for r in rows)} battles; lost, by the reason of the end: {dict(Counter(r[3] for r in rows if r[0] == arm and r[2] == 0))}")
+        lost = Counter(r[3] for r in rows if r[0] == arm and r[2] == 0)
+        whole = len(rows) == n and not open_
+        print(f"{arm:6s} {sum(r[0] == arm for r in rows)} battles; lost{'' if whole else ', other than normally'}, by the reason of the end: {({k: v for k, v in lost.items() if whole or k != 'normal'})}")
     if len(rows) < n or open_:
         raise SystemExit("too early: no score")
     foes = defaultdict(lambda: {a: [], b: []})
