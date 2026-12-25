@@ -39,6 +39,8 @@ run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the netwo
     k=$(cat "$r/starts" 2>/dev/null || echo 0); echo $((k + 1)) > "$r/starts"; seed_now=$((seed + k))
     near "$r/pool" || die "$(basename "$r"): the pool does not fit into /tmp"
     say "$(basename "$r"): from $(basename "$f") ($best) to $total, seed $seed_now, on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
+    k=${NEAR%/*}/ws-size-charts-${SLURM_JOB_ID:?}/$(basename "$r")-$seed_now; mkdir -p "$k" "$r/run"  # the chart file is opened anew for every number: on the shared disk that stopped the trainer for minutes (12-25)
+    [ -L "$r/run/tb" ] || [ ! -d "$r/run/tb" ] || mv "$r/run/tb" "$r/run/tb-disk" || die "$(basename "$r"): charts"; ln -sfn "$k" "$r/run/tb"
     (while sleep 60; do far "$r/pool"; done) 9>&- & keeper=$!
     "$PY" -u -m porygon.v2.train --format gen9randombattle --collector fastenv --fastenv-workers 8 --fastenv-battles 48 --n-battles 16 --pool-battles 16 --ports 24448-24448 \
       --rollout 40960 --batch-size 4096 --micro-batch 1024 --n-epochs 3 --lr 7e-05 --warmup-steps 1000000 --clip-range 0.1 --gamma 0.9999 --gae-lambda 0.754 \
