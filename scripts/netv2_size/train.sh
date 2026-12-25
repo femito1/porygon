@@ -8,7 +8,8 @@ B=/vol/bitbucket/fr1226/porygon-ws-netv2; D=$B/council/size-20261224; ARM=$1; A=
 PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; export PYTHONPATH=$T/src:$D/code OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 SEED=9122401 S0=5685054256 WARM=1500000 RATE=1000000 HALF=150000000 FULL=300000000 COOL=5000000
 END=${SLURM_JOB_END_TIME:?}; MARGIN=1200
-exec 9> "$A/lock"; flock -n 9 || { echo "$ARM already runs"; exit 1; }
+NEAR=${SIZE_NEAR:-/tmp}/ws-size-${SLURM_JOB_ID:?}-$ARM  # the pool in this machine's memory (PREREG.md, "Change of 2026-12-25")
+exec 9> "$A/lock-2"; flock -n 9 || { echo "$ARM already runs"; exit 1; }
 say() { echo "$(date -u +%FT%TZ) ${SLURM_JOB_ID:-} $ARM: $*" | tee -a "$D/STATUS"; }
 die() { say "STOPPED: $*"; echo "$*" > "$A/FAILED"; exit 1; }
 [ ! -e "$A/FAILED" ] || die "$(cat "$A/FAILED")"
@@ -17,9 +18,16 @@ steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_loca
 left() { echo $(( END - MARGIN - $(date -u +%s) )); }
 await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
 
+for old in "${NEAR%/*}"/ws-size-*-"$ARM"; do [ ! -O "$old" ] || rm -rf "$old"; done  # left by an earlier job of this arm (the lock is ours)
+trap 'rm -rf "$NEAR"' EXIT; trap 'exit 143' TERM INT
+near() {  # near STAGE_POOL : $NEAR becomes a copy of it, with the same names and times (the trainer's four newest go by time)
+  mkdir -p "$NEAR"; rsync -a --delete "$1/" "$NEAR/" && [ "$(find "$1" -name '*.pt' | wc -l)" = "$(find "$NEAR" -name '*.pt' | wc -l)" ]; }
+far() {  # far STAGE_POOL : the snapshots that the trainer has added go to the shared disk, where the next stage, or a start on another machine, finds them
+  rsync -a --ignore-existing --include='[0-9]*.pt' --exclude='*' "$NEAR/" "$1/"; }
+
 run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the network FROM to TOTAL steps; leaves NAME/final.pt. Every start of a stage draws new teams (SEED + 0, 1, ...), the same ones in
   # both arms. Trusted are regular checkpoints and the last state of a trainer that ended cleanly (it becomes one); after a crash final_model.pt may hold half an update and is ignored.
-  local r=$A/$1 seed=$2 seed_now from=$3 pool=$4 total=$5 best f k rc got crash=0; shift 5
+  local r=$A/$1 seed=$2 seed_now from=$3 pool=$4 total=$5 best f k rc got keeper crash=0; shift 5
   [ ! -e "$r/final.pt" ] || return 0
   if [ ! -d "$r/pool" ]; then mkdir -p "$r"; rm -rf "$r/pool.tmp"; cp -al "$pool" "$r/pool.tmp" && mv "$r/pool.tmp" "$r/pool" || die "$r: pool"; fi
   while :; do
@@ -29,16 +37,18 @@ run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the netwo
     for k in "$r"/pool/[0-9]*.pt; do got=$(basename "$k" .pt); [ $((10#$got)) -le "$best" ] || rm -f "$k"; done  # snapshots newer than the state we go on from
     [ "$(left)" -gt 1800 ] || { say "$(basename "$r") waits at $best for the next job"; exit 0; }
     k=$(cat "$r/starts" 2>/dev/null || echo 0); echo $((k + 1)) > "$r/starts"; seed_now=$((seed + k))
+    near "$r/pool" || die "$(basename "$r"): the pool does not fit into /tmp"
     say "$(basename "$r"): from $(basename "$f") ($best) to $total, seed $seed_now, on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
+    (while sleep 60; do far "$r/pool"; done) 9>&- & keeper=$!
     "$PY" -u -m porygon.v2.train --format gen9randombattle --collector fastenv --fastenv-workers 8 --fastenv-battles 48 --n-battles 16 --pool-battles 16 --ports 24448-24448 \
       --rollout 40960 --batch-size 4096 --micro-batch 1024 --n-epochs 3 --lr 7e-05 --warmup-steps 1000000 --clip-range 0.1 --gamma 0.9999 --gae-lambda 0.754 \
       --ent-coef 0.01 --zero-avoid-coef 0.003 --vf-coef 0.5 --aux-coef 0.1 --max-grad-norm 0.5 --weight-decay 0.01 --ema-decay 0.999 --no-bf16 --no-overlap \
       --kl-anchor $B/runs/pretrain/P3-g9-s2.pt --kl-anchor-coef 0.1 --kl-anchor-decay-steps 50000000 --critic-warmup-steps 1000000 \
       --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
       --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
-      --stacked-opp --snapshot-cache 32 --snapshot-cache-cpu 464 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
-      --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$r/pool" "$@" >> "$r/stdout.log" 2>&1 9>&-
-    rc=$?; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
+      --stacked-opp --snapshot-cache 32 --snapshot-cache-cpu 0 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
+      --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$NEAR" "$@" >> "$r/stdout.log" 2>&1 9>&-
+    rc=$?; kill $keeper; wait $keeper 2>/dev/null; far "$r/pool" || die "$(basename "$r"): snapshots not saved"; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
     got=$best
     if [ $rc = 0 ]; then
       got=$(steps_of "$r/run/final_model.pt"); [ "$got" -gt "$best" ] || die "$(basename "$r"): a clean end without progress"
