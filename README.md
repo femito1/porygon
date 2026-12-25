@@ -34,8 +34,10 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   against the live one (97.5% intervals), so the live network stays. The same networks without search, against the
   same two opponents, show the gain again (+2.04 ± 0.42): most of it is missing once both sides search.
 - **Seeing its own Tera types makes the raw network stronger.** After 300M more decisions the sighted copy scores
-  52.07 [51.75, 52.39] against its blind twin, and 1.89 [1.44, 2.33] points more against a human-trained network
-  (one training run each). The search already knows the types, so it still has to win with the search.
+  52.07 [51.75, 52.39] against its blind twin, and 1.89 [1.44, 2.33] points more against a third network of ours
+  (one training run each). **It also wins with the live bot's search:** +1.48 [+0.35, +2.61] over the live network and
+  +1.13 [+0.04, +2.23] over the blind twin (6,000 pairs each), the first network change that does. The gain is seen
+  against our own kind of network (+2.67 ± 1.61), not yet against a human-trained one (+0.30 ± 1.58).
 - **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
   gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
   a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
@@ -46,14 +48,16 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
-- **SIGHT with the search:** 18,000 pairs of games, rule fixed before the first one
-  (`scripts/netv2_sight/SEARCH-PREREG.md`); the raw network passed its test (above).
+- **SIGHT's check for harm:** the sighted and the live network, 504 pairs each against Foul Play on the same teams
+  (`scripts/netv2_harm/`), before a randomised trial in the arena.
+- **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
+  (`scripts/netv2_size/PREREG.md`).
+- **TWIN:** the live search with a simulated opponent that sees its own Tera types (`scripts/netv2_twin/PREREG.md`).
 
 ## Roadmap
-1. Put online only what wins with search: SIGHT with the search, then a randomised live trial on pkmn.bot.
+1. Put online only what wins with search: SIGHT has, so after the check for harm it gets a randomised live trial on pkmn.bot.
 2. DIVERSITY's trend: does its small gain grow with longer training? Only then is a mix of opponents worth computing.
-3. Network size: the network is small next to the arena's leaders; a size test with equal training compute is
-   the next candidate after SIGHT and DIVERSITY.
+3. Network size: the network is small next to the arena's leaders; the size test (above) decides whether to grow it.
 4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
 5. Thesis and paper (`docs/thesis/`, `docs/paper/`).
 
