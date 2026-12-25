@@ -18,7 +18,7 @@ steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_loca
 left() { echo $(( END - MARGIN - $(date -u +%s) )); }
 await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
 
-for old in "${NEAR%/*}"/ws-size-*-"$ARM"; do [ ! -O "$old" ] || rm -rf "$old"; done  # left by an earlier job of this arm (the lock is ours)
+for old in "${NEAR%/*}"/ws-size-*-"$ARM"; do [ ! -O "$old" ] || [ "$old" = "$NEAR" ] || rm -rf "$old"; done  # left by an earlier job of this arm (the lock is ours)
 trap 'rm -rf "$NEAR"' EXIT; trap 'exit 143' TERM INT
 near() {  # near STAGE_POOL : $NEAR becomes a copy of it, with the same names and times (the trainer's four newest go by time)
   mkdir -p "$NEAR"; rsync -a --delete "$1/" "$NEAR/" && [ "$(find "$1" -name '*.pt' | wc -l)" = "$(find "$NEAR" -name '*.pt' | wc -l)" ]; }
@@ -46,7 +46,7 @@ run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the netwo
       --kl-anchor $B/runs/pretrain/P3-g9-s2.pt --kl-anchor-coef 0.1 --kl-anchor-decay-steps 50000000 --critic-warmup-steps 1000000 \
       --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
       --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
-      --stacked-opp --snapshot-cache 32 --snapshot-cache-cpu 0 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
+      --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 0 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
       --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$NEAR" "$@" >> "$r/stdout.log" 2>&1 9>&-
     rc=$?; kill $keeper; wait $keeper 2>/dev/null; far "$r/pool" || die "$(basename "$r"): snapshots not saved"; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
     got=$best
