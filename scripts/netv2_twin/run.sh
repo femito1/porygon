@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh prepare | checks | smoke | run WORKERS : the matches of PREREG.md, inside allocations that train nothing. `run` may be started again and on several machines at once (one per machine):
+# run.sh prepare | checks | smoke | run WORKERS | back WORKERS : the matches of PREREG.md, inside allocations that train nothing. `run` may be started again and on several machines at once (one per machine):
 # finished shards stay, and a machine only releases claims that it made itself. My files come from $D/new.
 set -euo pipefail; ulimit -Su hard
 C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/twin-20261224; O=$C/sightsearch-20261223; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
@@ -36,11 +36,12 @@ print(sys.argv[3], len(a), len(b), 'records,', n, 'equal, games', 'same' if g[0]
 sys.exit(sys.argv[3].startswith('plain') and a != b)" "$f" "$D/checks/$m-$t.jsonl" "$m $n" > "$D/checks/$m-$t.txt") & pids+=($!)
   done; done; for p in "${pids[@]}"; do wait "$p" || { say "a check failed"; exit 1; }; done; say "checks: $(cat "$D"/checks/*.txt | tr '\n' ';')" ;;
 smoke) bash "$D/code/scripts/netv2_ledger/deep_worker.sh" "$D/run" twinsmoke 3 0; [ ! -s "$D/run/problems.txt" ]; [ "$(find "$D/run/done" -name 'twinsmoke-*' | wc -l)" = 3 ]; say "smoke: 3 of 3" ;;
-run)
+run|back)  # back: the same shards from the end of the list, for a second machine: two that walk the same way keep reaching for the same shard at once, and mkdir on this disk can give it to both
+  L=twinall; [ $1 = run ] || { L=twinback; [ -e "$D/run/tasks-$L.txt" ] || { tac "$D/run/tasks-twinall.txt" > "$D/run/tasks-$L.$$" && mv "$D/run/tasks-$L.$$" "$D/run/tasks-$L.txt"; }; }
   [ -e "$D/GO" ] || { echo "no GO"; exit 1; }
   exec 9> "$D/lock-$H"; flock -n 9 || { echo "already running here"; exit 1; }
   say "start on $H, $2 workers"; trap 'say "ended on $H ($?)"' EXIT
   for c in "$D"/run/claims/*; do [ ! -d "$c" ] || [ -e "$D/run/done/${c##*/}.jsonl.gz" ] || ! grep -q "^$H " "$c/who" 2>/dev/null || rm -r "${c:?}"; done
-  bash "$D/code/scripts/netv2_ledger/deep_worker.sh" "$D/run" twinall "$2" 0 9>&- & wait
+  bash "$D/code/scripts/netv2_ledger/deep_worker.sh" "$D/run" $L "$2" 0 9>&- & wait
   say "workers done on $H: $(ls "$D/run/done" | grep -c '^twin\(new\)\?-') of 2250 shards" ;;
 esac
