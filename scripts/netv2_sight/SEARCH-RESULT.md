@@ -20,7 +20,18 @@
 - Raw against P3 (registered diagnostic, no rule): sight − blind +1.08 ± 0.56, 20,000 pairs.
 - One training run of each kind: the intervals cover the games, not the luck of training. The live network is also 0.73 billion steps younger; question 2 is without that difference, but the twins were trained on different cards with different numbers of simulator workers (PREREG.md, Arms). So the sighted checkpoint wins with the search; that sight alone is the reason is likely, not proven (pointed out by Codex).
 
+## The check for harm against Foul Play: passed (scored once, 2026-12-25 16:13Z)
+504 pairs an arm at 200,000 iterations, the same teams for both, seeds 8295000 and 8295010 (SEARCH-PREREG.md, "Added 2026-12-24"; `scripts/netv2_harm/`):
+
+| | against Foul Play |
+|---|---|
+| sight | 67.16 ± 2.74 |
+| live | 67.16 ± 2.76 |
+| **sight − live** | **+0.00 ± 3.83** |
+
+The rule asked for at least −2.5: **on to the arena trial.** All four blocks were fit (0 crashes, 0.00% of the searches cut short, 0.32 to 0.48% of the decisions the network's own for want of worlds). The check shows no harm of the size it can see; it does not show the gain of the main test either, and could not have: ± 3.83 is wider than +1.48.
+
 ## Next
-The check for harm (SEARCH-PREREG.md, "Added 2026-12-24"; `scripts/netv2_harm/`): 504 pairs an arm against Foul Play at 200,000 iterations, sight and live on the same teams, seeds 8295000 and 8295010. On to the arena trial if the difference is at least −2.5.
+TRIAL 3 on pkmn.bot (`scripts/pkmnbot/TRIAL3-PREREG.md`): sight against live, 3,000 rated battles.
 
 Files: cluster `council/sightsearch-20261223/{VERDICT.txt,sight,blind,live}`; scorer `search_score.py` (sha 2582c5340d329273), run once.

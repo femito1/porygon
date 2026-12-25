@@ -28,3 +28,5 @@ A proof (80% power at two-sided 5%) of +1.5 needs about 33,000 battles, 25 days.
 **If another candidate (TWIN, SIZE) is ready before the end,** it waits for the end; the next trial then has the winner of this one as its first arm. (Codex compared three arms at once with one trial after the other, at 6,000 battles a trial: about the same chance of ending with the best bot, 68% against 65 to 77%.)
 
 **Reviewed by Codex (@Enji)** on 2026-12-25; it first proposed 33,000 battles and agreed with 6,000 for this decision. The change to 3,000 came later and was not reviewed by it.
+
+**Started** 2026-12-25 16:15:48Z on gpuvm35 (job 1592037); FIRST = battle 1568103. Both networks checked at the start (363404a17d7a2527 blind, 7969697382c42b9d sighted).

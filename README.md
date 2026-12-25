@@ -48,14 +48,14 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
-- **SIGHT's check for harm:** the sighted and the live network, 504 pairs each against Foul Play on the same teams
-  (`scripts/netv2_harm/`), before a randomised trial in the arena.
+- **TRIAL 3 on pkmn.bot:** the sighted and the live network, each in a random half of 3,000 rated battles, about 2.3 days
+  (`scripts/pkmnbot/TRIAL3-PREREG.md`). The check for harm before it: level against Foul Play, +0.00 ± 3.83 on 504 pairs.
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`).
 - **TWIN:** the live search with a simulated opponent that sees its own Tera types (`scripts/netv2_twin/PREREG.md`).
 
 ## Roadmap
-1. Put online only what wins with search: SIGHT has, so after the check for harm it gets a randomised live trial on pkmn.bot.
+1. Put online only what wins with search: SIGHT has, and it is now in a randomised live trial on pkmn.bot.
 2. DIVERSITY's trend: does its small gain grow with longer training? Only then is a mix of opponents worth computing.
 3. Network size: the network is small next to the arena's leaders; the size test (above) decides whether to grow it.
 4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
