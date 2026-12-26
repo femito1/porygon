@@ -30,3 +30,5 @@ A proof (80% power at two-sided 5%) of +1.5 needs about 33,000 battles, 25 days.
 **Reviewed by Codex (@Enji)** on 2026-12-25; it first proposed 33,000 battles and agreed with 6,000 for this decision. The change to 3,000 came later and was not reviewed by it.
 
 **Started** 2026-12-25 16:15:48Z on gpuvm35 (job 1592037); FIRST = battle 1568103. Both networks checked at the start (363404a17d7a2527 blind, 7969697382c42b9d sighted).
+
+**Moved on 2026-12-26.** Job 1592037 ended at 08:24Z, 85 minutes before its limit; the bot finished its battle and left cleanly after 961 battles. Its successor was still queued, so the bot was offline until 15:12:22Z, when it went on in job 1597565 on parrot (one NVIDIA A16; before: gpuvm35). Same networks (checked at the start), same search, same rule for the arms, so both arms change machine at the same moment. No score read.
