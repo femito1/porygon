@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # final.sh small|big|help WORKERS_SMALL WORKERS_BIG : the final matches with the search (PREREG.md), without a person: one copy in each of two jobs (final.sbatch). Waits for both trained networks; big's machine first measures on its idle card how
-# many worlds the big network gets (time_worlds.py), small's starts to play at once; each plays its own arm's list and then the other's from the end; the last one scores once -> final/RESULT.txt.
+# many worlds the big network gets (time_worlds.py), small's starts to play at once; each plays its own arm's list and then the other's from the end; the last one scores once -> size-final/RESULT.txt in the home folder, which has room when the shared disk is full.
 # help: a third machine, which only plays. May be started again: finished shards stay, and a machine only releases claims that it made itself. FINAL_* are for the test with early networks: FINAL_SMALL, FINAL_BIG (networks), FINAL_DIR, FINAL_LIST (first lines of each list).
 set -uo pipefail; ulimit -Su hard
-C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/size-20261224; F=${FINAL_DIR:-$D/final}; NEW=$D/final-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
+C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/size-20261224; REAL=/homes/fr1226/porygon-runs/size-final F=${FINAL_DIR:-$REAL}; NEW=/homes/fr1226/porygon-runs/size-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
 ME=$1; declare -A N=([small]=${2:-15} [big]=${3:-10}); OTHER=$([ "$ME" = big ] && echo small || echo big); LIST=${FINAL_LIST:-1500}
 if [ -n "${FINAL_SMALL:-}${FINAL_BIG:-}${FINAL_LIST:-}" ]; then  # a test must never leave anything where the real one looks
-  [ -n "${FINAL_SMALL:-}" ] && [ -n "${FINAL_BIG:-}" ] && [ "$LIST" -lt 1500 ] && [ "$(realpath -m "$F")" != "$(realpath -m "$D/final")" ] || { echo "a test needs FINAL_SMALL, FINAL_BIG, FINAL_LIST below 1500 and its own FINAL_DIR"; exit 1; }
+  [ -n "${FINAL_SMALL:-}" ] && [ -n "${FINAL_BIG:-}" ] && [ "$LIST" -lt 1500 ] && [ "$(realpath -m "$F")" != "$REAL" ] || { echo "a test needs FINAL_SMALL, FINAL_BIG, FINAL_LIST below 1500 and its own FINAL_DIR"; exit 1; }
 fi
-mkdir -p "$F"; exec 9> "$F/lock-$ME"; flock -n 9 || { echo "already runs"; exit 1; }; rm -f "$F/FAILED-$ME"
+mkdir -p "$F" || exit 1; exec 9> "$F/lock-$ME"; flock -n 9 || { echo "already runs"; exit 1; }; rm -f "$F/FAILED-$ME"
 say() { echo "$(date -u +%FT%TZ) final $ME ($H): $*" | tee -a "$F/STATUS"; }
 die() { say "STOPPED: $*"; echo "$*" > "$F/FAILED-$ME"; exit 1; }  # the other machine sees it; a new start of this one takes it away
 need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || die "$1: not the registered file"; }

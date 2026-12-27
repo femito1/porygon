@@ -63,3 +63,4 @@ dove01 (job 1600804) after SIZE's rehearsal; dove02 helps from the end of the li
 - The check "nothing changes with the option off" uses the finished shards of the network that is tested, not always those of LIVE.
 - A machine shows a sign of life every minute. The shards that a dead machine had taken are free after 20 minutes. Only one main driver runs, whatever the machine.
 - A result that cannot be written is written again; a result without a known decision stops the test.
+- 22:05Z: the test is kept in the home folder of the cluster (`~/porygon-runs/counter`), because the shared disk is full again and again. It only reads from the shared disk.

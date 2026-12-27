@@ -3,8 +3,8 @@
 # -> the look (LOOK1.txt) -> stage 2 -> scored once -> RESULT.txt. help: a second machine, which only plays, from the end of each list. May be started again: finished steps and shards stay. NET: TRIAL 3's winner. The driver's habits (full disk, claims) are those of
 # netv2_size/final.sh.
 set -uo pipefail; ulimit -Su hard
-C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=${COUNTER_DIR:-$C/counter-20261228}; NEW=$C/counter-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname); ME=$1 N=${2:-12}; R=$D/run
-mkdir -p "$D"; exec 9> "$D/lock-$ME$([ "$ME" = all ] || echo "-$H")"; flock -n 9 || { echo "already runs"; exit 1; }  # one "all" on all machines
+C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=${COUNTER_DIR:-/homes/fr1226/porygon-runs/counter}; NEW=/homes/fr1226/porygon-runs/counter-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname); ME=$1 N=${2:-12}; R=$D/run
+mkdir -p "$D" || exit 1; exec 9> "$D/lock-$ME$([ "$ME" = all ] || echo "-$H")"; flock -n 9 || { echo "already runs"; exit 1; }  # one "all" on all machines
 say() { echo "$(date -u +%FT%TZ) counter $ME ($H): $*" | tee -a "$D/STATUS"; }
 die() { say "STOPPED: $*"; exit 1; }
 (while kill -0 $$ 2>/dev/null; do touch "$D/beat-$ME-$H"; sleep 60; done) 9>&- &  # a sign of life: the claims of a machine without one for 20 minutes are free again
