@@ -6,6 +6,9 @@ cd "$(dirname "$0")/../.."; root=$PWD
 net=${1:?network}; : "${ARENA_ENV:?private file}"; out=${ARENA_OUT:?results folder}; shift  # only arena.py reads the private file
 export PYTHONPATH="$root:$root/src" OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 pid= stop=
+if [ -n "${ARENA_LOG:-}" ]; then  # the log goes through a pipe: a slow or full shared disk must neither hold up nor end the bot; refused lines are kept and tried again with the next one
+  exec > >(trap '' TERM INT; keep=; while IFS= read -r l; do keep+=$l$'\n'; if { printf '%s' "$keep" >> "$ARENA_LOG"; } 2>/dev/null; then keep=; fi; done) 2>&1
+fi
 trap 'stop=1; [ -z "$pid" ] || kill -TERM "$pid"' TERM INT
 while [ -z "$stop" ]; do
   "${PORYGON_PYTHON:-python}" -m scripts.pkmnbot.arena "$net" --results "$out/results.jsonl" "$@" & pid=$!

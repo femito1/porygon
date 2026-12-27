@@ -3,6 +3,7 @@
 Player: the honest one-turn search (scripts/netv2_ledger/extplayer.py), or with --deep JSON the playout search (deepplayer.py) with those settings.
 With --share X too, a randomised comparison: the playout search plays that share of the battles, the one-turn search the others (TRIAL-PREREG.md).
 Or --trial NAME --arms '{"mix": {...}, "free": {...}}': equal shares for any searches, each with its own DeepSearcher settings (null: the one-turn search).
+With --lanes N the searches run in N worker processes (lanes.py): for several battles at a time, as many as the bot's account on pkmn.bot allows.
 If the search fails or is slow, the raw network moves.
 ARENA_ENV names a private file (mode 600, outside the repository) with ARENA_BOT_NAME=... and ARENA_BOT_TOKEN=...; the token is never
 printed nor put in the environment of a process. With a token that starts with pka_fake, ARENA_WS points
@@ -41,6 +42,7 @@ from porygon.v2.player import policy_probs
 from scripts.netv2_ledger.deepplayer import DeepSearcher
 from scripts.netv2_ledger.extplayer import HonestPlayer, HonestSearcher, RawOrder
 from scripts.pkmnbot.arms import pick
+from scripts.pkmnbot.lanes import Arm, Lanes
 
 from poke_env.environment import SinglesEnv
 
@@ -50,10 +52,14 @@ FORMAT = "gen9randombattle"
 FINAL = 3  # exit code: do not restart
 SEARCH_S, REPLAY_S, RAW_S = 32.0, 6.0, 6.0  # seconds for the search (right after a reconnect: the clock has been running), then the raw network; the arena gives 45 for a decision
 WRITER = ThreadPoolExecutor(max_workers=1)  # a slow shared disk must not block the connection
+BACKLOG: list[str] = []  # results not yet in the file; touched by WRITER alone
 
 
 def say(text: str) -> None:
-    print(f"{time.strftime('%FT%TZ', time.gmtime())} {text}", flush=True)
+    try:
+        print(f"{time.strftime('%FT%TZ', time.gmtime())} {text}", flush=True)
+    except OSError:
+        pass  # a full disk must not cost a battle
 
 
 class Search:
@@ -106,11 +112,11 @@ class Search:
 class ArenaPlayer(HonestPlayer):
     """HonestPlayer for the arena: answers carry their request's id, and a failed search is replaced by the raw network."""
 
-    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, results: Path, started, reconnected: bool, **kwargs):
+    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, results: Path, started, resumed: set[str], **kwargs):
         super().__init__(next(iter(searches.values())).searcher, battle_format=FORMAT, max_concurrent_battles=5, log_level=30,
                          open_timeout=6, ping_interval=8, ping_timeout=8, **kwargs)
         self.searches, self.share, self.trial, self.results, self.rng = searches, share, trial, results, np.random.default_rng()
-        self.started, self.hurry = started, reconnected  # hurry: the first decision after a reconnect
+        self.started, self.hurry = started, resumed  # hurry: battles whose clock was running while we were away, until their first decision
         self.refused: dict[tuple[str, int], int] = {}  # (battle, request) -> choices the arena called invalid
         self.slowest: dict[str, float] = {}
         self.foes: dict[str, str] = {}
@@ -169,8 +175,8 @@ class ArenaPlayer(HonestPlayer):
         tag, rqid, t0 = battle.battle_tag, self.rqid(battle), time.monotonic()
         search = self.searches[self.arm(tag)]
         refused = self.refused.get((tag, rqid), 0)
-        message, budget = None, REPLAY_S if self.hurry else SEARCH_S
-        self.hurry = False
+        message, budget = None, REPLAY_S if tag in self.hurry else SEARCH_S
+        self.hurry.discard(tag)
         if refused == 0:
             focal = 0 if battle.player_role == "p1" else 1
             try:
@@ -210,10 +216,15 @@ class ArenaPlayer(HonestPlayer):
             folder.mkdir(exist_ok=True)
             with gzip.open(folder / f"{tag}.json.gz", "wt") as f:
                 json.dump(record, f)
-            with self.results.open("a") as f:
-                f.write(line)
         except OSError as e:
-            say(f"result not saved ({e}): {line.strip()}")
+            say(f"{tag}: record not saved ({e})")
+        BACKLOG.append(line)
+        try:  # lines that a full disk refused go with the next battle's
+            with self.results.open("a") as f:
+                f.write("".join(BACKLOG))
+            BACKLOG.clear()
+        except OSError as e:
+            say(f"{len(BACKLOG)} results wait for the disk ({e}): {line.strip()}")
 
 
 class Session:
@@ -229,7 +240,7 @@ class Session:
 
     def connect(self) -> ArenaPlayer:
         player = ArenaPlayer(self.searches, self.share, self.trial, self.results, start_listening=False,
-                             started=lambda tag: self.games.setdefault(tag, ""), reconnected=self.client is not None,
+                             started=lambda tag: self.games.setdefault(tag, ""), resumed=set(self.games) if self.client is not None else set(),
                              account_configuration=AccountConfiguration(self.name, None),
                              server_configuration=ServerConfiguration(server(self.token), "https://pkmn.bot/action.php?"))
         client = player.ps_client
@@ -311,6 +322,17 @@ class Session:
             await asyncio.sleep(65 if self.refusal else 1 if self.games else min(1 + 4 * failures, 30))  # at once after a drop: the clock may be running
 
 
+def settings(net: Path, arms: dict | None, deep: dict | None, share: float) -> dict:
+    """name -> (network file, settings of DeepSearcher or null for the one-turn search)"""
+    if arms:
+        return {arm: (str((d or {}).get("net", net)), None if d is None else {k: v for k, v in d.items() if k != "net"}) for arm, d in arms.items()}
+    return {**({"one": (str(net), None)} if not deep or share < 1 else {}), **({"deep": (str(net), deep)} if deep else {})}
+
+
+def searches_of(arms: dict, seed: int) -> dict[str, Search]:
+    return {arm: Search(load(Path(net), (deep or {}).get("device", "cpu")), seed, deep) for arm, (net, deep) in arms.items()}
+
+
 def server(token: str) -> str:
     """The arena, always; the address of a test server only for the test token."""
     if token.startswith("pka_fake"):
@@ -335,19 +357,20 @@ def main() -> int:
     ap.add_argument("--share", type=float, default=1.0, help="with --deep: this share of the battles, the one-turn search plays the others")
     ap.add_argument("--arms", type=json.loads, help='with --trial: name -> settings of DeepSearcher, or null for the one-turn search; equal shares; the key net in an arm\'s settings: its own network file')
     ap.add_argument("--trial", help="name of the trial: decides with the battle's number which arm plays it")
+    ap.add_argument("--lanes", type=int, default=0, help="search workers (lanes.py), at least as many as battles at a time; 0: one search an arm inside this process")
     a = ap.parse_args()
     if bool(a.arms) != bool(a.trial) or (a.arms and (a.deep or a.share != 1 or len(a.arms) < 2)):
         ap.error("--trial and --arms (two or more) belong together, without --deep and --share")
     name, token = credentials()
-    seed, searches = int.from_bytes(os.urandom(3), "big"), {}  # all loaded before the first connection
-    for arm, deep in (a.arms or {}).items():
-        net, deep = (deep or {}).get("net", a.net), None if deep is None else {k: v for k, v in deep.items() if k != "net"}
-        searches[arm] = Search(load(Path(net), "cpu" if deep is None else deep.get("device", "cpu")), seed, deep)
+    seed, arms = int.from_bytes(os.urandom(3), "big"), settings(a.net, a.arms, a.deep, a.share)  # all loaded before the first connection
+    if a.lanes:
+        lanes, raw = Lanes(a.lanes, arms, seed, say), {arm: load(Path(net), "cpu") for arm, (net, _) in arms.items()}
+        searches = {arm: Arm(lanes, arm, net, bool(getattr(net, "own_tera_visible", False))) for arm, net in raw.items()}
+        say(f"{a.lanes} search workers")
+    else:
+        searches = searches_of(arms, seed)
+    for arm, (net, _) in arms.items():
         say(f"arm {arm}: network {hashlib.sha256(Path(net).read_bytes()).hexdigest()[:16]}, sees its own Tera types: {bool(getattr(searches[arm].net, 'own_tera_visible', False))}")
-    if not a.arms and (not a.deep or a.share < 1):
-        searches["one"] = Search(load(a.net, "cpu"), seed)
-    if a.deep:
-        searches["deep"] = Search(load(a.net, a.deep.get("device", "cpu")), seed, a.deep)
     say("network and search ready")
     return asyncio.run(Session(searches, a.share, a.trial, name, token, a.results, a.check).run())
 
