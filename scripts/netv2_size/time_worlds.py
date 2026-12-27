@@ -1,7 +1,7 @@
 """How many simulated worlds may the big network have for the small one's thinking time? (PREREG.md, "Final, with the search")
 time_worlds.py pick STREAMS FIRST BOT_NAME OUT.json.gz        200 requests of recorded arena games since battle FIRST, drawn once, before any timing
-time_worlds.py time REQUESTS ARMS.json SMALL BIG OUT.json     the live bot's own search (DeepSearcher with the settings of the arena arm), one request at a time, both networks in turn on one card
-Prints the number and the report; no game is played and no choice is looked at."""
+time_worlds.py time REQUESTS ARMS.json SMALL BIG OUT.json [counter]     the live bot's own search (DeepSearcher with the settings of the arena arm), one request at a time, both networks in turn on one card
+counter: the second one searches with the extra option of scripts/netv2_counter (its network may be the same). Prints the number and the report; no game is played and no choice is looked at."""
 import gzip
 import json
 import random
@@ -63,7 +63,7 @@ def choose(compare, centre, full, most=4):
     return None, seen
 
 
-def measure(path, arms, small, big, out):
+def measure(path, arms, small, big, out, option=None):
     import torch
     from porygon.v2.model import load
     from scripts.netv2_ledger.deepplayer import DeepSearcher
@@ -71,7 +71,7 @@ def measure(path, arms, small, big, out):
     todo, name = data["requests"], data["username"]
     deep = {k: v for k, v in json.loads(Path(arms).read_text())["sight"].items() if k not in ("net", "worlds", "chunk", "seconds")}
     full = json.loads(Path(arms).read_text())["sight"]["worlds"]
-    s = {a: DeepSearcher(load(Path(f), deep.get("device", "cpu")).eval(), seed=5, worlds=full, chunk=full, seconds=1000.0, **deep) for a, f in (("small", small), ("big", big))}
+    s = {a: DeepSearcher(load(Path(f), deep.get("device", "cpu")).eval(), seed=5, worlds=full, chunk=full, seconds=1000.0, **deep, **({option: True} if option and a == "big" else {})) for a, f in (("small", small), ("big", big))}
 
     failed = []
 
@@ -134,7 +134,7 @@ def measure(path, arms, small, big, out):
         t = sorted(t for t, _ in r[p][k])
         return {"arm": p[0], "worlds": p[1], "mean_s": round(st.mean(t), 3), "passes_s": [round(st.mean(x for x, _ in q), 3) for q in r[p]], "p95_s": round(t[int(.95 * N)], 2), "longest_s": round(t[-1], 2),
                 "searched": round(st.mean(n for _, n in r[p][k]), 3), "over_live_limit": sum(x > LIVE_S for x in t)}
-    done = {"worlds": worlds, "card": torch.cuda.get_device_name() if torch.cuda.is_available() else "none", "minutes": round((time.monotonic() - start) / 60, 1), "failed": failed[:20], "failures": len(failed), "seen": tried, "rows": [report(p) for p in r]}
+    done = {"worlds": worlds, "card": torch.cuda.get_device_name() if torch.cuda.is_available() else "none", "minutes": round((time.monotonic() - start) / 60, 1), "failed": failed[:20], "failures": len(failed), "seen": tried, "rows": [report(p) for p in r], **({"option": option, "counterparts": s["big"].stats.get("counterparts", 0)} if option else {})}
     Path(out).write_text(json.dumps(done, indent=1))
     print(json.dumps(done))
 

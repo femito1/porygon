@@ -52,6 +52,14 @@ def evaluate(net, host, observations, device, temp):
     return result
 
 
+def counterpart(legal, p, least):
+    """What --counter adds to the menu (scripts/netv2_counter): if the network's favourite is a move, the same move with (or without) Terastallizing, when that is legal but below `least`; it pays the
+    price of a prior of `least`. [] if there is none."""
+    top = int(legal[int(np.argmax(p))])
+    other = top + 16 if 6 <= top <= 9 else top - 16 if 22 <= top <= 25 else None
+    return [(x, least) for x, q in zip(map(int, legal), p) if x == other and q < least]
+
+
 def retemper(p, power):
     """Probabilities at temperature T, as they would be at temperature T / power."""
     if power == 1:
@@ -244,6 +252,7 @@ def main():
     ap.add_argument("--fast", action="store_true", help="play the sampled worlds in the Rust simulator (rust/pikanode)")
     ap.add_argument("--tau", type=float, default=0.01)
     ap.add_argument("--min-prob", type=float, default=0.01)
+    ap.add_argument("--counter", action="store_true", help="also search the favourite move's other version, with or without Terastallizing, when it is below --min-prob (scripts/netv2_counter)")
     ap.add_argument("--temperature", type=float, default=0.5)
     ap.add_argument("--first", type=float, default=0.5, help="temperature of the simulated opponent in its first reply")
     ap.add_argument("--later", type=float, default=0.5, help="and after that")
@@ -295,13 +304,15 @@ def main():
                 if not states:
                     break
                 flat = [(s, d["side"], d["obs"]) for s in states for d in s["decisions"]]
-                chosen, jobs, foes = {}, {}, {}
+                chosen, jobs, foes, alone = {}, {}, {}, set()  # alone: searched only because of --counter
                 for (s, side, _), (legal, p, v) in zip(flat, evaluate_by([net, foe_net], [int(d != focal[s["id"]]) for s, d, _ in flat], host, [o for *_, o in flat], a.device, a.temperature), strict=True):
                     i = s["id"]
                     chosen.setdefault(i, {})[side] = int(gens[i].choice(legal, p=p))
                     menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= a.min_prob]
-                    if side == focal[i] and len(menu) >= 2 and (s["joint"] or (a.replace and max(legal) < 6)):
-                        jobs[i] = (side, menu, (*map(int, i.split(":")), step), s["turn"] + (not s["joint"]))  # a replacement first completes its own turn
+                    extra = counterpart(legal, p, a.min_prob) if a.counter and side == focal[i] and s["joint"] else []
+                    if side == focal[i] and len(menu) + len(extra) >= 2 and (s["joint"] or (a.replace and max(legal) < 6)):
+                        alone.update([i] * (len(menu) == 1))
+                        jobs[i] = (side, menu + extra, (*map(int, i.split(":")), step), s["turn"] + (not s["joint"]))  # a replacement first completes its own turn
                         s["value"] = v
                     theirs = [(int(x), float(q)) for x, q in zip(legal, p) if q >= .01]  # the opponent is the same in every arm: --min-prob and --tau are only ours
                     if a.foe_depth and side != focal[i] and len(theirs) >= 2 and s["joint"]:
@@ -338,6 +349,8 @@ def main():
                     seat, menu, _, _ = jobs[i]
                     score = {x: float((found[i][x].mean() if a.mean else found[i][x][:, -1].mean()) + a.tau * np.log(max(p, 1e-12))) for x, p in menu}
                     best, old = max(score, key=score.get), chosen[i][seat]
+                    if i in alone and best == menu[0][0]:
+                        best = old  # nothing beat the only move above the cut: what was chosen without a search stands
                     stats[i][0] += 1
                     stats[i][1] += best != old
                     emit({"kind": "root", "id": i, "replace": not s["joint"], "turn": s["turn"], "v": round(s["value"], 4), "worlds": len(found[i][best]), "old": old, "best": best,

@@ -12,17 +12,18 @@ from pathlib import Path
 
 import numpy as np
 from porygon.v2.model import load
-from scripts.netv2_ledger.deep import PackedHost, evaluate, playouts
+from scripts.netv2_ledger.deep import PackedHost, counterpart, evaluate, playouts
 from scripts.netv2_ledger.ledger import rng
 
 
 class DeepSearcher:
     """`weights`: weight of the mean win probability after 1, 2, 3 ... turns; its length is the depth. `finish`: play to the end of the battle, whose
     result is the only estimate. `other`: file of a second network that plays the simulated opponent in every odd world; `first`, `later`: the temperature of that
-    opponent (deep.playouts)."""
+    opponent (deep.playouts). `counter`: also search the favourite move's other version, with or without Terastallizing, when it is below `min_prob` (deep.counterpart)."""
 
     def __init__(self, net, *, weights=(1.0,), finish=False, worlds=128, chunk=32, seconds=12.0, replace=False, tau=0.01, min_prob=0.01,
-                 temperature=0.5, seed=0, device="cpu", first=None, later=None, other=None):
+                 temperature=0.5, seed=0, device="cpu", first=None, later=None, other=None, counter=False):
+        self.counter = counter
         self.net, self.weights, self.finish, self.worlds, self.chunk, self.seconds = net, np.array(weights), finish, worlds, chunk, seconds
         self.replace, self.tau, self.min_prob, self.temperature, self.seed, self.device, self.n = replace, tau, min_prob, temperature, seed, device, 0
         self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None}
@@ -55,13 +56,19 @@ class DeepSearcher:
         self.stats["decisions"] += 1
         raw, self.raw["choice"] = action, host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
         menu = [(int(x), float(q)) for x, q in zip(legal, p) if q >= self.min_prob]
-        if len(menu) >= 2 and (r["move"] or (self.replace and r["faint"])):
-            score = self.score(root, focal, menu, r["turn"] + (not r["move"]), deadline)
+        extra = counterpart(legal, p, self.min_prob) if self.counter and r["move"] else []
+        if len(menu) + len(extra) >= 2 and (r["move"] or (self.replace and r["faint"])):
+            score = self.score(root, focal, menu + extra, r["turn"] + (not r["move"]), deadline)
             if score is None:
                 self.stats["fallbacks"] += 1
             else:
                 best = max(score, key=score.get)
+                if len(menu) == 1 and best == menu[0][0]:
+                    best = action  # nothing beat the only move above the cut: what was chosen without a search stands
                 self.stats["searched"] += 1
+                if extra:
+                    self.stats["counterparts"] = self.stats.get("counterparts", 0) + 1
+                    self.stats["counterparts played"] = self.stats.get("counterparts played", 0) + (best == extra[0][0])
                 self.stats["changed"] += best != action
                 action = best
         return self.raw["choice"] if action == raw else host.call("echoice", batch=[{"id": root, "action": action}])[0]["choice"]
