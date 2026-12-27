@@ -120,6 +120,7 @@ class ArenaPlayer(HonestPlayer):
         self.refused: dict[tuple[str, int], int] = {}  # (battle, request) -> choices the arena called invalid
         self.slowest: dict[str, float] = {}
         self.foes: dict[str, str] = {}
+        self.decided: set[str] = set()  # battles in which this connection has answered
         self.record: dict[str, list] = {}  # (seconds, message) as received, and our answers: to replay a game offline
 
     async def _handle_battle_message(self, split_messages):
@@ -177,6 +178,7 @@ class ArenaPlayer(HonestPlayer):
         refused = self.refused.get((tag, rqid), 0)
         message, budget = None, REPLAY_S if tag in self.hurry else SEARCH_S
         self.hurry.discard(tag)
+        self.decided.add(tag)
         if refused == 0:
             focal = 0 if battle.player_role == "p1" else 1
             try:
@@ -206,6 +208,7 @@ class ArenaPlayer(HonestPlayer):
                   **({"why": dict(search.searcher.why.most_common(8))} if hasattr(search.searcher, "why") else {})}
         say(f"{tag} [{arm}] {outcome} against {foe} in {battle.turn} turns, slowest decision {record['slowest_s']} s")
         self.streams.pop(tag, None)
+        self.decided.discard(tag)
         self.refused = {k: n for k, n in self.refused.items() if k[0] != tag}
         self._battles.pop(tag, None)  # a poke-env battle keeps every observation: hundreds of MB a day
         WRITER.submit(self.write, json.dumps(record) + "\n", tag, self.record.pop(tag, []))
@@ -230,9 +233,9 @@ class ArenaPlayer(HonestPlayer):
 class Session:
     """One connection after another, until told to stop."""
 
-    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, name: str, token: str, results: Path, check: bool):
+    def __init__(self, searches: dict[str, Search], share: float, trial: str | None, name: str, token: str, results: Path, check: bool, close=lambda: None):
         self.searches, self.share, self.trial, self.name, self.token, self.results = searches, share, trial, name, token, results
-        self.check = check
+        self.check, self.close = check, close  # close: end what this process has started, before it quits at once
         self.stopping, self.games, self.client, self.loop = check, {}, None, None  # games: the last list the arena sent, and battles begun since
         self.stopped = time.monotonic()
         self.draining = self.finished = False  # the arena starts nothing new; ... and nothing is left to play
@@ -246,9 +249,17 @@ class Session:
         client = player.ps_client
         del client.logger.handlers[:-1]  # poke-env adds one per player
         handle = client._handle_message
-        self.draining, self.refusal = False, ""  # a new login undoes /cancelsearch
+        self.draining, self.refusal, listed = False, "", False  # a new login undoes /cancelsearch
+
+        async def leave_when_over() -> None:  # the last list of games and the answer to /cancelsearch come in either order
+            if self.over():
+                await asyncio.sleep(5 if self.check else 1)  # time for the arena's last notices
+                if self.over():
+                    self.finished = True
+                    await client.websocket.close()
 
         async def hooked(message: str):
+            nonlocal listed
             if message.startswith("|nametaken|"):
                 self.refusal = message
                 say(message)
@@ -257,14 +268,14 @@ class Session:
             if message.startswith("|popup|"):
                 say(message)
                 self.draining |= "starts nothing new for" in message  # the answer to /cancelsearch, or the owner's pause
+                await leave_when_over()
                 return
             if message.startswith("|updatesearch|"):
                 self.games = json.loads(message.split("|", 2)[2]).get("games") or {}
-                if self.over():
-                    await asyncio.sleep(5 if self.check else 1)  # time for the arena's last notices
-                    if self.over():
-                        self.finished = True
-                        await client.websocket.close()
+                if not listed:  # battles that were on before this login, also those that this process did not know of: their clocks have been running
+                    listed = True
+                    player.hurry |= {tag.lstrip(">") for tag in self.games if tag not in player.decided}
+                await leave_when_over()
                 return
             await handle(message)
             if message.startswith(f"|updateuser| {self.name}|1|"):
@@ -284,6 +295,7 @@ class Session:
             if time.monotonic() - self.stopped < 3:  # one Ctrl-C arrives twice: from the terminal and from run.sh
                 return
             say("second signal: quitting now")
+            self.close()
             os._exit(1)
         self.stopping, self.stopped = True, time.monotonic()
         say("stopping: no new battle, the current one is played to its end")
@@ -363,16 +375,20 @@ def main() -> int:
         ap.error("--trial and --arms (two or more) belong together, without --deep and --share")
     name, token = credentials()
     seed, arms = int.from_bytes(os.urandom(3), "big"), settings(a.net, a.arms, a.deep, a.share)  # all loaded before the first connection
+    close = lambda: None  # noqa: E731
     if a.lanes:
         lanes, raw = Lanes(a.lanes, arms, seed, say), {arm: load(Path(net), "cpu") for arm, (net, _) in arms.items()}
         searches = {arm: Arm(lanes, arm, net, bool(getattr(net, "own_tera_visible", False))) for arm, net in raw.items()}
+        close = lanes.close
         say(f"{a.lanes} search workers")
     else:
         searches = searches_of(arms, seed)
     for arm, (net, _) in arms.items():
         say(f"arm {arm}: network {hashlib.sha256(Path(net).read_bytes()).hexdigest()[:16]}, sees its own Tera types: {bool(getattr(searches[arm].net, 'own_tera_visible', False))}")
     say("network and search ready")
-    return asyncio.run(Session(searches, a.share, a.trial, name, token, a.results, a.check).run())
+    code = asyncio.run(Session(searches, a.share, a.trial, name, token, a.results, a.check, close).run())
+    close()
+    return code
 
 
 if __name__ == "__main__":

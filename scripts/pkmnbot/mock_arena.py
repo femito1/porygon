@@ -22,6 +22,7 @@ from scripts.pkmnbot.arms import pick  # noqa: E402
 PORT, BATTLES, DROP = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
 REFUSE = int(os.environ.get("MOCK_REFUSE", 0))  # every REFUSE-th answer is refused twice
 PARALLEL = int(os.environ.get("MOCK_PARALLEL", 1))  # battles at a time
+CODES = [int(c) for c in os.environ.get("MOCK_CODES", "1012").split(",")]  # with which a dropped connection is closed, in turn
 FOE_S = float(os.environ.get("MOCK_FOE_S", 0))  # mean seconds that the other side takes for a turn
 TRIAL, _, ARMS = os.environ.get("MOCK_TRIAL", "").partition(":")  # "trial-3:live,sight": times are told for each arm
 ONLY = os.environ.get("MOCK_ONLY")  # with MOCK_TRIAL: only battles of this arm
@@ -62,6 +63,15 @@ class Arena:
         return json.dumps({"searching": [], "games": {t: "x" for t in self.rooms} or None})
 
     async def connection(self, ws):
+        try:
+            await self.talk(ws)
+        except websockets.ConnectionClosed:
+            pass
+        if self.ws is ws:
+            self.ws = None
+            self.online.clear()
+
+    async def talk(self, ws):
         await ws.send("|updateuser| Guest 1a|0|1|{}")
         await ws.send("|challstr|4|abc")
         async for m in ws:
@@ -90,9 +100,6 @@ class Arena:
                     await self.rooms[room].inbox.put(text)
                 else:
                     S["after_end"] = S.get("after_end", 0) + 1
-        if self.ws is ws:
-            self.ws = None
-            self.online.clear()
 
     async def tell(self, r):
         """What the connection has not heard of this room yet. With the pen in hand."""
@@ -132,7 +139,11 @@ class Arena:
                 ws, self.ws = self.ws, None
                 self.online.clear()
             if ws is not None:
-                await ws.close(1012)
+                code = CODES[S["drops"] % len(CODES)]
+                if code == 1006:  # no goodbye at all
+                    ws.transport.abort()
+                else:
+                    await ws.close(code)
             await self.online.wait()
 
     async def battle(self, n):
@@ -156,9 +167,12 @@ class Arena:
                 r.log.append(named(e["text"]))
                 await self.flush(r)
             elif e["t"] == "error":
-                S["invalid"] += 1
+                known = "[Unavailable choice]" not in e["text"]  # else: trapped, or a move disabled, which nobody could know; the simulator sends a new request next
+                S["invalid" if known else "unavailable"] = S.get("invalid" if known else "unavailable", 0) + 1
                 print(json.dumps({"battle": tag, "error": e["text"]}), flush=True)
                 await self.send(f">{tag}\n{e['text']}")
+                if not known:
+                    continue
                 times.append(await self.answer(node, r, rq))
             elif e["t"] == "request":
                 rq += 1
