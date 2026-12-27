@@ -15,12 +15,14 @@ need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || die "$1: not the registe
 have() { ls "$F/$1/done" 2>/dev/null | grep -c "^size\(new\)\?-"; }
 export PYTHONPATH="$F/code/src:$F/code" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11 PORYGON_NODE=/vol/bitbucket/fr1226/gloria/.node/bin/node OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 
+takes() {  # until the shared disk takes 200 MB: it was full for five hours on 2026-12-27
+  local t="$F/.space-$ME" n=0; until head -c 200M /dev/zero > "$t" 2>/dev/null && [ "$(stat -c %s "$t" 2>/dev/null)" = 209715200 ]; do rm -f "$t"; n=$((n + 1)); [ $((n % 12)) != 1 ] || say "the shared disk is full: waiting"; sleep 300; done; rm -f "$t"; }
 prepare() {  # the code of netv2_twin with the new lists, the opponents, and both trained networks
   local a; rm -rf "$F/code.tmp"
   for a in small big; do mkdir -p "$F/$a"/{claims,parts,done}; done
   cp "${FINAL_SMALL:-$D/small/cd/final.pt}" "$F/small/net.pt" && cp "${FINAL_BIG:-$D/big/cd/final.pt}" "$F/big/net.pt" || return 1
   cp "$C/twin-20261224"/{P3,P4,G}.pt "$F/"; need "$F/P3.pt" 620146b08a5302ff; need "$F/P4.pt" 48926a2c88fe211a; need "$F/G.pt" b585f6a0914aa997; need "$NEW/requests.json.gz" bf30587c8b6c3cc8; need "$NEW/trial3-arms.json" 10a820a15ab79aec
-  cp -r "$C/twin-20261224/code" "$F/code.tmp" && cp "$NEW"/deep_{tasks,score}.py "$F/code.tmp/scripts/netv2_ledger/" && mkdir -p "$F/code.tmp/scripts/netv2_size" && cp "$NEW"/{time_worlds,final_score}.py "$F/code.tmp/scripts/netv2_size/" &&
+  cp -r "$C/twin-20261224/code" "$F/code.tmp" && cp "$NEW"/deep_{tasks,score}.py "$NEW/deep_worker.sh" "$F/code.tmp/scripts/netv2_ledger/" && mkdir -p "$F/code.tmp/scripts/netv2_size" && cp "$NEW"/{time_worlds,final_score}.py "$F/code.tmp/scripts/netv2_size/" &&
     cp "$NEW/trial3-arms.json" "$NEW/requests.json.gz" "$F/" && mv "$F/code.tmp" "$F/code" || return 1
   if [ -n "${FINAL_SMALL:-}" ]; then echo "EQUAL TIME (a test)" > "$F/equal.txt"; else PYTHONPATH="$D/code" "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" end > "$F/equal.txt" || return 1; fi
   echo "$(sha256sum < "$F/small/net.pt" | cut -c1-16) $(sha256sum < "$F/big/net.pt" | cut -c1-16)" > "$F/NETS"; touch "$F/PREPARED"; }
@@ -48,7 +50,7 @@ if [ "$ME" = help ]; then
     for x in small big; do [ ! -e "$F/$x/SMOKED" ] || { cd "$F/code" && play "$x" mid; }; done; sleep ${FINAL_WAIT:-600}
   done; exit 0
 fi
-exec 8> "$F/lock-prepare"; flock 8; [ -e "$F/PREPARED" ] || { prepare || die "prepare"; say "prepared: $(cat "$F/NETS"), $(cat "$F/equal.txt")"; }; exec 8>&-
+exec 8> "$F/lock-prepare"; flock 8; [ -e "$F/PREPARED" ] || { takes; prepare || { takes; sleep 60; prepare; } || die "prepare"; say "prepared: $(cat "$F/NETS"), $(cat "$F/equal.txt")"; }; exec 8>&-
 cd "$F/code" || die "code"
 if [ "$ME" = big ] && [ ! -e "$F/code/scripts/netv2_ledger/SIZE_WORLDS" ] && [ ! -e "$F/big/REGISTRATION.sha256" ]; then
   busy=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-compute-apps=pid --format=csv,noheader 2>/dev/null | wc -l); [ "$busy" = 0 ] || [ -n "${FINAL_SMALL:-}" ] || die "the card is not idle: $busy other programs"
@@ -56,11 +58,11 @@ if [ "$ME" = big ] && [ ! -e "$F/code/scripts/netv2_ledger/SIZE_WORLDS" ] && [ !
   "$PY" -c "import json, sys; d = json.load(open(sys.argv[1])); assert d['failures'] <= 6, d['failed']; print(d['worlds'])" "$F/worlds.json" > "$F/w.tmp" || die "timing: failed searches"
   mv "$F/w.tmp" "$F/code/scripts/netv2_ledger/SIZE_WORLDS"; say "big gets $(cat "$F/code/scripts/netv2_ledger/SIZE_WORLDS") worlds"
 fi
-[ -e "$F/$ME/REGISTRATION.sha256" ] || { register "$ME"; say "registered"; }
+takes; [ -e "$F/$ME/REGISTRATION.sha256" ] || { register "$ME"; say "registered"; }
 smoke
 last=-1 still=0
 while :; do
-  play "$ME" own; [ ! -e "$F/$OTHER/SMOKED" ] || play "$OTHER" back
+  takes; play "$ME" own; [ ! -e "$F/$OTHER/SMOKED" ] || play "$OTHER" back
   now=$(( $(have small) + $(have big) )); [ $now -lt $((2 * LIST)) ] || break
   if [ $now = $last ]; then still=$((still + 1)); else still=0 last=$now; fi
   [ ! -e "$F/FAILED-$OTHER" ] || [ -e "$F/$OTHER/SMOKED" ] || [ "$(have "$ME")" -lt "$LIST" ] || die "own list done, the other machine stopped: $(cat "$F/FAILED-$OTHER")"
@@ -69,5 +71,5 @@ while :; do
 done
 say "all shards there"; [ "$LIST" = 1500 ] || { say "a test: not scored"; exit 0; }
 exec 8> "$F/lock-score"; flock 8; [ -e "$F/RESULT.txt" ] && exit 0
-"$PY" scripts/netv2_size/final_score.py "$F" "$C/twin-20261224" "$C/sightsearch-20261223" > "$F/result.tmp" 2>&1 || die "scoring: $(tail -n 1 "$F/result.tmp")"
+takes; "$PY" scripts/netv2_size/final_score.py "$F" "$C/twin-20261224" "$C/sightsearch-20261223" > "$F/result.tmp" 2>&1 || die "scoring: $(tail -n 1 "$F/result.tmp")"
 mv "$F/result.tmp" "$F/RESULT.txt"; say "scored once"

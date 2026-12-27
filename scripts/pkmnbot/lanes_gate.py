@@ -1,7 +1,8 @@
 """lanes_gate.py sum MOCK_LOG RESULTS BATTLES OUT.json : one run of test-lanes.sh, by arm.
 lanes_gate.py gate ONE.json MANY.json AT_ONCE [ARM,ARM] : may the bot play that many battles at a time in a randomised trial? ONE: one battle at a time on the same card. Limits proposed by Codex before any timing
 (2026-12-27): an answer within 8 s (95%), 15 s (99%) and always 30 s of the arena's 45; searches cut short at most 1% and at most 0.5 points more than one at a time; the two arms' difference
-at most 0.5 points, 1 s (95%) and 2 s (99%) more than one at a time; no failure at all. At least 1,000 answers and 300 searches an arm."""
+at most 0.5 points, 1 s (95%) and 2 s (99%) more than one at a time; no failure at all. At least 1,000 answers and 300 searches an arm.
+Three at a time first, then five: five is used if it passes too and plays at least 20% more battles an hour than three (Codex, 2026-12-27)."""
 import json
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ def summary(mock, results, battles):
         arms.setdefault(r["arm"], {}).update({k: r["search_totals"].get(k, 0) for k in ("decisions", "searched", "cut_short", "fallbacks", "crashes")})
     for a in arms.values():
         a["cut_%"] = 100 * a.get("cut_short", 0) / max(a.get("searched", 0) + a.get("fallbacks", 0), 1)
-    return {"complete": bool(totals) and len({r["battle"] for r in rows}) == len(rows) == battles, "at_once": totals.get("most_at_once"), "minutes": totals.get("minutes"),
+    return {"complete": bool(totals) and len({r["battle"] for r in rows}) == len(rows) == totals["battles"] >= battles, "at_once": totals.get("most_at_once"), "minutes": totals.get("minutes"), "battles_an_hour": round(60 * totals["battles"] / max(totals["minutes"], .1), 1) if totals else None,
             "drops": totals.get("drops"), "bad": {k: totals.get(k, 0) for k in BAD} if totals else {}, "arms": arms}
 
 

@@ -10,11 +10,17 @@ cd "$D" && sha256sum --check --quiet REGISTRATION.sha256 || { echo "$(hostname) 
 export PYTHONPATH="$D/code/src:$D/code" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11 PORYGON_NODE="$G/.node/bin/node" OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 UV_THREADPOOL_SIZE=1
 S=$(mktemp -d /tmp/deep.XXXX) && [ -d "$S" ] || exit 1
 cp net.pt "$S/net.pt"; cd code
+put() {  # put FILE NAME : packed here, copied under a name that only this worker uses, read back, and only then renamed into done/. A full disk is waited out: the games are kept on this machine meanwhile
+  local z=$1.gz p="$D/parts/$2.$(hostname -s).$BASHPID.gz"
+  gzip -nc "$1" > "$z" || return 1
+  until cp "$z" "$p" 2>/dev/null && cmp -s "$z" "$p"; do rm -f "$p"; [ ! -e "$D/done/$2.jsonl.gz" ] || break; sleep "${PUT_WAIT:-120}"; done
+  [ ! -e "$p" ] || mv -n "$p" "$D/done/$2.jsonl.gz"; rm -f "$z" "$p"; [ -e "$D/done/$2.jsonl.gz" ]
+}
 one() {  # DEVICE NAME MODULE SEED PAIRS ARGS...
   local dev=$1 name=$2 module=$3 seed=$4 pairs=$5 f; shift 5
   f=$(mktemp -u "$S/$name.XXXX")
   if timeout -k 60 21600 nice -n 19 "$PY" -m "scripts.netv2_ledger.$module" --net "$S/net.pt" --seed "$seed" --pairs "$pairs" "$@" --device "$dev" --out "$f" 2> "$f.err" < /dev/null &&
-     "$PY" scripts/netv2_ledger/deep_score.py check "$f" "$name" "$D/net.pt" 2>> "$f.err" && gzip -nc "$f" > "$D/parts/$name.gz" && mv -n "$D/parts/$name.gz" "$D/done/$name.jsonl.gz"; then
+     "$PY" scripts/netv2_ledger/deep_score.py check "$f" "$name" "$D/net.pt" 2>> "$f.err" && put "$f" "$name"; then
     rm -f "$f" "$f.err"; return 0
   fi
   { echo "$(date -u +%FT%TZ) $(hostname) $dev $name failed"; tail -n 4 "$f.err"; } >> "$D/problems.txt"; rm -f "$f" "$f.err"; return 1

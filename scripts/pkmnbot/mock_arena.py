@@ -26,6 +26,8 @@ CODES = [int(c) for c in os.environ.get("MOCK_CODES", "1012").split(",")]  # wit
 FOE_S = float(os.environ.get("MOCK_FOE_S", 0))  # mean seconds that the other side takes for a turn
 TRIAL, _, ARMS = os.environ.get("MOCK_TRIAL", "").partition(":")  # "trial-3:live,sight": times are told for each arm
 ONLY = os.environ.get("MOCK_ONLY")  # with MOCK_TRIAL: only battles of this arm
+ANSWERS = int(os.environ.get("MOCK_ANSWERS", 0))  # with MOCK_TRIAL: more battles after the last one until every arm has given so many answers
+SEED = os.environ.get("MOCK_SEED")  # the same teams, dice and other side in every run; and as many battles of each arm, in turn
 TIMES: dict = {}  # arm -> seconds of every answer
 NAME, TOKEN = os.environ["ARENA_BOT_NAME"], os.environ["ARENA_BOT_TOKEN"]
 S = {"logins": 0, "bad_logins": 0, "battles": 0, "answers": 0, "wrong_rqid": 0, "no_rqid": 0, "invalid": 0, "timeouts": 0, "drops": 0, "injected": 0, "wins": 0}
@@ -152,7 +154,8 @@ class Arena:
         S["battles"] += 1
         self.rooms[tag] = r
         S["most_at_once"] = max(S.get("most_at_once", 0), len(self.rooms))
-        seed = [random.randrange(65536) for _ in range(4)]
+        dice = random.Random(f"{SEED} {n}") if SEED else random
+        seed = [dice.randrange(65536) for _ in range(4)]
         node = await asyncio.create_subprocess_exec(os.environ.get("PORYGON_NODE", "node"), str(Path(__file__).with_name("mock_battle.js")), json.dumps(seed),
                                                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=1 << 24)
 
@@ -230,6 +233,14 @@ class Arena:
 
     async def run(self):
         numbers = (n for n in range(10 ** 9) if not ONLY or arm_of(f"battle-gen9randombattle-{n}") == ONLY)
+        arms = [ONLY] if ONLY else ARMS.split(",") if TRIAL else ["all"]
+        mine = {a: (n for n in range(10 ** 9) if arm_of(f"battle-gen9randombattle-{n}") == a) for a in arms}
+        turn = 0
+
+        def following():
+            nonlocal turn
+            turn += 1
+            return next(mine[arms[turn % len(arms)]]) if SEED else next(numbers)
         left, start = BATTLES, time.monotonic()
 
         async def slot():
@@ -238,7 +249,11 @@ class Arena:
                 left -= 1
                 await self.online.wait()
                 await asyncio.sleep(1)
-                await self.battle(next(numbers))
+                await self.battle(following())
+            while ANSWERS and not self.cancelled and (few := [a for a in arms if len(TIMES.get(a, ())) < ANSWERS]):
+                S["extra"] = S.get("extra", 0) + 1
+                await self.online.wait()
+                await self.battle(next(mine[few[0]]) if SEED else next(numbers))
         await asyncio.gather(*(slot() for _ in range(PARALLEL)))
         if self.cancelled:
             await asyncio.sleep(8)
