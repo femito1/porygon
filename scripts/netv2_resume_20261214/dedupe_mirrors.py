@@ -6,7 +6,7 @@ INVENTORY.tsv rows: inode, links, size, mtime, path relative to ROOT (find -prin
 Candidates share file name, size and modification time. Both files are read in full and must have the same SHA-256
 before the copy's directory entry is atomically replaced by a link to the reference. Both files are checked again
 after hashing, immediately before the replacement. Files under a --live prefix (running jobs) are ignored. Files under
-a --keep prefix are never replaced and are preferred as references. MANIFEST.tsv lists completed replacements:
+a --keep prefix are never replaced and are preferred as references, then the copy with the most links. MANIFEST.tsv lists completed replacements:
 SHA-256, size, bytes released, replaced path, reference path.
 """
 import argparse
@@ -37,19 +37,20 @@ def main():
     cli.add_argument("--limit", type=int)
     cli.add_argument("--shard", type=int, nargs=2, default=(0, 1), metavar=("I", "N"), help="file names this run owns")
     args = cli.parse_args()
-    groups = collections.defaultdict(list)
+    groups, count = collections.defaultdict(list), {}
     for line in args.inventory.read_text().splitlines():
-        _, _, size, mtime, path = line.split("\t")
+        _, links, size, mtime, path = line.split("\t")
         name = os.path.basename(path)
         if int(hashlib.md5(name.encode()).hexdigest(), 16) % args.shard[1] != args.shard[0]:
             continue
         if path.endswith(".pt") and int(size) > 1_000_000 and not path.startswith(tuple(args.live)):
             groups[(name, int(size), mtime)].append(path)
+            count[path] = int(links)
     keep = tuple(args.keep)
     done = freed = skipped = 0
     with open(args.manifest, "a", buffering=1) as manifest:
         for _, paths in sorted(groups.items(), key=lambda item: (-len(item[1]) * item[0][1], item[0])):
-            paths.sort(key=lambda path: (not path.startswith(keep), path))
+            paths.sort(key=lambda path: (not path.startswith(keep), -count[path], path))  # the copy that most names share stays
             reference = None
             for rel in paths:
                 path = args.root / rel
