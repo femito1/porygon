@@ -38,13 +38,16 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (one training run each). **It also wins with the live bot's search:** +1.48 [+0.35, +2.61] over the live network and
   +1.13 [+0.04, +2.23] over the blind twin (6,000 pairs each), the first network change that does. The gain is seen
   against our own kind of network (+2.67 ± 1.61), not yet against a human-trained one (+0.30 ± 1.58).
+  It comes from our own player: giving the same sight to the opponent that the search simulates changes nothing
+  (−0.02 [−0.62, +0.58], 12,000 pairs each).
 - **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
   gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
   a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
 - **Closed, don't retry as is:** distilling the search into the network (expert iteration, hard and soft targets,
   playout targets: the student memorises and does not generalise); 8 layers instead of 4; deeper MCTS with the
   network inside; a small CPU value net in the engine; searching every legal move; weighing hidden sets by the
-  opponent's past orders; a looped transformer (forecast gain about 0); a third simulated opponent; recipe changes
+  opponent's past orders; a looped transformer (forecast gain about 0); a third simulated opponent; a simulated
+  opponent that sees its own Tera types; recipe changes
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
@@ -52,7 +55,6 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (`scripts/pkmnbot/TRIAL3-PREREG.md`). The check for harm before it: level against Foul Play, +0.00 ± 3.83 on 504 pairs.
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`).
-- **TWIN:** the live search with a simulated opponent that sees its own Tera types (`scripts/netv2_twin/PREREG.md`).
 
 ## Roadmap
 1. Put online only what wins with search: SIGHT has, and it is now in a randomised live trial on pkmn.bot.

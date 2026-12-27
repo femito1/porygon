@@ -9,6 +9,7 @@ PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; export PYTHONPATH=$T/src:$D/co
 SEED=9122401 S0=5685054256 WARM=1500000 RATE=1000000 HALF=150000000 FULL=300000000 COOL=5000000
 END=${SLURM_JOB_END_TIME:?}; MARGIN=1200
 NEAR=${SIZE_NEAR:-/tmp}/ws-size-${SLURM_JOB_ID:?}-$ARM  # the pool in this machine's memory (PREREG.md, "Change of 2026-12-25")
+HERE=${NEAR%/*}/ws-size-run-$SLURM_JOB_ID-$ARM  # what a trainer writes (logs, charts, checkpoints): here first, copied to the shared disk by home(), which may be full for hours (PREREG.md, "Change of 2026-12-27")
 exec 9> "$A/lock-2"; flock -n 9 || { echo "$ARM already runs"; exit 1; }
 say() { echo "$(date -u +%FT%TZ) ${SLURM_JOB_ID:-} $ARM: $*" | tee -a "$D/STATUS"; }
 die() { say "STOPPED: $*"; echo "$*" > "$A/FAILED"; exit 1; }
@@ -19,29 +20,38 @@ left() { echo $(( END - MARGIN - $(date -u +%s) )); }
 await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
 
 for old in "${NEAR%/*}"/ws-size-*-"$ARM"; do [ ! -O "$old" ] || [ "$old" = "$NEAR" ] || rm -rf "$old"; done  # left by an earlier job of this arm (the lock is ours)
-trap 'rm -rf "$NEAR"' EXIT; trap 'exit 143' TERM INT
+trap 'rm -rf "$NEAR"; for h in "$HERE"/*/; do [ ! -d "$h" ] || home "$A/$(basename "$h")" && rm -rf "$h"; done' EXIT; trap 'exit 143' TERM INT
 near() {  # near STAGE_POOL : $NEAR becomes a copy of it, with the same names and times (the trainer's four newest go by time)
   mkdir -p "$NEAR"; rsync -a --delete "$1/" "$NEAR/" && [ "$(find "$1" -name '*.pt' | wc -l)" = "$(find "$NEAR" -name '*.pt' | wc -l)" ]; }
 far() {  # far STAGE_POOL : the snapshots that the trainer has added go to the shared disk, where the next stage, or a start on another machine, finds them
   rsync -a --ignore-existing --include='[0-9]*.pt' --exclude='*' "$NEAR/" "$1/"; }
+home() {  # home STAGE : what the trainer of this stage has written here goes to the shared disk; a file there is replaced only by a whole one. A checkpoint leaves this memory once its copy reads the same
+  local h=$HERE/$(basename "$1") k
+  [ -d "$h/run" ] || return 0
+  rsync -a --exclude=/run/tb --exclude='*.tmp' "$h/" "$1/" || return 1
+  for k in "$h"/run/checkpoints/ckpt_*.pt; do [ ! -f "$k" ] || ! cmp -s "$k" "$1/run/checkpoints/$(basename "$k")" || rm -f "$k"; done; }
+surely() {  # again until it works: a full disk is not a reason to stop
+  until "$@"; do echo "$(date -u +%FT%TZ) $ARM: the shared disk does not take it, again in 2 minutes: $*"; [ "$(left)" -gt 600 ] || return 1; sleep 120; done; }
+link_pool() { mkdir -p "$2" && rm -rf "$2/pool.tmp" && cp -al "$1" "$2/pool.tmp" && mv "$2/pool.tmp" "$2/pool"; }
+publish() { rm -f "$2/final.tmp"; cp "$1" "$2/final.tmp" && cmp -s "$1" "$2/final.tmp" && chmod a-w "$2/final.tmp" && mv "$2/final.tmp" "$2/final.pt"; }
+count() { echo "$2" > "$1/starts.tmp" && [ "$(cat "$1/starts.tmp")" = "$2" ] && mv "$1/starts.tmp" "$1/starts"; }
 
 run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the network FROM to TOTAL steps; leaves NAME/final.pt. Every start of a stage draws new teams (SEED + 0, 1, ...), the same ones in
   # both arms. Trusted are regular checkpoints and the last state of a trainer that ended cleanly (it becomes one); after a crash final_model.pt may hold half an update and is ignored.
-  local r=$A/$1 seed=$2 seed_now from=$3 pool=$4 total=$5 best f k rc got keeper crash=0; shift 5
+  local r=$A/$1 h=$HERE/$1 seed=$2 seed_now from=$3 pool=$4 total=$5 best f k rc got keeper crash=0; shift 5
   [ ! -e "$r/final.pt" ] || return 0
-  if [ ! -d "$r/pool" ]; then mkdir -p "$r"; rm -rf "$r/pool.tmp"; cp -al "$pool" "$r/pool.tmp" && mv "$r/pool.tmp" "$r/pool" || die "$r: pool"; fi
+  [ -d "$r/pool" ] || surely link_pool "$pool" "$r" || die "$r: pool"
   while :; do
-    f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
+    surely home "$r" || die "$(basename "$r"): not saved"; f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
     for k in "$r"/run/checkpoints/ckpt_*.pt; do [ -f "$k" ] || continue; got=$(steps_of "$k"); [ "$got" -le "$best" ] || { best=$got; f=$k; }; done
-    [ "$best" -lt "$total" ] || { cp "$f" "$r/final.tmp" && chmod a-w "$r/final.tmp" && mv "$r/final.tmp" "$r/final.pt" || die "$r: publish"; say "$(basename "$r"): $best steps, $(sum "$r/final.pt")"; return 0; }
+    [ "$best" -lt "$total" ] || { surely publish "$f" "$r" || die "$r: publish"; say "$(basename "$r"): $best steps, $(sum "$r/final.pt")"; return 0; }
     for k in "$r"/pool/[0-9]*.pt; do got=$(basename "$k" .pt); [ $((10#$got)) -le "$best" ] || rm -f "$k"; done  # snapshots newer than the state we go on from
     [ "$(left)" -gt 1800 ] || { say "$(basename "$r") waits at $best for the next job"; exit 0; }
-    k=$(cat "$r/starts" 2>/dev/null || echo 0); echo $((k + 1)) > "$r/starts"; seed_now=$((seed + k))
+    k=$(cat "$r/starts" 2>/dev/null || echo 0); surely count "$r" $((k + 1)) || die "$r: starts"; seed_now=$((seed + k))
     near "$r/pool" || die "$(basename "$r"): the pool does not fit into /tmp"
     say "$(basename "$r"): from $(basename "$f") ($best) to $total, seed $seed_now, on $(hostname -s), $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1), ${SLURM_CPUS_ON_NODE:-?} cores"
-    k=${NEAR%/*}/ws-size-charts-${SLURM_JOB_ID:?}/$(basename "$r")-$seed_now; mkdir -p "$k" "$r/run"  # the chart file is opened anew for every number: on the shared disk that stopped the trainer for minutes (12-25)
-    [ -L "$r/run/tb" ] || [ ! -d "$r/run/tb" ] || mv "$r/run/tb" "$r/run/tb-disk" || die "$(basename "$r"): charts"; ln -sfn "$k" "$r/run/tb"
-    (while sleep 60; do far "$r/pool"; done) 9>&- & keeper=$!
+    mkdir -p "$h/run/checkpoints"; [ ! -f "$r/stdout.log" ] || cp -p "$r/stdout.log" "$h/" || die "$h"; [ ! -f "$r/run/train.log" ] || cp -p "$r/run/train.log" "$h/run/" || die "$h"  # both logs go on where they ended
+    (while sleep 240; do far "$r/pool"; home "$r"; done) 9>&- & keeper=$!
     "$PY" -u -m porygon.v2.train --format gen9randombattle --collector fastenv --fastenv-workers 8 --fastenv-battles 48 --n-battles 16 --pool-battles 16 --ports 24448-24448 \
       --rollout 40960 --batch-size 4096 --micro-batch 1024 --n-epochs 3 --lr 7e-05 --warmup-steps 1000000 --clip-range 0.1 --gamma 0.9999 --gae-lambda 0.754 \
       --ent-coef 0.01 --zero-avoid-coef 0.003 --vf-coef 0.5 --aux-coef 0.1 --max-grad-norm 0.5 --weight-decay 0.01 --ema-decay 0.999 --no-bf16 --no-overlap \
@@ -49,12 +59,12 @@ run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the netwo
       --frozen $B/runs/pretrain/P3-g9-s2.pt --p-frozen 0.67 --frozen-best --p-baseline 0.08 --anchor $B/runs/pretrain/P1-g9h-dmg-s2.pt \
       --guard-entropy-min 0.5 --guard-entropy-rel 1.5 --guard-ptop-max 0.6 --guard-anchor-drop 0.15 --pool-alarm-updates 5 \
       --stacked-opp --snapshot-cache 96 --snapshot-cache-cpu 0 --snapshot-every 2500000 --checkpoint-every 5000000 --stall-seconds 900 --eval-every 1000000000000 --grad-ratio-every 0 \
-      --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$r/run" --pool-dir "$NEAR" "$@" >> "$r/stdout.log" 2>&1 9>&-
-    rc=$?; kill $keeper; wait $keeper 2>/dev/null; far "$r/pool" || die "$(basename "$r"): snapshots not saved"; [ ! -e "$r/run/GUARD_TRIPPED" ] || die "$(basename "$r"): guard: $(head -c 300 "$r/run/GUARD_TRIPPED")"
+      --own-tera-visible --seed $seed_now --resume "$f" --total-steps "$total" --max-hours "$(awk -v s="$(left)" 'BEGIN {printf "%.3f", s / 3600}')" --run-dir "$h/run" --pool-dir "$NEAR" "$@" >> "$h/stdout.log" 2>&1 9>&-
+    rc=$?; kill $keeper; wait $keeper 2>/dev/null; surely far "$r/pool" || die "$(basename "$r"): snapshots not saved"; [ ! -e "$h/run/GUARD_TRIPPED" ] || { surely home "$r"; die "$(basename "$r"): guard: $(head -c 300 "$h/run/GUARD_TRIPPED")"; }
     got=$best
     if [ $rc = 0 ]; then
-      got=$(steps_of "$r/run/final_model.pt"); [ "$got" -gt "$best" ] || die "$(basename "$r"): a clean end without progress"
-      k=$r/run/checkpoints/ckpt_$(printf %011d "$got").pt; mkdir -p "$r/run/checkpoints"; [ -e "$k" ] || mv "$r/run/final_model.pt" "$k" || die "$(basename "$r"): $k"
+      got=$(steps_of "$h/run/final_model.pt"); [ "$got" -gt "$best" ] || die "$(basename "$r"): a clean end without progress"
+      k=$h/run/checkpoints/ckpt_$(printf %011d "$got").pt; [ -e "$k" ] || mv "$h/run/final_model.pt" "$k" || die "$(basename "$r"): $k"
       [ "$got" -lt "$total" ] || continue
     fi
     [ "$(left)" -gt 1800 ] || { say "$(basename "$r") pauses at $got"; exit 0; }
