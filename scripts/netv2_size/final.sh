@@ -5,6 +5,9 @@
 set -uo pipefail; ulimit -Su hard
 C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/size-20261224; F=${FINAL_DIR:-$D/final}; NEW=$D/final-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
 ME=$1; declare -A N=([small]=${2:-15} [big]=${3:-10}); OTHER=$([ "$ME" = big ] && echo small || echo big); LIST=${FINAL_LIST:-1500}
+if [ -n "${FINAL_SMALL:-}${FINAL_BIG:-}${FINAL_LIST:-}" ]; then  # a test must never leave anything where the real one looks
+  [ -n "${FINAL_SMALL:-}" ] && [ -n "${FINAL_BIG:-}" ] && [ "$LIST" -lt 1500 ] && [ "$(realpath -m "$F")" != "$(realpath -m "$D/final")" ] || { echo "a test needs FINAL_SMALL, FINAL_BIG, FINAL_LIST below 1500 and its own FINAL_DIR"; exit 1; }
+fi
 mkdir -p "$F"; exec 9> "$F/lock-$ME"; flock -n 9 || { echo "already runs"; exit 1; }
 say() { echo "$(date -u +%FT%TZ) final $ME ($H): $*" | tee -a "$F/STATUS"; }
 die() { say "STOPPED: $*"; exit 1; }

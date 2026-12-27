@@ -46,6 +46,22 @@ def pick(streams, first, name, out):
     print(f"{N} of {len(every)} requests of {BATTLES} of {len(files)} games")
 
 
+def choose(compare, centre, full, most=4):
+    """The largest even number of worlds that was not slower than small in EVERY group of three in which it was measured, once the next larger one has been measured too. compare(centre) ->
+    {worlds: not slower than small} for centre - 2, centre and centre + 2. -> (worlds or None, what was seen)"""
+    seen = {}
+    for _ in range(most):
+        for w, ok in compare(centre).items():
+            seen.setdefault(w, []).append(bool(ok))
+        fit = [w for w, oks in seen.items() if all(oks)]
+        if fit and (max(fit) == full or max(fit) + 2 in seen):
+            return max(fit), seen
+        if not fit and min(seen) == 2:
+            break
+        centre = min(max(fit) + 2, full - 2) if fit else max(min(seen) - 4, 4)
+    return None, seen
+
+
 def measure(path, arms, small, big, out):
     import torch
     from porygon.v2.model import load
@@ -92,27 +108,23 @@ def measure(path, arms, small, big, out):
         if t1 > goal:
             centre = w0 + (w1 - w0) * max(goal - t0, 0) / max(t1 - t0, 1e-9)
             break
-    centre, tried = min(max(2 * round(centre / 2), 4), full - 2), {}
-    while True:  # what counts: three passes over all requests, small beside three numbers of worlds for big
-        plan = [("small", full), *(("big", w) for w in (centre - 2, centre, centre + 2))]
-        r = tried[centre] = run(plan, range(N), PASSES)
-        goal = mean(r["small", full])
-        fit = [w for a, w in plan[1:] if mean(r[a, w]) <= goal]
-        if len(tried) == 4 or (fit and (max(fit) < centre + 2 or centre + 2 == full)) or (not fit and centre == 4):
-            break
-        centre = min(centre + 4, full - 2) if fit else max(centre - 4, 4)
-        if centre in tried:
-            break
-    if not fit:
-        sys.exit(f"no number of worlds found, tried around {list(tried)}: {[(p, round(mean(x), 3)) for p, x in r.items()]}")
-    worlds = max(fit)
+    groups = []
 
-    def report(p):
+    def compare(centre):  # what counts: three passes over all requests, small beside three numbers of worlds for big
+        r = run([("small", full), *(("big", w) for w in (centre - 2, centre, centre + 2))], range(N), PASSES)
+        groups.append(r)
+        return {w: mean(r[a, w]) <= mean(r["small", full]) for a, w in r if a == "big"}
+    worlds, tried = choose(compare, min(max(2 * round(centre / 2), 4), full - 2), full)
+    if worlds is None:
+        sys.exit(f"no number of worlds found: {tried}")
+    r = next(g for g in reversed(groups) if ("big", worlds) in g)
+
+    def report(p):  # of the last group with that number
         k = sorted(range(PASSES), key=lambda k: st.mean(t for t, _ in r[p][k]))[PASSES // 2]
         t = sorted(t for t, _ in r[p][k])
         return {"arm": p[0], "worlds": p[1], "mean_s": round(st.mean(t), 3), "passes_s": [round(st.mean(x for x, _ in q), 3) for q in r[p]], "p95_s": round(t[int(.95 * N)], 2), "longest_s": round(t[-1], 2),
                 "searched": round(st.mean(n for _, n in r[p][k]), 3), "over_live_limit": sum(x > LIVE_S for x in t)}
-    done = {"worlds": worlds, "card": torch.cuda.get_device_name() if torch.cuda.is_available() else "none", "minutes": round((time.monotonic() - start) / 60, 1), "failed": failed[:20], "failures": len(failed), "rows": [report(p) for p in r]}
+    done = {"worlds": worlds, "card": torch.cuda.get_device_name() if torch.cuda.is_available() else "none", "minutes": round((time.monotonic() - start) / 60, 1), "failed": failed[:20], "failures": len(failed), "seen": tried, "rows": [report(p) for p in r]}
     Path(out).write_text(json.dumps(done, indent=1))
     print(json.dumps(done))
 

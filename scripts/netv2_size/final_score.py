@@ -50,7 +50,8 @@ for a in (*ARMS, "live"):
     print(f"{a} {m:.2f} +-{h:.2f}  ", "  ".join(f"{f}: {100 * st.mean(score[a, f].values()):.2f}" for f in FOES))
 d = minus("big", "small")
 m, h = both(d)
-verdict = "BIGGER (first step)" if m >= 1.5 and m - h > 0 else "STAY" if m + h < 1 else "OPEN"
+gained = sum(sum(x) for x in d.values())  # pairs; exact, their scores are quarters (the mean of means in floating point made +1.50 an OPEN: found by Codex)
+verdict = "BIGGER (first step)" if 100 * gained >= 1.5 * sum(len(x) for x in d.values()) and m - h > 0 else "STAY" if m + h < 1 else "OPEN"
 if verdict.startswith("BIGGER") and not equal.startswith("EQUAL TIME"):
     verdict += ", but the training times differ by more than 5%: does not count if big had more"
 print(f"big minus small: {m:+.2f} [{m - h:+.2f}, {m + h:+.2f}] (95%)  ", "  ".join(f"{f}: {100 * st.mean(d[f]):+.2f} +-{196 * st.stdev(d[f]) / math.sqrt(len(d[f])):.2f}" for f in FOES), "  ->", verdict)
