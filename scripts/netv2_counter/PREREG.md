@@ -53,3 +53,13 @@ Nobody looks at a score between the two points. The scorer refuses while a shard
 ## Where
 
 dove01 (job 1600804) after SIZE's rehearsal; dove02 helps from the end of the lists when its reference games are done (`run.sh help`). At most 56 T4-hours. No training machine is used.
+
+## Changes before any timing and any game
+
+**2026-12-27, 21:45Z, after Codex's check of the program** (its words: "keep the registered experiment and statistical rule"; nothing about the question, the games or the rule changes):
+
+- The match program crashed when the added move lost and the choice made without a search was a move that had not been searched. It now logs the number of worlds from the searched moves; a test plays that case.
+- A search that hangs during the timing is measured again, on both sides, and its time does not count. Before, hangs of the bot without the option could have given the option more thinking time.
+- The check "nothing changes with the option off" uses the finished shards of the network that is tested, not always those of LIVE.
+- A machine shows a sign of life every minute. The shards that a dead machine had taken are free after 20 minutes. Only one main driver runs, whatever the machine.
+- A result that cannot be written is written again; a result without a known decision stops the test.

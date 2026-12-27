@@ -11,8 +11,10 @@ SHA-256, size, bytes released, replaced path, reference path.
 """
 import argparse
 import collections
+import errno
 import hashlib
 import os
+import time
 from pathlib import Path
 
 
@@ -77,7 +79,14 @@ def main():
                     continue
                 temporary = path.with_name(path.name + ".dedupe-link")
                 temporary.unlink(missing_ok=True)
-                os.link(reference, temporary)
+                while True:
+                    try:
+                        os.link(reference, temporary)
+                        break
+                    except OSError as e:  # the shared disk has no room even for a name: wait, the files are checked again below
+                        if e.errno not in (errno.EDQUOT, errno.ENOSPC):
+                            raise
+                        time.sleep(20)
                 if identity(temporary.stat()) != identity(ref_stat) or identity(path.stat()) != identity(now):
                     temporary.unlink()
                     print("changed while hashing, kept:", rel, flush=True)

@@ -53,7 +53,7 @@ fi
 exec 8> "$F/lock-prepare"; flock 8; [ -e "$F/PREPARED" ] || { takes; prepare || { takes; sleep 60; prepare; } || die "prepare"; say "prepared: $(cat "$F/NETS"), $(cat "$F/equal.txt")"; }; exec 8>&-
 cd "$F/code" || die "code"
 if [ "$ME" = big ] && [ ! -e "$F/code/scripts/netv2_ledger/SIZE_WORLDS" ] && [ ! -e "$F/big/REGISTRATION.sha256" ]; then
-  busy=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-compute-apps=pid --format=csv,noheader 2>/dev/null | wc -l); [ "$busy" = 0 ] || [ -n "${FINAL_SMALL:-}" ] || die "the card is not idle: $busy other programs"
+  busy=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-compute-apps=pid --format=csv,noheader) || die "nvidia-smi"; [ -z "$busy" ] || [ -n "${FINAL_SMALL:-}" ] || die "the card is not idle: $busy"
   say "measures the worlds"; timeout -k 30 28800 "$PY" -m scripts.netv2_size.time_worlds time "$F/requests.json.gz" "$F/trial3-arms.json" "$F/small/net.pt" "$F/big/net.pt" "$F/worlds.json" > "$F/worlds.log" 2>&1 || die "timing: $(tail -n 1 "$F/worlds.log" | cut -c1-300)"
   "$PY" -c "import json, sys; d = json.load(open(sys.argv[1])); assert d['failures'] <= 6, d['failed']; print(d['worlds'])" "$F/worlds.json" > "$F/w.tmp" || die "timing: failed searches"
   mv "$F/w.tmp" "$F/code/scripts/netv2_ledger/SIZE_WORLDS"; say "big gets $(cat "$F/code/scripts/netv2_ledger/SIZE_WORLDS") worlds"
@@ -66,10 +66,10 @@ while :; do
   now=$(( $(have small) + $(have big) )); [ $now -lt $((2 * LIST)) ] || break
   if [ $now = $last ]; then still=$((still + 1)); else still=0 last=$now; fi
   [ ! -e "$F/FAILED-$OTHER" ] || [ -e "$F/$OTHER/SMOKED" ] || [ "$(have "$ME")" -lt "$LIST" ] || die "own list done, the other machine stopped: $(cat "$F/FAILED-$OTHER")"
-  [ $still -lt 12 ] || die "nothing new in $still rounds: $(have small) and $(have big) of $LIST"
+  [ $still -lt 30 ] || die "nothing new in $still rounds: $(have small) and $(have big) of $LIST"
   sleep ${FINAL_WAIT:-600}
 done
 say "all shards there"; [ "$LIST" = 1500 ] || { say "a test: not scored"; exit 0; }
 exec 8> "$F/lock-score"; flock 8; [ -e "$F/RESULT.txt" ] && exit 0
 takes; "$PY" scripts/netv2_size/final_score.py "$F" "$C/twin-20261224" "$C/sightsearch-20261223" > "$F/result.tmp" 2>&1 || die "scoring: $(tail -n 1 "$F/result.tmp")"
-mv "$F/result.tmp" "$F/RESULT.txt"; say "scored once"
+until mv "$F/result.tmp" "$F/RESULT.txt"; do say "RESULT.txt not written, again"; sleep 60; done; say "scored once"

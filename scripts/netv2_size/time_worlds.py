@@ -13,7 +13,7 @@ from pathlib import Path
 
 from scripts.netv2_ledger.extplayer import SERVER_ONLY
 
-N, BATTLES, PASSES, LIVE_S, HANG_S = 200, 400, 3, 19.0, 120  # HANG_S: a search that takes longer hangs; it counts as failed
+N, BATTLES, PASSES, LIVE_S, HANG_S = 200, 400, 3, 19.0, 120  # HANG_S: a search that takes longer hangs; it is measured again, and more than 6 stop the timing
 
 
 def requests(path, name):
@@ -82,20 +82,25 @@ def measure(path, arms, small, big, out, option=None):
     def one(arm, worlds, i):
         x = s[arm]
         x.worlds = x.chunk = worlds
-        x.n = i  # the same drawn teams in every pass
-        searched, t = x.stats["searched"] + x.stats["fallbacks"], time.monotonic()
-        try:
-            signal.setitimer(signal.ITIMER_REAL, HANG_S, 5)  # again every 5 s: the search tidies up through the same host
-            x.decide(todo[i]["stream"], todo[i]["focal"], name)
-            signal.setitimer(signal.ITIMER_REAL, 0)
-        except Exception as e:  # noqa: BLE001 - the live bot starts a new host too
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            failed.append(f"{arm} {worlds} request {i}: {e!r}"[:200])
-            if len(failed) > 6:
-                sys.exit(f"{len(failed)} failed searches: {failed}")
-            x.proc.kill()
-            x.start()
-        return time.monotonic() - t, x.stats["searched"] + x.stats["fallbacks"] - searched
+        cold = False
+        while True:  # a failed search is measured again: its time is no thinking time, whichever network it hits (counted in, two hangs of small gave big a third more time; found by Codex)
+            x.n = i  # the same drawn teams in every pass
+            searched, t = x.stats["searched"] + x.stats["fallbacks"], time.monotonic()
+            try:
+                signal.setitimer(signal.ITIMER_REAL, HANG_S, 5)  # again every 5 s: the search tidies up through the same host
+                x.decide(todo[i]["stream"], todo[i]["focal"], name)
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                if not cold:
+                    return time.monotonic() - t, x.stats["searched"] + x.stats["fallbacks"] - searched
+                cold = False  # the first answer of a new host is not timed either
+            except Exception as e:  # noqa: BLE001 - the live bot starts a new host too
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                failed.append(f"{arm} {worlds} request {i}: {e!r}"[:200])
+                if len(failed) > 6:
+                    sys.exit(f"{len(failed)} failed searches: {failed}")
+                x.proc.kill()
+                x.start()
+                cold = True
 
     def run(plan, which, passes):
         """plan: [(arm, worlds)]; every request by all of them before the next one, in an order that turns. -> {(arm, worlds): [[(seconds, searched)] of each pass]}"""

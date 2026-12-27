@@ -72,3 +72,47 @@ def shards(tmp_path, gain):
 def test_the_final_rule_at_its_edge(tmp_path, gain, verdict):
     line = shards(tmp_path, {k: v for k, v in gain.items()})
     assert line.split("-> ")[1].startswith(verdict), line
+
+
+@pytest.mark.parametrize("hangs", [{}, {"small": 6}, {"big": 3}, {"small": 3, "big": 3}, {"small": 9}])
+def test_failed_searches_do_not_count_as_thinking_time(tmp_path, monkeypatch, hangs):
+    """The candidate costs a third more per world, so 48 of its worlds fit into the time of 64: also when searches of either one hang (found by Codex)."""
+    import types
+
+    import scripts.netv2_size.time_worlds as T
+    clock, left = [0.0], dict(hangs)
+
+    class Searcher:
+        def __init__(self, net, **k):
+            self.arm, self.stats, self.cold = net, {"searched": 0, "fallbacks": 0}, False
+            self.proc = types.SimpleNamespace(kill=lambda: None)
+
+        def start(self):
+            self.cold = True
+
+        def decide(self, *_):
+            hangs.setdefault(self.arm, 0)
+            asked[self.arm] = asked.get(self.arm, 0) + 1
+            if asked[self.arm] > 18 - 12 * (self.arm == "small") and asked[self.arm] % (3 if hangs[self.arm] > 6 else 18 if self.arm == "small" else 55) == 0 and left.get(self.arm):  # after the warm-up and the first look, one in each pass
+                left[self.arm] -= 1
+                clock[0] += T.HANG_S
+                raise TimeoutError
+            clock[0] += self.worlds * (.01 if self.arm == "small" else .0131) + 5 * self.cold  # a new host is slow at first
+            self.cold = False
+            self.stats["searched"] += 1
+    asked = {}
+    monkeypatch.setattr(T, "N", 20)
+    monkeypatch.setattr(T, "time", types.SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setitem(sys.modules, "porygon.v2.model", types.SimpleNamespace(load=lambda f, d: types.SimpleNamespace(eval=lambda: f.name)))
+    monkeypatch.setitem(sys.modules, "scripts.netv2_ledger.deepplayer", types.SimpleNamespace(DeepSearcher=Searcher))
+    (tmp_path / "arms.json").write_text(json.dumps({"sight": {"net": "x", "worlds": 64}}))
+    with gzip.open(tmp_path / "r.json.gz", "wt") as f:
+        json.dump({"username": "x", "requests": [{"stream": [], "focal": 0}] * 20}, f)
+    run = lambda: T.measure(tmp_path / "r.json.gz", tmp_path / "arms.json", "small", "big", tmp_path / "out.json")  # noqa: E731
+    if sum(hangs.values()) > 6:
+        with pytest.raises(SystemExit):
+            run()
+        return
+    run()
+    got = json.loads((tmp_path / "out.json").read_text())
+    assert got["worlds"] == 48 and got["failures"] == sum(hangs.values()) - sum(left.values()) and (got["failures"] > 2 or not any(hangs.values()))

@@ -353,7 +353,7 @@ def main():
                         best = old  # nothing beat the only move above the cut: what was chosen without a search stands
                     stats[i][0] += 1
                     stats[i][1] += best != old
-                    emit({"kind": "root", "id": i, "replace": not s["joint"], "turn": s["turn"], "v": round(s["value"], 4), "worlds": len(found[i][best]), "old": old, "best": best,
+                    emit({"kind": "root", "id": i, "replace": not s["joint"], "turn": s["turn"], "v": round(s["value"], 4), "worlds": len(found[i][menu[0][0]]), "old": old, "best": best,
                           "prior": {x: round(p, 4) for x, p in menu}, "q": {x: found[i][x].mean(0).round(4).tolist() for x, _ in menu}})
                     chosen[i][seat] = best
                 states = host.call("step", batch=[{"id": i, "choices": [{"side": d, "action": x} for d, x in sorted(c.items())]} for i, c in chosen.items()])

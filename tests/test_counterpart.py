@@ -68,6 +68,52 @@ def test_off_is_as_before(monkeypatch):
     assert player(monkeypatch, ONE, {}, True, sampled=6, move=False)[1] == []  # a replacement for a fainted one has no counterpart
 
 
+def match(monkeypatch, tmp_path, moves, value, counter, sampled):
+    """One pair of the match program (deep.py main) with a one-move battle: the records of its searched decisions."""
+    import json
+    from scripts.netv2_ledger import deep as M
+
+    class Host:
+        def __init__(self, *_):
+            pass
+
+        def call(self, op, batch):
+            if op == "new":
+                return [{"id": x["id"], "joint": True, "turn": 1, "decisions": [{"side": d, "obs": d} for d in (0, 1)]} for x in batch]
+            played.extend((x["id"], c["side"], c["action"]) for x in batch for c in x.get("choices", ()))
+            return [{"id": x["id"], "terminal": True, "winner": "p1", "turn": 2} for x in batch] if op == "step" else []
+
+    class Process:
+        stdin = type("S", (), {"close": lambda self: None})()
+        __enter__, __exit__ = lambda self: self, lambda self, *_: None
+    played, legal, p = [], np.array(list(moves)), np.array(list(moves.values()))
+    monkeypatch.setattr(M, "load", lambda *a: type("N", (), {"eval": lambda self: self})())
+    monkeypatch.setattr(M, "PackedHost", Host)
+    monkeypatch.setattr(M.subprocess, "Popen", lambda *a, **k: Process())
+    monkeypatch.setattr(M, "evaluate_by", lambda nets, which, host, obs, *a: [(legal, p / p.sum(), .5)] * len(obs))
+    monkeypatch.setattr(M, "playouts", lambda net, host, jobs, worlds, **k: {r: {x: np.full((worlds, 1), value[x]) for x, _ in m} for r, (_, m, _, _) in jobs.items()})
+    monkeypatch.setattr(M, "rng", lambda *a: type("R", (), {"choice": lambda self, legal, p: sampled})())
+    net, out = tmp_path / "net.pt", tmp_path / f"{len(list(tmp_path.iterdir()))}.jsonl"
+    net.write_bytes(b"x")
+    monkeypatch.setattr(sys, "argv", ["deep", "--net", str(net), "--seed", "1", "--pairs", "1", "--worlds", "4", "--depth", "1", "--mean", "--out", str(out), *(["--counter"] if counter else [])])
+    M.main()
+    r = [json.loads(x) for x in out.read_text().splitlines()]
+    assert r[-1]["kind"] == "end" and r[-1]["errors"] == 0 and len(played) == 4
+    ours = [a for i, d, a in played if int(i.split(":")[1]) == d]
+    return [x for x in r if x["kind"] == "root"], ours
+
+
+def test_the_match_program_does_the_same(monkeypatch, tmp_path):
+    roots, ours = match(monkeypatch, tmp_path, ONE, {6: .5, 22: .5}, True, 7)  # the sampled move 7 was not searched and stands (this crashed; found by Codex)
+    assert ours == [7, 7] and [(x["old"], x["best"], x["worlds"], list(x["q"])) for x in roots] == [(7, 7, 4, ["6", "22"])] * 2
+    roots, ours = match(monkeypatch, tmp_path, ONE, {6: .5, 22: .6}, True, 7)
+    assert ours == [22, 22] and [x["best"] for x in roots] == [22, 22]
+    roots, ours = match(monkeypatch, tmp_path, TWO, {6: .5, 7: .4, 22: .54}, True, 7)
+    assert ours == [6, 6] and [x["prior"]["22"] for x in roots] == [.01, .01]
+    roots, ours = match(monkeypatch, tmp_path, ONE, {}, False, 7)  # off: no search, as before
+    assert ours == [7, 7] and roots == []
+
+
 def test_the_shards():
     """Every seed once for each arm, the same for both, and the look is the first part of the whole."""
     from scripts.netv2_ledger import deep_tasks as T
