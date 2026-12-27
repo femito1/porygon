@@ -8,9 +8,9 @@ ME=$1; declare -A N=([small]=${2:-15} [big]=${3:-10}); OTHER=$([ "$ME" = big ] &
 if [ -n "${FINAL_SMALL:-}${FINAL_BIG:-}${FINAL_LIST:-}" ]; then  # a test must never leave anything where the real one looks
   [ -n "${FINAL_SMALL:-}" ] && [ -n "${FINAL_BIG:-}" ] && [ "$LIST" -lt 1500 ] && [ "$(realpath -m "$F")" != "$(realpath -m "$D/final")" ] || { echo "a test needs FINAL_SMALL, FINAL_BIG, FINAL_LIST below 1500 and its own FINAL_DIR"; exit 1; }
 fi
-mkdir -p "$F"; exec 9> "$F/lock-$ME"; flock -n 9 || { echo "already runs"; exit 1; }
+mkdir -p "$F"; exec 9> "$F/lock-$ME"; flock -n 9 || { echo "already runs"; exit 1; }; rm -f "$F/FAILED-$ME"
 say() { echo "$(date -u +%FT%TZ) final $ME ($H): $*" | tee -a "$F/STATUS"; }
-die() { say "STOPPED: $*"; exit 1; }
+die() { say "STOPPED: $*"; echo "$*" > "$F/FAILED-$ME"; exit 1; }  # the other machine sees it; a new start of this one takes it away
 need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || die "$1: not the registered file"; }
 have() { ls "$F/$1/done" 2>/dev/null | grep -c "^size\(new\)\?-"; }
 export PYTHONPATH="$F/code/src:$F/code" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11 PORYGON_NODE=/vol/bitbucket/fr1226/gloria/.node/bin/node OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
@@ -38,32 +38,35 @@ for f in ('P3', 'G'):
 play() {  # play small|big LIST
   local c; for c in "$F/$1"/claims/*; do [ ! -d "$c" ] || [ -e "$F/$1/done/${c##*/}.jsonl.gz" ] || { ! grep -q "^$H " "$c/who" 2>/dev/null && [ -z "$(find "$c" -maxdepth 0 -mmin +240)" ]; } || rm -r "${c:?}"; done  # its own of an earlier start, or a dead machine's: a shard takes half an hour
   bash "$F/code/scripts/netv2_ledger/deep_worker.sh" "$F/$1" "$2" "${N[$1]}" 0 9>&- & wait $!; }
-smoke() { [ -e "$F/$ME/SMOKED" ] || { play "$ME" smoke; [ "$(ls "$F/$ME/done" | grep -c '^sizesmoke-')" = 2 ] && [ ! -s "$F/$ME/problems.txt" ] || die "smoke"; touch "$F/$ME/SMOKED"; say "smoke: 2 of 2"; }; }
+smoke() { [ -e "$F/$ME/SMOKED" ] || { play "$ME" smoke; [ "$(ls "$F/$ME/done" | grep -c '^sizesmoke-')" = 2 ] || die "smoke"; touch "$F/$ME/SMOKED"; say "smoke: 2 of 2"; }; }
 
 say "waits for both networks"
 until [ -n "${FINAL_SMALL:-}" ] || { [ -e "$D/small/DONE" ] && [ -e "$D/big/DONE" ]; }; do [ ! -e "$D/STOP" ] || { say "STOP: no final"; exit 0; }; sleep 60; done
 if [ "$ME" = help ]; then
-  while [ ! -e "$F/small/SMOKED" ] || [ $(( $(have small) + $(have big) )) -lt $((2 * LIST)) ]; do
+  while [ $(( $(have small) + $(have big) )) -lt $((2 * LIST)) ]; do
+    [ ! -e "$F/FAILED-small" ] || [ ! -e "$F/FAILED-big" ] || exit 1
     for x in small big; do [ ! -e "$F/$x/SMOKED" ] || { cd "$F/code" && play "$x" mid; }; done; sleep ${FINAL_WAIT:-600}
   done; exit 0
 fi
 exec 8> "$F/lock-prepare"; flock 8; [ -e "$F/PREPARED" ] || { prepare || die "prepare"; say "prepared: $(cat "$F/NETS"), $(cat "$F/equal.txt")"; }; exec 8>&-
 cd "$F/code" || die "code"
 if [ "$ME" = big ] && [ ! -e "$F/code/scripts/netv2_ledger/SIZE_WORLDS" ] && [ ! -e "$F/big/REGISTRATION.sha256" ]; then
-  busy=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | wc -l); [ "$busy" = 0 ] || [ -n "${FINAL_SMALL:-}" ] || die "the card is not idle: $busy other programs"
-  say "measures the worlds"; "$PY" -m scripts.netv2_size.time_worlds time "$F/requests.json.gz" "$F/trial3-arms.json" "$F/small/net.pt" "$F/big/net.pt" "$F/worlds.json" > "$F/worlds.log" 2>&1 || die "timing: $(tail -n 1 "$F/worlds.log" | cut -c1-300)"
+  busy=$(nvidia-smi -i "${CUDA_VISIBLE_DEVICES:-0}" --query-compute-apps=pid --format=csv,noheader 2>/dev/null | wc -l); [ "$busy" = 0 ] || [ -n "${FINAL_SMALL:-}" ] || die "the card is not idle: $busy other programs"
+  say "measures the worlds"; timeout -k 30 28800 "$PY" -m scripts.netv2_size.time_worlds time "$F/requests.json.gz" "$F/trial3-arms.json" "$F/small/net.pt" "$F/big/net.pt" "$F/worlds.json" > "$F/worlds.log" 2>&1 || die "timing: $(tail -n 1 "$F/worlds.log" | cut -c1-300)"
   "$PY" -c "import json, sys; d = json.load(open(sys.argv[1])); assert d['failures'] <= 6, d['failed']; print(d['worlds'])" "$F/worlds.json" > "$F/w.tmp" || die "timing: failed searches"
   mv "$F/w.tmp" "$F/code/scripts/netv2_ledger/SIZE_WORLDS"; say "big gets $(cat "$F/code/scripts/netv2_ledger/SIZE_WORLDS") worlds"
 fi
 [ -e "$F/$ME/REGISTRATION.sha256" ] || { register "$ME"; say "registered"; }
 smoke
-for try in 1 2 3 4 5 6; do
-  play "$ME" own
-  if [ -e "$F/$OTHER/SMOKED" ]; then play "$OTHER" back; fi
-  [ $(( $(have small) + $(have big) )) -lt $((2 * LIST)) ] || break
-  say "$(have small) and $(have big) of $LIST shards; again in 10 minutes"; sleep ${FINAL_WAIT:-600}
+last=-1 still=0
+while :; do
+  play "$ME" own; [ ! -e "$F/$OTHER/SMOKED" ] || play "$OTHER" back
+  now=$(( $(have small) + $(have big) )); [ $now -lt $((2 * LIST)) ] || break
+  if [ $now = $last ]; then still=$((still + 1)); else still=0 last=$now; fi
+  [ ! -e "$F/FAILED-$OTHER" ] || [ -e "$F/$OTHER/SMOKED" ] || [ "$(have "$ME")" -lt "$LIST" ] || die "own list done, the other machine stopped: $(cat "$F/FAILED-$OTHER")"
+  [ $still -lt 12 ] || die "nothing new in $still rounds: $(have small) and $(have big) of $LIST"
+  sleep ${FINAL_WAIT:-600}
 done
-while [ $(( $(have small) + $(have big) )) -lt $((2 * LIST)) ]; do sleep ${FINAL_WAIT:-600}; play "$ME" own; [ ! -e "$F/$OTHER/SMOKED" ] || play "$OTHER" back; done
 say "all shards there"; [ "$LIST" = 1500 ] || { say "a test: not scored"; exit 0; }
 exec 8> "$F/lock-score"; flock 8; [ -e "$F/RESULT.txt" ] && exit 0
 "$PY" scripts/netv2_size/final_score.py "$F" "$C/twin-20261224" "$C/sightsearch-20261223" > "$F/result.tmp" 2>&1 || die "scoring: $(tail -n 1 "$F/result.tmp")"

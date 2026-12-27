@@ -87,6 +87,7 @@ class Lanes:
     def __init__(self, count: int, arms: dict, seed: int, say):
         self.say, self.free, self.guard = say, queue.Queue(), threading.Lock()  # guard: held for moments only, never while waiting for a worker
         self.tickets: set[Ticket] = set()
+        self.closed = False
         self.lanes = [Lane({"arms": arms, "seed": seed + k}) for k in range(count)]
         for lane in self.lanes:
             lane.answer("ready", True, READY_S)
@@ -129,12 +130,15 @@ class Lanes:
                     threading.Thread(target=self.renew, args=(lane,), daemon=True).start()
 
     def renew(self, lane: Lane) -> None:
-        while True:
+        while not self.closed:
             self.say("a search worker is started again")
             lane.kill()
             lane.proc.wait()
             try:
-                lane.start()
+                with self.guard:  # not between close() and the end of this process
+                    if self.closed:
+                        return
+                    lane.start()
                 lane.answer("ready", True, READY_S)
                 return self.free.put(lane)
             except Exception as e:  # noqa: BLE001 - the other lanes play on
@@ -151,8 +155,10 @@ class Lanes:
                         t.lane.drop(t.n)
 
     def close(self) -> None:
-        for lane in self.lanes:
-            lane.kill()
+        with self.guard:
+            self.closed = True
+            for lane in self.lanes:
+                lane.kill()
 
 
 class Arm:

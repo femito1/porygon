@@ -5,6 +5,7 @@ Prints the number and the report; no game is played and no choice is looked at."
 import gzip
 import json
 import random
+import signal
 import statistics as st
 import sys
 import time
@@ -12,7 +13,7 @@ from pathlib import Path
 
 from scripts.netv2_ledger.extplayer import SERVER_ONLY
 
-N, BATTLES, PASSES, LIVE_S = 200, 400, 3, 19.0
+N, BATTLES, PASSES, LIVE_S, HANG_S = 200, 400, 3, 19.0, 120  # HANG_S: a search that takes longer hangs; it counts as failed
 
 
 def requests(path, name):
@@ -74,15 +75,24 @@ def measure(path, arms, small, big, out):
 
     failed = []
 
+    def hangs(*_):
+        raise TimeoutError(f"no answer in {HANG_S} s")
+    signal.signal(signal.SIGALRM, hangs)
+
     def one(arm, worlds, i):
         x = s[arm]
         x.worlds = x.chunk = worlds
         x.n = i  # the same drawn teams in every pass
         searched, t = x.stats["searched"] + x.stats["fallbacks"], time.monotonic()
         try:
+            signal.setitimer(signal.ITIMER_REAL, HANG_S, 5)  # again every 5 s: the search tidies up through the same host
             x.decide(todo[i]["stream"], todo[i]["focal"], name)
+            signal.setitimer(signal.ITIMER_REAL, 0)
         except Exception as e:  # noqa: BLE001 - the live bot starts a new host too
+            signal.setitimer(signal.ITIMER_REAL, 0)
             failed.append(f"{arm} {worlds} request {i}: {e!r}"[:200])
+            if len(failed) > 6:
+                sys.exit(f"{len(failed)} failed searches: {failed}")
             x.proc.kill()
             x.start()
         return time.monotonic() - t, x.stats["searched"] + x.stats["fallbacks"] - searched

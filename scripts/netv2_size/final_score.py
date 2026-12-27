@@ -53,7 +53,7 @@ m, h = both(d)
 gained = sum(sum(x) for x in d.values())  # pairs; exact, their scores are quarters (the mean of means in floating point made +1.50 an OPEN: found by Codex)
 verdict = "BIGGER (first step)" if 100 * gained >= 1.5 * sum(len(x) for x in d.values()) and m - h > 0 else "STAY" if m + h < 1 else "OPEN"
 if verdict.startswith("BIGGER") and not equal.startswith("EQUAL TIME"):
-    verdict += ", but the training times differ by more than 5%: does not count if big had more"
+    verdict = "OPEN (would be BIGGER, but the training times differ by more than 5%: it does not count if big had more, a person looks at the line above)"
 print(f"big minus small: {m:+.2f} [{m - h:+.2f}, {m + h:+.2f}] (95%)  ", "  ".join(f"{f}: {100 * st.mean(d[f]):+.2f} +-{196 * st.stdev(d[f]) / math.sqrt(len(d[f])):.2f}" for f in FOES), "  ->", verdict)
 for half, name in ((0, "old seeds"), (1, "new seeds")):  # no rule
     x, y = both(minus("big", "small", lambda k: k[0] == half))  # noqa: B023

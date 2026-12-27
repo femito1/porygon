@@ -148,3 +148,32 @@ def test_stuck_and_busy(make):
     for t in threads:
         t.join()
     assert out["e"][0] == out["f"][0] == "move 1"
+
+
+def test_no_worker_is_started_again_after_the_end(make):
+    pool, arm = make(2)
+    out, threads = together(arm, a=(2, 3))
+    procs = [lane.proc for lane in pool.lanes]
+    pool.close()
+    for t in threads:
+        t.join()
+    time.sleep(.5)
+    assert "ended" in out["a"][0] and [lane.proc for lane in pool.lanes] == procs and all(p.poll() is not None for p in procs)
+
+
+def test_the_gate():
+    from copy import deepcopy
+
+    from scripts.pkmnbot.lanes_gate import BAD, gate
+    arm = {"answers": 1200, "searched": 700, "fallbacks": 0, "cut_short": 0, "crashes": 0, "cut_%": 0.0, "p95": 3.0, "p99": 4.0, "max": 6.0}
+    one = {"complete": True, "at_once": 1, "drops": 0, "bad": dict.fromkeys(BAD, 0), "arms": {"live": dict(arm), "sight": dict(arm)}}
+    many = {**deepcopy(one), "at_once": 5}
+    assert gate(one, many, 5) == []
+
+    def wrong(change):
+        m = deepcopy(many)
+        change(m)
+        return gate(one, m, 5)
+    for change in (lambda m: m["bad"].update(no_rqid=1), lambda m: m["bad"].update(after_end=1), lambda m: m.update(at_once=1), lambda m: m.update(bad={}), lambda m: m["arms"].pop("sight"),
+                   lambda m: m["arms"]["live"].update({"cut_%": .504}), lambda m: m["arms"]["live"].update(max=31.0), lambda m: m["arms"]["sight"].update(p95=4.5), lambda m: m["arms"]["live"].update(answers=999)):
+        assert wrong(change)
