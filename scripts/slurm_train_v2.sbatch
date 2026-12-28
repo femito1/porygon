@@ -37,6 +37,19 @@
 #SBATCH --requeue
 set -euo pipefail
 ROOT=$SLURM_SUBMIT_DIR; cd "$ROOT"
+# A full shared disk must not end the job (2026-12-28: a successor died at its first refused echo, with it the start that was planned for it). What the script and its programs say goes through log_pipe.py, which
+# keeps it in memory until the disk takes it; and wait_for_room lets nothing that has to be written begin before the disk takes a file.
+LOG_PIPE=${LOG_PIPE:-/homes/$USER/porygon-runs/bin/log_pipe.py}
+if [ -f "$LOG_PIPE" ]; then
+  exec > >("${PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}" "$LOG_PIPE" "$ROOT/logs/slurm-$SLURM_JOB_ID.out" || cat > /dev/null) 2>&1
+fi
+wait_for_room() {
+  local t="$ROOT/logs/.room-$SLURM_JOB_ID" n=0
+  until head -c "${ROOM:-4194304}" /dev/zero > "$t" 2>/dev/null && [ "$(stat -c %s "$t" 2>/dev/null)" = "${ROOM:-4194304}" ]; do
+    rm -f "$t" || true; [ $((n++ % 30)) != 0 ] || echo "$(date -u +%T) the shared disk is full: waiting"; sleep "${ROOM_WAIT:-60}"
+  done
+  rm -f "$t" || true
+}
 RUN_NAME=${1:?usage: sbatch scripts/slurm_train_v2.sbatch RUN_NAME [porygon.v2.train args]}; shift
 case $RUN_NAME in */*|.*|"") echo "bad RUN_NAME '$RUN_NAME'" >&2; exit 2;; esac
 # The node-local run dir is known before netv2.env is first sourced, so a fresh job (requeue / successor) runs the
@@ -125,11 +138,12 @@ trap stop_servers EXIT
 scripts/start_servers.sh "$N_SERVERS" "$BASE"
 
 # --- run directories ---
-RUNS=$ROOT/runs/$RUN_NAME; mkdir -p "$RUNS/pool"
+wait_for_room
+RUNS=$ROOT/runs/$RUN_NAME; until mkdir -p "$RUNS/pool"; do sleep "${ROOM_WAIT:-60}"; done
 LATEST=$(ls -t "$RUNS"/*/checkpoints/*.pt "$RUNS"/*/final_model.pt 2>/dev/null | head -1 || true)
 LATEST=${LATEST:-${RESUME:-}}
-JOB_DIR=$RUNS/$(date +%Y%m%d-%H%M%S)-$SLURM_JOB_ID; mkdir -p "$JOB_DIR"
-[ -f "$RUNS/chain_left" ] || echo "${CHAIN:-0}" > "$RUNS/chain_left"
+JOB_DIR=$RUNS/$(date +%Y%m%d-%H%M%S)-$SLURM_JOB_ID; until mkdir -p "$JOB_DIR"; do sleep "${ROOM_WAIT:-60}"; done
+[ -f "$RUNS/chain_left" ] || echo "${CHAIN:-0}" > "$RUNS/chain_left" || true
 if [ -n "${POOL_SEED:-}" ] && [ -z "$(ls -A "$RUNS/pool" 2>/dev/null || true)" ]; then
   cp -al "$POOL_SEED"/*.pt "$RUNS/pool"/ 2>/dev/null || cp -p "$POOL_SEED"/*.pt "$RUNS/pool"/ || true
 fi
