@@ -58,7 +58,8 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
 - **COUNTER:** the search also considers that the opponent may Terastallize (`scripts/netv2_counter/PREREG.md`).
 
 ## Roadmap
-1. Put online only what wins with search. Next: several battles at once, so that trials on pkmn.bot take less time.
+1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of
+   95 against a stand-in for the arena; five at once is too slow), so that trials on pkmn.bot can take less time.
 2. DIVERSITY's trend: does its small gain grow with longer training? Only then is a mix of opponents worth computing.
 3. Network size: the network is small next to the arena's leaders; the size test (above) decides whether to grow it.
 4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
