@@ -33,3 +33,11 @@ def test_a_broken_card_without_successor_submits_one(tmp_path): r, l = card(tmp_
 def test_broken_code_is_no_broken_card(tmp_path): r, l = card(tmp_path, 1, 0, ''); assert r.returncode == 1 and l == '' and 'does not load' in r.stderr
 def test_too_few_processes(tmp_path):
     r = sh(cut('P=$(ulimit -Su)', 'if ! "$PY"').replace('$(ulimit -Su)', '100') + 'echo TRAINS'); assert r.returncode == 3 and 'TRAINS' not in r.stdout
+def test_old_opponents_are_linked_not_copied_again(tmp_path):
+    R, L = tmp_path / 'runs', tmp_path / 'local'; J = R / '20261228-2'
+    for i in range(3): w(R / f'20261227-1/G9q/pool/{i}.pt', b'old%d' % i, 1000 + i); w(L / f'run/G9q/pool/{i}.pt', b'old%d' % i, 1000 + i)
+    w(L / 'run/G9q/pool/9.pt', b'new', 5000); w(L / 'run/stdout.log', b'a', 6000); w(R / '20261227-1/stdout.log', b'b', 6000 - 1); (L / 'pool').mkdir()
+    r = sh(f'RUNS={R} LOCAL={L} JOB_DIR={J}\n' + cut('LINKS=();', '# "|| true": when') + 'mirror; echo rc $?; echo more >> $LOCAL/run/stdout.log; mirror; echo rc $?'); assert r.stdout.count('rc 0') == 2, r.stderr
+    assert all((J / f'G9q/pool/{i}.pt').samefile(R / f'20261227-1/G9q/pool/{i}.pt') for i in range(3)) and (J / 'G9q/pool/9.pt').read_bytes() == b'new'
+    assert (J / 'stdout.log').read_text() == 'amore\n' and (R / '20261227-1/stdout.log').read_text() == 'b'  # a file that goes on is never written into the old folder
+    first = sh(f'RUNS={tmp_path}/none LOCAL={L} JOB_DIR={tmp_path}/none/1\n' + cut('LINKS=();', '# "|| true": when') + 'mirror; echo rc $?'); assert 'rc 0' in first.stdout, first.stderr

@@ -163,8 +163,10 @@ export TORCHINDUCTOR_CACHE_DIR=$LOCAL/inductor
 prune() {  # the checkpoints of the run and of its lineage (run/G9q/...): all but the two newest leave this machine's memory, each only once its copy on the shared disk reads the same
   local d f; for d in "$LOCAL"/run/checkpoints "$LOCAL"/run/*/checkpoints; do [ -d "$d" ] || continue
     { ls -t "$d"/*.pt 2>/dev/null || true; } | tail -n +3 | while read -r f; do cmp -s "$f" "$JOB_DIR/${f#"$LOCAL"/run/}" && rm -f "$f" || true; done; done; return 0; }
+# old opponents that the run's last folders already hold (same name, size and time) become links there instead of a new copy: each job used to put the whole history, 39 GB, on the shared disk once more (2026-12-28)
+LINKS=(); while read -r d; do [ -z "$d" ] || [ "$d" -ef "$JOB_DIR" ] || LINKS+=(--link-dest="${d%/}"); done < <(ls -dt "$RUNS"/[0-9]*/ 2>/dev/null | head -n 6 || true)
 mirror() {  # status = the rsyncs'
-  mkdir -p "$JOB_DIR" "$RUNS/pool" && rsync -a --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
+  mkdir -p "$JOB_DIR" "$RUNS/pool" && rsync -a ${LINKS[@]+"${LINKS[@]}"} --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
 }
 # "|| true": when the shared disk is over quota, writing to this log fails too and set -e would end the loop (2026-12-14)
 ( while sleep 600; do mirror && prune || echo "$(date -u +%T) mirror FAILED" >&2 || true; done ) &
