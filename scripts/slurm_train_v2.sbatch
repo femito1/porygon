@@ -33,28 +33,23 @@
 #SBATCH --cpus-per-task=30
 #SBATCH --mem=96G
 #SBATCH --time=72:00:00
-#SBATCH --output=logs/slurm-%j.out
+#SBATCH --output=/homes/%u/porygon-runs/logs/slurm-%j.out
 #SBATCH --requeue
 set -euo pipefail
 ROOT=$SLURM_SUBMIT_DIR; cd "$ROOT"
 # A full shared disk must not end the job (2026-12-28: a successor died at its first refused echo, with it the start that was planned for it). What the script and its programs say goes through log_pipe.py, which
-# keeps it in memory until the disk takes it; and wait_for_room lets nothing that has to be written begin before the disk takes a file.
+# keeps it in memory until the disk takes it. The output file is on the home disk: a job whose output file cannot be created is dead in a second (0:53, the same day). The run's folder there is made as soon as it can be.
+LOGS=/homes/$USER/porygon-runs/logs; [ -d "$LOGS" ] || LOGS=$ROOT/logs
 LOG_PIPE=${LOG_PIPE:-/homes/$USER/porygon-runs/bin/log_pipe.py}
 if [ -f "$LOG_PIPE" ]; then
-  exec > >("${PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}" "$LOG_PIPE" "$ROOT/logs/slurm-$SLURM_JOB_ID.out" || cat > /dev/null) 2>&1
+  exec > >("${PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}" "$LOG_PIPE" "$LOGS/slurm-$SLURM_JOB_ID.out" || cat > /dev/null) 2>&1
 fi
-wait_for_room() {
-  local t="$ROOT/logs/.room-$SLURM_JOB_ID" n=0
-  until head -c "${ROOM:-4194304}" /dev/zero > "$t" 2>/dev/null && [ "$(stat -c %s "$t" 2>/dev/null)" = "${ROOM:-4194304}" ]; do
-    rm -f "$t" || true; [ $((n++ % 30)) != 0 ] || echo "$(date -u +%T) the shared disk is full: waiting"; sleep "${ROOM_WAIT:-60}"
-  done
-  rm -f "$t" || true
-}
 RUN_NAME=${1:?usage: sbatch scripts/slurm_train_v2.sbatch RUN_NAME [porygon.v2.train args]}; shift
 case $RUN_NAME in */*|.*|"") echo "bad RUN_NAME '$RUN_NAME'" >&2; exit 2;; esac
 # The node-local run dir is known before netv2.env is first sourced, so a fresh job (requeue / successor) runs the
 # lineage logic there at its first launch (it used to see no LOCAL: no lineage dirs, a stale resume file, empty pool).
 LOCAL=${TMPDIR:-/tmp}/ws-netv2-$SLURM_JOB_ID; mkdir -p "$LOCAL/run" "$LOCAL/pool"
+export LOCAL_RESTART=1  # this script also looks for the restart flag in $LOCAL, where a full shared disk cannot refuse it
 [ -f netv2.env ] && source netv2.env
 PY=${PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}
 # a resubmission asks for this job's own resources (a bare sbatch got the #SBATCH defaults: a30, 30 CPUs, 96G)
@@ -138,11 +133,10 @@ trap stop_servers EXIT
 scripts/start_servers.sh "$N_SERVERS" "$BASE"
 
 # --- run directories ---
-wait_for_room
-RUNS=$ROOT/runs/$RUN_NAME; until mkdir -p "$RUNS/pool"; do sleep "${ROOM_WAIT:-60}"; done
+RUNS=$ROOT/runs/$RUN_NAME; mkdir -p "$RUNS/pool" || true
 LATEST=$(ls -t "$RUNS"/*/checkpoints/*.pt "$RUNS"/*/final_model.pt 2>/dev/null | head -1 || true)
 LATEST=${LATEST:-${RESUME:-}}
-JOB_DIR=$RUNS/$(date +%Y%m%d-%H%M%S)-$SLURM_JOB_ID; until mkdir -p "$JOB_DIR"; do sleep "${ROOM_WAIT:-60}"; done
+JOB_DIR=$RUNS/$(date +%Y%m%d-%H%M%S)-$SLURM_JOB_ID; mkdir -p "$JOB_DIR" || true
 [ -f "$RUNS/chain_left" ] || echo "${CHAIN:-0}" > "$RUNS/chain_left" || true
 if [ -n "${POOL_SEED:-}" ] && [ -z "$(ls -A "$RUNS/pool" 2>/dev/null || true)" ]; then
   cp -al "$POOL_SEED"/*.pt "$RUNS/pool"/ 2>/dev/null || cp -p "$POOL_SEED"/*.pt "$RUNS/pool"/ || true
@@ -156,7 +150,7 @@ export TORCHINDUCTOR_CACHE_DIR=$LOCAL/inductor
 ( { ls -t "$RUNS"/pool/*.pt 2>/dev/null || true; } | while read -r f; do
     cp -p "$f" "$LOCAL/pool/.tmp" && mv "$LOCAL/pool/.tmp" "$LOCAL/pool/${f##*/}"; done ) &
 mirror() {  # status = the rsyncs'; pruning the local checkpoints (keep the 2 newest) must not fail it
-  rsync -a --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
+  mkdir -p "$JOB_DIR" "$RUNS/pool" && rsync -a --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
   { ls -t "$LOCAL"/run/checkpoints/*.pt 2>/dev/null || true; } | tail -n +3 | xargs -r rm -f
 }
 # "|| true": when the shared disk is over quota, writing to this log fails too and set -e would end the loop (2026-12-14)
@@ -193,8 +187,8 @@ while true; do
   TRAIN=$!
   RC=0
   while kill -0 "$TRAIN" 2>/dev/null; do wait "$TRAIN" && RC=0 || RC=$?; done
-  if [ "$STOPPED" = 0 ] && [ -f "$RUNS/restart" ] && { [ -f "$LOCAL/run/final_model.pt" ] || ls "$LOCAL"/run/*/final_model.pt > /dev/null 2>&1; }; then
-    rm -f "$RUNS/restart" || true  # over quota, rm fails on closing the log after removing the flag
+  if [ "$STOPPED" = 0 ] && { [ -f "$RUNS/restart" ] || [ -f "$LOCAL/restart" ]; } && { [ -f "$LOCAL/run/final_model.pt" ] || ls "$LOCAL"/run/*/final_model.pt > /dev/null 2>&1; }; then
+    rm -f "$RUNS/restart" "$LOCAL/restart" || true  # over quota, rm fails on closing the log after removing the flag
     [ -f netv2.env ] && source netv2.env
     LATEST=$LOCAL/run/final_model.pt
     [ -f "$LATEST" ] || LATEST=$(ls -t "$LOCAL"/run/*/final_model.pt 2>/dev/null | head -n 1 || true)
