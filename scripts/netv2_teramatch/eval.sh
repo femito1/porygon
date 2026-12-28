@@ -3,6 +3,7 @@
 # In shards with an even number tera is side A, in the others control. A shard counts only if it proves what it is (score.py shard); finished ones are kept, so it can be started again.
 # More than 1% void games: played once more with the second seed. Unequal training time: nothing is played.
 set -uo pipefail; ulimit -Su hard 2>/dev/null
+[ -n "${TM_REHEARSAL:-}${TM_TEST:-}" ] || for v in $(compgen -e TM_); do unset "$v"; done; unset PYTHONOPTIMIZE  # the real run takes no setting from outside; the checks are assertions
 W=${TM_B:-/vol/bitbucket/fr1226/porygon-ws-netv2}; G=/vol/bitbucket/fr1226/gloria; H=${TM_MATCH:-$W/council/p1-tera/h2h}; D=${TM_DIR:-/homes/fr1226/porygon-runs/teramatch}; T=${TM_TREE:-/homes/fr1226/porygon-runs/teramatch/tree}
 PY=${TM_PY:-$G/.venv/bin/python}; NSH=${TM_NSH:-50}; SP=${TM_SP:-400}; PAR=${TM_PAR:-3}; WORKERS=${TM_WORKERS:-3}
 mkdir -p "$D/eval"; cd "$D" || exit 1; exec 8> "$D/eval/lock"; flock -n 8 || { echo "the match already runs"; exit 1; }

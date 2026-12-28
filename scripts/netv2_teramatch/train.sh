@@ -4,11 +4,12 @@
 # Stages of an arm: first (to +32M steps) -> second (control: to +64M; tera: until it has had the same time) -> cd (control: 5M; tera: the same time). Each goes on from its newest regular checkpoint.
 # Everything it keeps is in the home folder (the shared disk fills up); the 2,000 old opponents are only read from the shared disk, through links. Files: STATUS, {control,tera}.pt, {control,tera}/{pool,first,second,cd}/, SECOND, COOL, TIME.
 set -u; ulimit -Su hard 2>/dev/null
+[ -n "${TM_REHEARSAL:-}${TM_TEST:-}" ] || for v in $(compgen -e TM_); do unset "$v"; done; unset PYTHONOPTIMIZE  # the real run takes no setting from outside; the checks are assertions
 B=${TM_B:-/vol/bitbucket/fr1226/porygon-ws-netv2}; D=${TM_DIR:-/homes/fr1226/porygon-runs/teramatch}; T=${TM_TREE:-/homes/fr1226/porygon-runs/teramatch/tree}; I=${TM_INLINE:-$B/runs/g9/INLINE_CMD} ME="bash $T/scripts/netv2_teramatch/train.sh"
 . $B/pkmnbot/common.sh
 PY=${TM_PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}; export PYTHONPATH=$T/src:$T OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 BASE=$B/council/sight-20261220/sight-300.pt BASE_SHA=${TM_SHA:-a99f350ed3659e31} POOL=$B/council/sight-20261220/sight/pool S0=5685054256 SEED=${TM_SEED:-9123100}
-M1=${TM_M1:-32000000} M2=${TM_M2:-64000000} CD=${TM_CD:-5000000} MICRO=${TM_MICRO:-2048} CACHE=${TM_CACHE:-512} CACHE_CPU=${TM_CACHE_CPU:-200} FEW=${TM_FEW:+--few}
+M1=${TM_M1:-32000000} M2=${TM_M2:-64000000} CD=${TM_CD:-5000000} MICRO=${TM_MICRO:-2048} CACHE=${TM_CACHE:-512} CACHE_CPU=${TM_CACHE_CPU:-200} FEW=""; [ "${TM_FEW:-0}" != 1 ] || FEW=--few
 END=${TM_END:-${SLURM_JOB_END_TIME:?}} MARGIN=1800
 HERE=${TM_NEAR:-/tmp}/ws-teramatch-${SLURM_JOB_ID:?}  # what a trainer writes, first: this machine's memory
 ARM="" STAGE="" keeper=""

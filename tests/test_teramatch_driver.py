@@ -100,7 +100,7 @@ class World:
         (self.d / "READY").write_text(self.triple + "\n")
         md5 = lambda f: sh(f"md5sum < {f} | cut -c1-8")  # noqa: E731
         self.env = {**os.environ, "PATH": f"{p / 'bin'}:{os.environ['PATH']}", "TM_B": str(self.cluster), "TM_DIR": str(self.d), "TM_TREE": str(tree), "TM_NEAR": str(p / "near"), "TM_PY": sys.executable, "TM_SHA": self.sha,
-                    "TM_MATCH": str(self.cluster / "council/h2h"), "TM_MD5": md5(self.cluster / "council/h2h/spd_h2h_tera.py"), "TM_MD5_JS": md5(self.cluster / "council/h2h/spd_host.js"), "TM_AGAIN": "1", "TM_FEW": "1",
+                    "TM_MATCH": str(self.cluster / "council/h2h"), "TM_MD5": md5(self.cluster / "council/h2h/spd_h2h_tera.py"), "TM_MD5_JS": md5(self.cluster / "council/h2h/spd_host.js"), "TM_AGAIN": "1", "TM_FEW": "1", "TM_TEST": "1",
                     "TM_NSH": "4", "TM_SP": "200", "MOCK": str(p / "mock"), "TM_M1": "400000", "TM_M2": "800000", "TM_CD": "200000", "TM_CKPT": "120000", "SLURM_JOB_ID": "1", "TM_END": "9999999999"}
         self.inline = self.cluster / "runs/g9/INLINE_CMD"
 
@@ -232,6 +232,44 @@ def test_swapped_shards_are_played_again(w):
         (o / "t").rename(o / f"shard-0001{x}")
     (o / "shard-0002.jsonl").write_text("".join(json.dumps({**json.loads(x), "games": []}) + "\n" for x in (o / "shard-0002.jsonl").read_text().splitlines()))
     assert w.run("eval.sh") == 0 and (w.d / "eval/RESULT.txt").read_text() == first
+
+
+def test_void_games_and_settings_from_outside(w):
+    finished(w)
+    (w.d / "TIME").write_text(budget(w, "end").stdout)
+    assert w.run("eval.sh") == 0
+    f, args = w.d / "eval/9130101/shards/shard-0000.jsonl", [str(w.d / "tera/cd/final.pt"), str(w.d / "control/cd/final.pt"), "9130101", "200"]
+    good = [json.loads(x) for x in f.read_text().splitlines()]
+
+    def accepted(game):
+        other = {"A": 1.0, "tie": 0.5, "B": 0.0}[good[0]["games"][1]["winner"]]
+        r = {**good[0], "games": [game, good[0]["games"][1]], "score": ({"A": 1.0, "tie": 0.5, "B": 0.0}[game["winner"]] + other) / 2}
+        f.write_text("".join(json.dumps(x) + "\n" for x in [r, *good[1:]]))
+        return subprocess.run([sys.executable, str(ROOT / "scripts/netv2_teramatch/score.py"), "shard", str(f), *args], capture_output=True).returncode == 0
+
+    assert accepted({"winner": "tie", "turns": 0, "void": True}) and accepted({"winner": "B", "turns": 3, "void": False})
+    assert not accepted({"winner": "A", "turns": 5, "void": True}) and not accepted({"winner": "tie", "turns": 0, "void": False})
+    for x in ("train.sh", "eval.sh"):  # the line that clears them, as it is
+        line = next(y for y in (ROOT / "scripts/netv2_teramatch" / x).read_text().splitlines() if "compgen" in y)
+        env = {"PATH": os.environ["PATH"], "TM_M1": "1", "TM_FEW": "0", "PYTHONOPTIMIZE": "1"}
+        out = lambda **k: subprocess.run(["bash", "-c", f"set -u\n{line}\necho \"${{TM_M1:-}}${{TM_FEW:-}}${{PYTHONOPTIMIZE:-}}\""], env={**env, **k}, capture_output=True, text=True).stdout.strip()  # noqa: E731
+        assert out() == "" and out(TM_TEST="1") == "10"
+
+
+def test_first_listing_fails(tmp_path, monkeypatch):
+    from porygon.fastenv_v2 import FastCollector as C
+    c = object.__new__(C)
+    c.pool_dir, c.opp_fn, c.opp_fn_many, c.p_frozen, c._snaps, c._frozen, c._snaps_t = tmp_path, len, None, 0.5, [], [], -1e9
+    (tmp_path / "1.pt").touch(), (tmp_path / "frozen").mkdir(), (tmp_path / "frozen/a.pt").touch()
+    real = Path.glob
+    monkeypatch.setattr(Path, "glob", lambda self, x: (_ for _ in ()).throw(OSError("gone")) if self.name == "frozen" else real(self, x))
+    with pytest.raises(OSError):
+        c._list_snapshots()
+    monkeypatch.setattr(Path, "glob", real)
+    assert len(c._list_snapshots()) == len(c._frozen) == 1
+    c._snaps_t = -1e9
+    monkeypatch.setattr(Path, "glob", lambda self, x: (_ for _ in ()).throw(OSError("gone")))
+    assert len(c._list_snapshots()) == len(c._frozen) == 1, "a later failure keeps the earlier lists"
 
 
 def test_verdicts():

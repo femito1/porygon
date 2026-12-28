@@ -21,7 +21,7 @@ def shard(path, tera, control, seed, size):
     assert [r["pair"] for r in recs] == list(range(k * size, (k + 1) * size)), (path.name, "pairs missing or double")
     out, void = [], 0
     for r in recs:
-        assert r["exp"] == meta["exp"] and r["shard"] == k and len(r["games"]) == 2 and all(g["winner"] in ("A", "B", "tie") and g["turns"] > 0 for g in r["games"]), (path.name, "pair", r["pair"])
+        assert r["exp"] == meta["exp"] and r["shard"] == k and len(r["games"]) == 2 and all(g["winner"] == "tie" if g["void"] else g["winner"] in ("A", "B", "tie") and g["turns"] > 0 for g in r["games"]), (path.name, "pair", r["pair"])
         s = sum({"A": 1.0, "tie": 0.5, "B": 0.0}[g["winner"]] for g in r["games"]) / 2
         assert s == r["score"], (path.name, "pair", r["pair"], "score", r["score"], "winners", s)
         out.append(s if k % 2 == 0 else 1 - s)
