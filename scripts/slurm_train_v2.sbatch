@@ -130,7 +130,8 @@ CFG=pokemon-showdown/config/config.js
 if [ -f "$CFG" ] && ! grep -q nofswriting "$CFG"; then rm -f "$CFG"; fi
 stop_servers() { for ((p = BASE; p <= LAST; p++)); do pkill -u "$USER" -f "pokemon-showdown start --skip-build --no-security $p\$" || true; done; }
 trap stop_servers EXIT
-scripts/start_servers.sh "$N_SERVERS" "$BASE"
+S=/homes/$USER/porygon-runs/bin/start_servers.sh; [ -f "$S" ] || S=scripts/start_servers.sh
+SERVERS_ROOT=$ROOT SERVER_LOGS=$LOCAL/servers bash "$S" "$N_SERVERS" "$BASE"
 
 # --- run directories ---
 RUNS=$ROOT/runs/$RUN_NAME; mkdir -p "$RUNS/pool" || true

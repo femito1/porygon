@@ -40,7 +40,8 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   against our own kind of network (+2.67 ± 1.61), not yet against a human-trained one (+0.30 ± 1.58).
   It comes from our own player: giving the same sight to the opponent that the search simulates changes nothing
   (−0.02 [−0.62, +0.58], 12,000 pairs each). **On pkmn.bot it is undecided:** +0.02 [−3.53, +3.58] points over the
-  live network in 3,000 randomised rated battles. By the rule fixed beforehand it plays on.
+  live network in 3,000 randomised rated battles. By the rule fixed beforehand it plays on. Since 28 December the
+  main training goes on with these inputs too (from 6,786M decisions).
 - **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
   gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
   a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
