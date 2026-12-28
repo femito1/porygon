@@ -568,7 +568,7 @@ class DamageFeatures(nn.Module):
         nfz = mn[..., COL["fainted"]].view(B, 2, 6).sum(-1, keepdim=True).expand(B, 2, 6).reshape(B, N_MONS)
         weight = torch.pow(10.0, 3 * mn[..., COL["log_weight"]])
         # defender-only power factors (DK_COL 1..4): low kick / grass knot, hex, knock off, poltergeist
-        dkd = torch.stack([self.lk_v[torch.bucketize(weight, self.lk_b, right=True)], 1 + statused,
+        dkd = torch.stack([self._low_kick(weight), 1 + statused,
                            1.5 - 0.5 * p_noitem, 1 - p_noitem], -1)
         sc = lambda x: x[..., None]  # noqa: E731
         lvl, S5, ab1, typesf, tf_, tt_ = sc(mn[..., COL["level"]] * 100), st5 * M5, Ya[..., :len(AB1)], types.float(), \
@@ -664,6 +664,18 @@ class DamageFeatures(nn.Module):
         return out
 
     # ------------------------------------------------------------------------------------------ Tera, both ways
+
+    # Showdown's steps begin exactly AT these weights and ratios (10 species weigh exactly a limit), and a weight comes back from its logarithm with an error in the last digit: the margin, 38 times smaller than the
+    # distance of the nearest real ratio, puts all 509 species and all their pairs on the right side
+    EDGE = 1 + 1e-5
+
+    def _low_kick(self, weight):
+        """power of Low Kick / Grass Knot against this weight (kg)"""
+        return self.lk_v[torch.bucketize(weight * self.EDGE, self.lk_b, right=True)]
+
+    def _heavy_slam(self, ratio):
+        """power of Heavy Slam / Heat Crash at this ratio of the user's weight to the target's"""
+        return self.hs_v[torch.bucketize(ratio * self.EDGE, self.hs_b, right=True)]
 
     def _tera_masks(self, obs: dict[str, Tensor], t1h: Tensor, tera_flag: Tensor, tera_t: Tensor, ironball: Tensor,
                     nm: int) -> dict[str, Tensor]:
@@ -910,7 +922,7 @@ class DamageFeatures(nn.Module):
         if sim is not None:
             R5 = R5 / (1 - (1 - nmb[..., None]) * sim["breakable"][..., None, None])[..., None].where(self.den_i == 1, 1.0)
         wr = u(a1("weight")) / dpair(d1("weight")).clamp(min=0.1)
-        dk = torch.cat([u(self.hs_v[torch.bucketize(wr, self.hs_b, right=True)]),
+        dk = torch.cat([u(self._heavy_slam(wr)),
                         d("dkd")[:, :, None].expand(B, G, NA, ND, 4)], -1)  # [B,G,NA,ND,5]
         cdk = dk[..., self.combo_dk]
         lvl_a = u(a1("level")).expand(B, G, NA, ND)

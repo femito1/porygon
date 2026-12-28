@@ -224,6 +224,16 @@ def test_synthetic_values(gen):
     assert rain == pytest.approx(3 * sun, rel=1e-3 if gen >= 5 else 0.03)  # gen 4: weather before the "+2"
 
 
+def test_weight_steps():
+    from scripts.netv2_teramatch.weights import weight_errors
+    assert weight_errors() == (0, 0)
+    old, DamageFeatures.EDGE = DamageFeatures.EDGE, 1.0  # what it was until 2026-12-28
+    try:
+        assert min(weight_errors()) > 0, "the margin is what makes the difference"
+    finally:
+        DamageFeatures.EDGE = old
+
+
 def test_tera_and_speed():
     gen = 9
     # tera into the move's type gives STAB in active_tera_vs only
