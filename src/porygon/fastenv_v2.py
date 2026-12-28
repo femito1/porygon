@@ -166,7 +166,8 @@ class FastCollector:
                 self._snaps = sorted(Path(self.pool_dir).glob("*.pt"), key=lambda p: p.stat().st_mtime)
                 self._frozen = sorted((Path(self.pool_dir) / "frozen").glob("*.pt")) if self.p_frozen > 0 else []
             except OSError:  # a snapshot being replaced while listed: keep the previous listing
-                pass
+                if not self._snaps and not self._frozen:  # there is none: every pool battle would be against a bot
+                    raise
             self._snaps_t = time.time()
         return self._snaps
 

@@ -68,7 +68,9 @@ def main():
             (s3, s4), _ = OppStack(pool[1]).logits([pool[1], pool[2]], [two, part])
             got |= {"stacked, new": (s1.to(dev), ref), "stacked, new, second": (s2.to(dev), ref2[:400]), "stacked, old": (s3.to(dev), x["logits"][:400]), "stacked, old, second": (s4.to(dev), x["logits"])}
             for k, (v, r) in got.items():
-                worst[k] = max(worst.get(k, 0.0), float((v - r)[legal[:len(r)]].abs().max()))
+                d = (v - r)[legal[:len(r)]].abs()
+                assert torch.isfinite(d).all(), (k, "numbers that are not finite")
+                worst[k] = max(worst.get(k, 0.0), float(d.max()))
     print("largest difference of legal logits to the plain way: " + ", ".join(f"{k} {v:.1e}" for k, v in worst.items()))
     assert same, "the upgraded network gives other numbers than the old one"
     assert all(n._damage_compiled is not None for n in [*fast.values(), *pool]), "a compiled layer was given up"
