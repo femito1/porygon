@@ -21,11 +21,10 @@ from porygon.v2.spec import INDEX, TYPE_ID
 
 ALL = [t.capitalize() for t in TYPE_ID]  # 18 types and Stellar
 HP_ROOM = 8
-OLD = ("Fur Coat, Body Slam, Mold Breaker",)  # a simplification of the engine since the beginning, the same with and without Tera: Mold Breaker does not cancel a doubled Defense. Shown, not counted.
 
 
-def mon(species, ability="Pressure", item="", level=80, move=None):
-    return dict(species=species, ability=ability, item=item, level=level, move=move)
+def mon(species, ability="Pressure", item="", level=80, move=None, status="", boosts=None):
+    return dict(species=species, ability=ability, item=item, level=level, move=move, status=status, boosts=boosts or {})
 
 
 def fixtures():
@@ -85,6 +84,24 @@ def fixtures():
     fx["Body Press, Choice Band"] = (mon("Bastiodon", item="Choice Band", move="Body Press"), mon("Snorlax"), "", "", ["", "Fighting"], few)
     fx["Foul Play"] = (mon("Mew", move="Foul Play"), mon("Snorlax"), "", "", ["", "Dark"], few)
     fx["Psyshock"] = (mon("Mew", move="Psyshock"), mon("Snorlax"), "", "", ["", "Fighting"], few)
+    # what Codex's review found (docs/council/astra-20261227/TERA-MATCHUPS-REVIEW.md)
+    blast = ["", "Flying", "Fire", "Stellar"]
+    for nm, a in (("burned", dict(status="brn")), ("Choice Specs", dict(item="Choice Specs")), ("Choice Band", dict(item="Choice Band")), ("Special Attack up", dict(boosts={"spa": 2})), ("Attack down", dict(boosts={"atk": -1})),
+                  ("Huge Power", dict(ability="Huge Power"))):
+        fx[f"Tera Blast, {nm}"] = (mon("Dragonite", move="Tera Blast", **a), mon("Blissey"), "", "", blast, few)
+        fx[f"Tera Blast, {nm}, Mew"] = (mon("Mew", move="Tera Blast", **a), mon("Snorlax"), "", "", blast, few)
+    fx["Photon Geyser, Choice Band"] = (mon("Mew", item="Choice Band", move="Photon Geyser", boosts={"spa": 1}), mon("Snorlax"), "", "", ["", "Psychic"], few)
+    for m in ("Earthquake", "Bulldoze"):
+        for an in ("Sand Rush", "Mold Breaker"):
+            for d, dab in (("Heatran", "Flash Fire"), ("Corviknight", "Pressure"), ("Rotom-Heat", "Levitate")):
+                fx[f"grassyterrain, {m}, {an}, {d}"] = (mon("Excadrill", an, move=m), mon(d, dab), "", "grassyterrain", ["", "Ground", "Stellar"], fly)
+    fx["mistyterrain, Mold Breaker on Levitate"] = (mon("Haxorus", "Mold Breaker", move="Dragon Claw"), mon("Rotom-Heat", "Levitate"), "", "mistyterrain", ["", "Dragon", "Stellar"], fly)
+    for an in ("Sand Rush", "Mold Breaker"):
+        fx[f"Fur Coat, Persian, {an}"] = (mon("Excadrill", an, move="Earthquake"), mon("Persian-Alola", "Fur Coat"), "", "", ["", "Ground"], ["", "Poison", "Flying", "Steel"])
+        fx[f"Fur Coat, Persian, special, {an}"] = (mon("Excadrill", an, move="Flash Cannon"), mon("Persian-Alola", "Fur Coat"), "", "", ["", "Steel"], ["", "Poison", "Fairy"])
+        fx[f"Marvel Scale, {an}"] = (mon("Excadrill", an, move="Earthquake"), mon("Milotic", "Marvel Scale", status="brn"), "", "", ["", "Ground"], ["", "Poison", "Flying", "Steel"])
+        fx[f"Tablets of Ruin, {an}"] = (mon("Excadrill", an, move="Iron Head"), mon("Wo-Chien", "Tablets of Ruin"), "", "", ["", "Steel"], ["", "Fairy", "Water"])
+        fx[f"Vessel of Ruin, {an}"] = (mon("Excadrill", an, move="Flash Cannon"), mon("Ting-Lu", "Vessel of Ruin"), "", "", ["", "Steel"], ["", "Fairy", "Water"])
     fx["Expert Belt"] = (mon("Mew", item="Expert Belt", move="Ice Beam"), mon("Snorlax"), "", "", ["", "Ice"], ["", "Dragon", "Steel", "Flying"])
     fx["Tinted Lens"] = (mon("Mew", "Tinted Lens", move="Ice Beam"), mon("Snorlax"), "", "", ["", "Ice"], ["", "Dragon", "Steel", "Fire"])
     fx["Wonder Guard"] = (mon("Mew", move="Ice Beam"), mon("Shedinja", "Wonder Guard"), "", "", ["", "Ice"], ["", "Dragon", "Steel"])
@@ -118,6 +135,10 @@ def observation(atk, dfn, ia, id_, weather, terrain, a_now, a_tera, d_tera, hp, 
         n[COL["present"]] = n[COL["active"]] = n[COL["revealed"]] = 1
         n[COL["mine"]], n[COL["level"]], n[COL["log_weight"]] = float(i == 0), m["level"] / 100, np.log10(inf["weight"]) / 3
         o["stats"][i] = inf["stats"]
+        if m["status"]:
+            n[COL["status_" + m["status"]]] = 1
+        for k, st in enumerate(("atk", "def", "spa", "spd", "spe")):
+            o["boosts"][i, k] = m["boosts"].get(st, 0)
         o["hp"][i] = [inf["stats"][0] if i == ia or hp is None else hp, inf["stats"][0]]
         n[COL["hp_frac"]] = o["hp"][i][0] / o["hp"][i][1]
         o["ability"][i, 0], o["ability_p"][i, 0] = INDEX["abilities"][key(m["ability"])], 1
@@ -197,8 +218,6 @@ def main():
         rows.setdefault((name, "ours" if ours else "theirs"), []).append((err, err / max(sim, 1e-9) if sim else 0.0, kerr, exact, rolls.max() == 0))
         if not ok:
             bad.append(dict(fixture=name, ours=ours, attacker_tera=x, defender_tera=y, hp=hp, mode=mode, damage=round(float(dmg), 2), simulator=round(float(sim), 2), ko=round(float(z[1]), 4), simulator_ko=round(float(ko), 4)))
-    known, bad = [b for b in bad if b["fixture"] in OLD], [b for b in bad if b["fixture"] not in OLD]
-    skipped, rows = {k: v for k, v in rows.items() if k[0] in OLD}, {k: v for k, v in rows.items() if k[0] not in OLD}
     n = sum(len(v) for v in rows.values())
     every = np.array([(e, r, k, x, i) for v in rows.values() for e, r, k, x, i in v], float)
     print(f"{len(cells)} simulated cells ({16 * len(cells)} battles), {n} comparisons; {int(every[:, 4].sum())} of them immune; mean damage error {every[:, 0].mean():.2f} HP, largest {every[:, 0].max():.2f} HP; "
@@ -207,12 +226,11 @@ def main():
         v = np.array(v, float)
         if any(b["fixture"] == name for b in bad):
             print(f"  {name} ({side}): {len(v)} comparisons, largest error {v[:, 0].max():.2f} HP ({100 * v[:, 1].max():.1f}%), P(KO) {16 * v[:, 2].max():.2f}/16")
-    print(f"not counted, old simplification without a connection to Tera: {', '.join(OLD)}: {len(known)} of {sum(len(v) for v in skipped.values())} comparisons outside the tolerance")
     print(f"NOT ACCEPTED: {len(bad)}" if bad else "ACCEPTED: every comparison within its tolerance")
     for b in bad[:40]:
         print("  ", b)
     if a.out:
-        json.dump({"cells": len(cells), "comparisons": n, "bad": bad, "known": len(known), "fixtures": {f"{k[0]} ({k[1]})": [len(v), max(x[0] for x in v), max(x[2] for x in v)] for k, v in rows.items()}}, open(a.out, "w"), indent=1)
+        json.dump({"cells": len(cells), "comparisons": n, "bad": bad, "fixtures": {f"{k[0]} ({k[1]})": [len(v), max(x[0] for x in v), max(x[2] for x in v)] for k, v in rows.items()}}, open(a.out, "w"), indent=1)
     sys.exit(bool(bad))
 
 

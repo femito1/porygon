@@ -473,6 +473,13 @@ class DamageFeatures(nn.Module):
         buf("mcat_i", np.array([0, 1, 1, 0, 0], np.int64))  # screen / ice scales factor: phys 0, spec 1
         r = np.arange(4096)[:, None] * np.arange(85, 101) // 100
         buf("roll_mean", r.mean(1).astype(np.float32))  # mean of the 16 rolls, each rounded down, by the damage before the roll
+        # for `_calc(sim=...)`: moves that Grassy Terrain halves; species that change form when they Terastallize
+        quake = np.zeros(VOCAB_SIZES["moves"], np.float32)
+        quake[[INDEX["moves"][n] for n in ("earthquake", "bulldoze", "magnitude") if n in INDEX["moves"]]] = 1
+        buf("quake", quake)
+        form = np.zeros(VOCAB_SIZES["species"], bool)
+        form[[i for n, i in INDEX["species"].items() if n.startswith(("ogerpon", "terapagos"))]] = True
+        buf("form", form)
         self.par_mult = 0.5 if gen >= 7 else 0.25
         buf("opp_i", np.array(list(range(6, 12)) + list(range(6)), np.int64))
 
@@ -642,14 +649,17 @@ class DamageFeatures(nn.Module):
         pair = torch.stack([bfull, bfull.transpose(1, 2), sfull], -1)
         out = {"move_vs": move_vs, "active_tera_vs": tera_vs, "speed": speed, "pair": pair}
         if self.tera_matchups:
-            air = (1 - ab("levitate")) * (1 - it("airballoon")) * (1 - eff["magnetrise"])
+            up = (1 - it("airballoon")) * (1 - eff["magnetrise"])
+            air = torch.stack([(1 - ab("levitate")) * up, up], -1)  # not lifted by anything but its type; the same for a Mold Breaker
+            has = lambda n: ((obs["ability"] == INDEX["abilities"][n]) * obs["ability_p"].float()).sum(-1)  # noqa: E731
+            breakable = (has("furcoat") + 0.5 * statused * has("marvelscale")) / ab5[..., 1]  # share of the Defense's ability part
             # what multiplies the base power itself (the 60 minimum of Tera comes after it), by type and for all moves
             power = torch.log1p(Yi[..., O_ITB:O_ITB + 20]) + (ab("sandforce") * fcol("sand")[:, None])[
                 ..., None] * torch.log1p(self.v_sandforce) + eff["charge"][..., None] * self.e_logv[1] \
                 + torch.log1p(0.2 * sc(it("stab_item")) * t1h * self.no_typeless)
             masks = torch.log1p(0.1 * nfz.clamp(max=5) * ab("supremeoverlord"))
             out["tera_matchups"] = self._tera_matchups(obs, MA, MD, offA, offD, nm, Fv, t1h, tera_flag, tera_t, air,
-                                                       it("ironball"), grounded, power, masks, st5,
+                                                       it("ironball"), grounded, power, masks, st5, breakable,
                                                        fn @ self.f_wb + t_["normal"], accw, _log(1 + fn @ self.f_Wv))
         return out
 
@@ -664,6 +674,7 @@ class DamageFeatures(nn.Module):
         take = lambda x: x.gather(1, idx.view(-1, 2, *[1] * (x.dim() - 2)).expand(-1, 2, *x.shape[2:]))  # noqa: E731
         f = lambda n: fn[:, FCOL[n]] > 0  # noqa: E731
         now = take(torch.where(tera_flag > 0, tera_t, torch.zeros_like(tera_t)))  # [B,2] current Tera type, 0 = none
+        form = take(self.form[obs["species"].long()])  # Ogerpon, Terapagos: a Tera changes more than the types, not modelled
         own_t = take(tera_t)[:, 0]
         post = take(obs["tera_p"].float())[:, 1].clamp(min=0)
         post = torch.cat([torch.zeros_like(post[:, :1]), post[:, 1:]], 1)
@@ -680,23 +691,24 @@ class DamageFeatures(nn.Module):
             "no_gravity": ~f("gravity"),
             "own_tera": f("can_tera") & ~f("used_tera") & (now[:, 0] == 0) & (own_t > 0),
             "opp_tera": ~f("opp_used_tera") & (now[:, 1] == 0),
-            "opp_types": (n_types > 0) & (n_types <= MAX_TERA),
+            "opp_types": (n_types > 0) & (n_types <= MAX_TERA), "own_form": ~form[:, 0], "opp_form": ~form[:, 1],
             "own_no_ironball": ~ib[:, 0], "opp_no_ironball": ~ib[:, 1],
             "own_not_stellar": now[:, 0] != t_["stellar"], "opp_not_stellar": now[:, 1] != t_["stellar"],
             "threat": threat.sum(1) > 0,
         }
         both = m["position"] & m["no_gravity"]
         filled = mv[:, 0, :4] > 0
-        tera_row = legal[:, 22:26] & filled & m["own_tera"][:, None]
+        tera_row = legal[:, 22:26] & filled & (m["own_tera"] & m["own_form"])[:, None]
         m["incoming"] = tera_row & (both & m["own_no_ironball"] & m["opp_not_stellar"] & m["threat"])[:, None]
-        outgoing = (both & m["opp_no_ironball"] & m["opp_tera"] & m["opp_types"])[:, None] & damaging[:, 0, :4]
+        outgoing = (both & m["opp_no_ironball"] & m["opp_tera"] & m["opp_types"] & m["opp_form"])[:, None] \
+            & damaging[:, 0, :4]
         m["outgoing"] = torch.cat([outgoing & legal[:, 6:10] & filled & m["own_not_stellar"][:, None],
                                    outgoing & tera_row], 1)  # [B,8]
         return m | {"idx": idx, "now": now, "own_type": own_t, "post": post, "threat_p": threat, "n_types": n_types}
 
     def _tera_matchups(self, obs: dict[str, Tensor], MA: Tensor, MD: Tensor, offA: dict, offD: dict, nm: int, Fv: Tensor,
                        t1h: Tensor, tera_flag: Tensor, tera_t: Tensor, air: Tensor, ironball: Tensor, grounded: Tensor,
-                       power: Tensor, power_all: Tensor, st5: Tensor, wb_type: Tensor, accw: Tensor,
+                       power: Tensor, power_all: Tensor, st5: Tensor, breakable: Tensor, wb_type: Tensor, accw: Tensor,
                        lweather: Tensor) -> Tensor:
         """[B, 8, 16] for our active's moves 0-3 and the same moves with Terastallization; z = (min(expected damage /
         current HP, 2) / 2, P(KO)), both given that the move hits (docs/council/astra-20261227/TERA-MATCHUPS-SPEC.md):
@@ -727,7 +739,8 @@ class DamageFeatures(nn.Module):
         wx = lambda e: 1 + snow * e[..., t_["ice"], None] * self.snow_v + sand * e[..., t_["rock"], None] * self.sand_v  # noqa: E731
         stat = wx(eff) / wx(base)  # [B,2,10,5] on the packed S5, which has the bonus of the original types
         up = 1 - eff[..., t_["flying"]].clamp(max=1)
-        ground = torch.maximum(up * take(air)[..., None], take(ironball)[..., None])  # gravity: no features at all
+        touch = torch.maximum(up[..., None] * take(air)[:, :, None], take(ironball)[..., None, None])  # [B,2,10,2]: on the
+        ground = touch[..., 0]  # ground, and the same when Levitate is ignored; gravity: no features at all
         terr = Fv[:, [self.FC["eterr"], self.FC["gterr"], self.FC["pterr"]]] @ self.e_logv[2:5]
         flag, S = (types > 0).float()[..., None], (B, 2, 1 + MAX_TERA)
 
@@ -751,9 +764,10 @@ class DamageFeatures(nn.Module):
         fluffy = MD[..., offD["ab1"]][..., A1["fluffy"], None] * Fn.one_hot(torch.tensor(t_["fire"], device=dev), 20)
         dt = MD[..., offD["dt"]] - fluffy
         D = states(MD, offD, {"grounded": torch.zeros_like, "dt": lambda x: take(fluffy)[:, :, None].expand_as(x)}).flip(1)
-        sim = {"power": take(power)[:, :, None] + ground[:, :, :2, None] * (terr + X13 * (terr > 0)).view(B, 1, 1, 20),
+        raw = torch.floor(raw * A[..., offA["bm5"]])  # Tera Blast, Photon Geyser: the higher of these, without modifiers
+        sim = {"physical": raw[..., 0] > raw[..., 2], "breakable": take(breakable).flip(1), "touch": touch.flip(1),
+               "power": take(power)[:, :, None] + ground[:, :, :2, None] * (terr + X13 * (terr > 0)).view(B, 1, 1, 20),
                "power_all": take(power_all)[:, :, None, None],
-               "misty": Fv[:, self.FC["mterr"]].view(B, 1, 1) * ground.flip(1),
                "resist": torch.log1p(take(dt)).flip(1)[:, :, None].expand(-1, -1, 1 + MAX_TERA, -1)}
         k0 = A.shape[-1] - 2 * nm
         _, f1, ko, _ = self._calc(A, D, A[..., k0:k0 + nm].long(), A[..., k0 + nm:], offA, offD, Fv, wb_type,
@@ -782,10 +796,12 @@ class DamageFeatures(nn.Module):
         mv / mt_obs [B,G,NA,NM] move ids / observed move types, Fv [B,15] field flags, wb_type [B] weather ball
         type, screens [B,G,3] on the defenders' side, accw [B,3,2] accuracy (mult, add) by kind, lweather [B,20]
         log weather multiplier by type. -> (f0, f1, P(KO), f3), each [B,G,ND,NA,NM].
-        `sim` (the Tera matchups only; without it nothing changes): three rules as the simulator has them. (1) The
+        `sim` (the Tera matchups only; without it nothing changes): rules as the simulator has them. (1) The
         power of a move is a whole number, and a Terastallized mon's move of its Tera type (Stellar: of any type) has at least 60 power, after everything that
-        multiplies the power: `power` [B,G,NA,20] by type and `power_all` [B,G,NA,1], logs, `misty` [B,G,ND] = Misty Terrain under
-        the defender. The defender's Thick Fat and the like, `resist` [B,G,ND,20], act on the attack. (2) Damage before the random roll is a whole number and (3) so is the rolled one, before STAB, and for
+        multiplies the power: `power` [B,G,NA,20] by type and `power_all` [B,G,NA,1], logs, and the terrain under
+        the defender, `touch` [B,G,ND,2] (on the ground; the same if Levitate is ignored): Misty halves Dragon moves,
+        Grassy halves Earthquake. The defender's Thick Fat and the like, `resist` [B,G,ND,20], act on the attack; Mold
+        Breaker cancels Fur Coat (`breakable` [B,G]); `physical` [B,G,NA] decides Tera Blast's category. (2) Damage before the random roll is a whole number and (3) so is the rolled one, before STAB, and for
         P(KO) that after STAB (moves that hit once; not fixed damage)."""
         gen = self.gen
         B, G, NA, NM = mv.shape
@@ -818,6 +834,8 @@ class DamageFeatures(nn.Module):
         tcol = torch.where(c("tcol_ovr") > 0, c("tcol_ovr"), mtype).long()
         eff_a = a("eff_a")
         pb = (eff_a[..., 0] > eff_a[..., 2]).float()  # physical attack higher (tera blast, photon geyser)
+        if sim is not None:
+            pb = sim["physical"].float()
         cat0 = c("category")
         flip = torch.gather(torch.stack([torch.zeros_like(tera), tera, torch.ones_like(tera)], -1), -1,
                             c("cfid").long())
@@ -889,6 +907,8 @@ class DamageFeatures(nn.Module):
         ice = 1 - 0.5 * dpair(ad_("icescales")) * u(nmb)
         mcat = torch.stack([mcat[..., 0].expand(B, G, NA, ND), mcat[..., 1] * ice], -1)
         R5 = num / den * mcat[..., self.mcat_i]  # [B,G,NA,ND,5]
+        if sim is not None:
+            R5 = R5 / (1 - (1 - nmb[..., None]) * sim["breakable"][..., None, None])[..., None].where(self.den_i == 1, 1.0)
         wr = u(a1("weight")) / dpair(d1("weight")).clamp(min=0.1)
         dk = torch.cat([u(self.hs_v[torch.bucketize(wr, self.hs_b, right=True)]),
                         d("dkd")[:, :, None].expand(B, G, NA, ND, 4)], -1)  # [B,G,NA,ND,5]
@@ -962,7 +982,11 @@ class DamageFeatures(nn.Module):
                    ).sum(0) \
                 + torch.gather(torch.log(pf), -1, c("pfid").long()) + ext0(sim["power"]) + sim["power_all"]
             low = am(c("min60") * u(tera) * ((mtype == u(tt)) | u(tt == t_["stellar"])).float())
-            misty = am((mtype == t_["dragon"]).float()) * torch.log1p(-0.5 * dl(sim["misty"]))
+            mb = (1 - nmb)[:, :, None, :, None]  # [B,G,1,NA,1]
+            on = dl(sim["touch"][..., 0]) * (1 - mb) + dl(sim["touch"][..., 1]) * mb  # [B,G,ND,NA,1]
+            terr = lambda n: Fv[:, FC[n]].view(B, 1, 1, 1, 1)  # noqa: E731
+            misty = am((mtype == t_["dragon"]).float()) * torch.log1p(-0.5 * on * terr("mterr")) \
+                + am(self.quake[mv]) * torch.log1p(-0.5 * on * terr("gterr"))
             res = torch.gather(ext(sim["resist"]), -1, tcol.view(B, G, 1, NA * NM).expand(B, G, ND, NA * NM)).view(
                 B, G, ND, NA, NM) * nmb[:, :, None, :, None]
             P = torch.exp(am(lp) + misty)  # [B,G,ND,NA,NM]; rounded (x.5 down), except where the defender's weight sets it

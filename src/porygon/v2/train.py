@@ -1158,6 +1158,8 @@ class Trainer:
     def _share_damage(self, net: Net) -> None:
         """Pool net `net` gets a compiled damage layer of its own configuration: the actor's, or, when only one of the
         two has `tera_matchups`, one compiled at the first such net and shared by the others."""
+        if net.damage is None:
+            return
         kind = net.cfg["tera_matchups"]
         done = self.__dict__.setdefault("_damage_by_kind", {})
         if kind == self.actor.cfg["tera_matchups"]:

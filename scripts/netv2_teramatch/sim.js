@@ -1,5 +1,5 @@
 // Damage of one move in Pokémon Showdown's own simulator, all 16 rolls, no critical hit, for simcheck.py. stdin: a JSON list of cases
-//   {a: {species, ability, item, level, move, tera}, d: {the same without move}, weather, terrain, aTera, dTera}   (aTera / dTera: that mon really Terastallizes first)
+//   {a: {species, ability, item, level, move, tera, status, boosts}, d: {the same without move}, weather, terrain, aTera, dTera}   (aTera / dTera: that mon really Terastallizes first)
 // stdout, one line a case: {a, d: {stats [hp atk def spa spd spe], types, weight}, rolls: [16], left: [16] (the damage after Focus Sash / Sturdy at full HP)}.
 // Every roll is a battle of its own; the move goes through the same events as in a real turn (ModifyType, ModifyMove, TryHit, getDamage, Damage).
 const {SimBattle} = require('../../fastenv/js/battle');
@@ -14,6 +14,10 @@ for (const c of cases) {
     game.start();
     const b = game.battle, src = b.sides[0].active[0], tgt = b.sides[1].active[0];
     if (k === 0) { out.a = info(src); out.d = info(tgt); }
+    for (const [p, x] of [[src, c.a], [tgt, c.d]]) {
+      if (x.status && !p.setStatus(x.status)) throw new Error('no status ' + JSON.stringify(c));
+      if (x.boosts) p.setBoost(x.boosts);
+    }
     if (c.weather) b.field.setWeather(c.weather, src);
     if (c.terrain) b.field.setTerrain(c.terrain, src);
     if (c.aTera) b.actions.terastallize(src);

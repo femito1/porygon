@@ -244,7 +244,8 @@ class Net(nn.Module):
         self.aux_opp_tera = nn.Parameter(torch.randn(dm) * 0.02)
         if c["tera_matchups"]:  # last, so that the other layers' random initialisation stays the same
             from porygon.v2.damage import N_MATCHUP
-            self.matchup_mlp = mlp(N_MATCHUP, 32, D, zero_last=True)
+            with torch.random.fork_rng(devices=[]):  # and so that everything drawn after this network stays the same too
+                self.matchup_mlp = mlp(N_MATCHUP, 32, D, zero_last=True)
 
     # ------------------------------------------------------------ helpers
 

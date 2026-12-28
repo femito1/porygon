@@ -96,14 +96,15 @@ def main():
     print(f"Tera types the opponent's active can still have, share of decisions: " + ", ".join(f"{k}: {(n == k).float().mean():.1%}" for k in range(int(n.max()) + 1)) + f"; more than {MAX_TERA}: {int((n > MAX_TERA).sum())}")
     pos = m["position"]
     print(f"a normal position (both actives alive, a real choice): {pos.float().mean():.1%}; of these, share for which each condition holds: "
-          + ", ".join(f"{k} {m[k][pos].float().mean():.1%}" for k in ("no_gravity", "own_tera", "opp_tera", "opp_types", "own_no_ironball", "opp_no_ironball", "own_not_stellar", "opp_not_stellar", "threat")))
+          + ", ".join(f"{k} {m[k][pos].float().mean():.1%}" for k in ("no_gravity", "own_tera", "own_form", "opp_tera", "opp_form", "opp_types", "own_no_ironball", "opp_no_ironball", "own_not_stellar", "opp_not_stellar", "threat")))
     print(f"decisions with incoming features {(f[..., 14].amax(1) > 0).float().mean():.1%}, outgoing {(f[..., 15].amax(1) > 0).float().mean():.1%}, either {(f[..., 14:].amax((1, 2)) > 0).float().mean():.1%}")
     inc, out = f[f[..., 14] > 0], f[f[..., 15] > 0]
     change = (inc[:, 0] - inc[:, 4])
     print(f"their best attack takes on average {2 * inc[:, 0].mean():.0%} of our HP now and {2 * inc[:, 4].mean():.0%} after our Tera; our Tera changes it by more than 10 points in {(2 * change.abs() > .1).float().mean():.0%} of the cases; "
           f"our move loses on average {2 * out[:, 12].mean():.0%} of their HP to a possible Tera, more than 10 points in {(2 * out[:, 12] > .1).float().mean():.0%}")
-    assert torch.isfinite(f).all() and f.min() >= 0 and f.max() <= 1 + 1e-6 and same and max(worst.values()) < 1e-4
-    print(f"finite and within 0..1; largest of the four differences {'within' if max(worst.values()) <= 1e-5 else 'NOT within'} 1e-5")
+    assert torch.isfinite(f).all() and f.min() >= 0 and f.max() <= 1 + 1e-6 and same
+    assert max(worst.values()) <= 1e-5, "the ways to compute it differ by more than 1e-5"
+    print("ACCEPTED: finite, within 0..1, and all ways to compute it within 1e-5")
 
 
 if __name__ == "__main__":

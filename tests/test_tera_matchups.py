@@ -200,6 +200,10 @@ def test_masks():
     ball = lambda i: lambda o: [put("item", (i, 1), INDEX["items"]["ironball"])(o), put("item_p", (i, 1), 0.01)(o)]  # noqa: E731
     assert changed(ball(0)) == (none, o_ok) and changed(ball(6)) == (i_ok, none)
 
+    for kind in ("ogerponhearthflame", "terapagosterastal"):  # their Tera changes more than the types: no hypothetical, the rest stays
+        who = lambda i: put("species", i, INDEX["species"][kind])  # noqa: B023, E731
+        assert changed(who(0)) == no_tera and changed(who(6)) == (i_ok, none)
+
     def stellar(i):
         def fn(o):
             o["tera"][i], o["mon_num"][i, COL["terastallized"]] = STELLAR, 1
@@ -273,6 +277,15 @@ def test_network(tmp_path):
         save(loud, tmp_path / "m.pt")
     with pytest.raises(AssertionError):
         Net(4, **SMALL, tera_matchups=True)
+
+
+def test_the_random_stream_stays_the_same():
+    drawn = []
+    for on in (False, True):
+        torch.manual_seed(7)
+        net = Net(9, **SMALL, tera_matchups=on)
+        drawn.append((torch.rand(3), net.aux_opp_tera.detach().clone()))
+    assert all(torch.equal(a, b) for a, b in zip(*drawn))
 
 
 def test_stacked_equals_single():

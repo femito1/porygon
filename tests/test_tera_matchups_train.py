@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 import torch
 
-from porygon.v2.model import batch_to_tensors, load, model_keys, net_from_checkpoint
+from porygon.v2.model import Net, batch_to_tensors, load, model_keys, net_from_checkpoint, save
 from porygon.v2.synthetic import synthetic_obs
 from porygon.v2.train import Trainer, parse_args
 from scripts.netv2_teramatch.upgrade import group_names, upgrade
-from tests.test_v2_actor_buffers import SMALL_ARGS, needs_fastenv
+from tests.test_v2_actor_buffers import SMALL, SMALL_ARGS, needs_fastenv, small_net
 
 
 def train(run, *extra, updates, frozen):
@@ -34,8 +34,6 @@ def train(run, *extra, updates, frozen):
 
 @needs_fastenv
 def test_upgrade_and_train_on(tmp_path):
-    from tests.test_v2_actor_buffers import small_net
-    from porygon.v2.model import save
     frozen = tmp_path / "old-frozen.pt"
     save(small_net(6), frozen)  # a network from before: no own Tera types, no new inputs
     _, log = train(tmp_path / "a", updates=3, frozen=frozen)
@@ -78,6 +76,11 @@ def test_upgrade_and_train_on(tmp_path):
     names, rng = [fresh[-1], sorted(before)[-1], "frozen/old-frozen.pt", fresh[0], sorted(before)[0]], np.random.default_rng(2)
     acts, st = tr._opp_act_many([(n, synthetic_obs(9, 6, 8, rng)) for n in names])  # old and new networks side by side: each kind in a stack of its own
     assert [tr.snapshots[n].cfg["tera_matchups"] for n in names] == [True, False, False, True, False] and st["opp_uniform"] == 0 and len(acts) == 5
+    bare = Net(9, **SMALL, use_damage=False)  # a pool network without any damage layer plays as itself, not at random (the trainer compiles on the GPU only: here as if it did)
+    save(bare, tmp_path / "b" / "pool" / "frozen" / "bare.pt")
+    tr.compile = True
+    _, st = tr._opp_act_many([("frozen/bare.pt", synthetic_obs(9, 6, 8, rng))])
+    assert st["opp_uniform"] == 0 and tr.snapshots["frozen/bare.pt"].damage is None
     done = load(tmp_path / "b" / "final_model.pt")
     assert done.cfg["tera_matchups"] and done.own_tera_visible and (done.matchup_mlp[-1].weight != 0).any()
     again, log = train(tmp_path / "b", "--resume", str(tmp_path / "b" / "final_model.pt"), updates=ck["counters"]["updates"] + 7, frozen=frozen)
@@ -102,7 +105,7 @@ def test_compiled_layer_equals_the_eager_one():
 
     class Fake:
         def __init__(self, kind):
-            self.cfg, self.made = {"tera_matchups": kind}, 0
+            self.cfg, self.made, self.damage = {"tera_matchups": kind}, 0, "a layer"
 
         def compile_damage(self):
             self.made += 1
