@@ -25,7 +25,7 @@ def job(tmp_path, script=SCRIPT, closed=False, log_pipe=LOG_PIPE):
         tool(bin_ / name, "exit 0")
     tool(bin_ / "python", f'''case "$*" in
  *torch.__file__*) echo {tmp};;
- *"import torch, porygon"*) echo cuda ok;;
+ *"import torch"*) echo cuda ok;;
  *porygon.v2.train*) while [ $# -gt 0 ]; do [ "$1" != --run-dir ] || d=$2; shift; done; echo trained; echo "steps 1,000 (+1)" > $d/train.log; echo model > $d/final_model.pt;;
  *) exec {sys.executable} "$@";; esac''')
     env = {"PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(tmp_path), "USER": "nobody", "SLURM_SUBMIT_DIR": str(root), "SLURM_JOB_ID": "77", "SLURM_JOB_NAME": "t", "SLURM_JOB_PARTITION": "p", "TMPDIR": str(tmp),

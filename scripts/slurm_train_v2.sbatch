@@ -60,13 +60,22 @@ export PATH=${NODE_BIN:-/vol/bitbucket/fr1226/gloria/.node/bin}:$PATH
 export PYTHONPATH=$ROOT/src${PYTHONPATH:+:$PYTHONPATH}
 export OMP_NUM_THREADS=1
 FORMAT=${FORMAT:-gen9randombattle}; TOTAL=${TOTAL:-300000000}
-if ! "$PY" -c "import torch, porygon.v2.train; assert torch.cuda.is_available(); print('cuda ok', torch.cuda.get_device_name(), porygon.v2.train.__file__)"; then
-  # a node with a broken GPU (seen: CUDA unknown error): resubmit the same run elsewhere, excluding this node
+P=$(ulimit -Su); [ "$P" = unlimited ] || [ "$P" -ge 2000 ] || { echo "only $P processes allowed on $(hostname -s): the trainer needs more, not starting" >&2; exit 3; }
+if ! "$PY" -c "import torch; assert torch.cuda.is_available(); print('cuda ok', torch.cuda.get_device_name())"; then
+  # a node with a broken GPU (seen: CUDA unknown error): the same run goes on elsewhere. The successor that netv2.env has queued already keeps away from this node; only without one is a job submitted (never two)
   EXCL=$(hostname -s)${SLURM_JOB_EXC_NODES:+,$SLURM_JOB_EXC_NODES}
-  echo "no usable CUDA on $(hostname -s): resubmitting $RUN_NAME excluding $EXCL" >&2
-  sbatch "${RESUB[@]}" --exclude="$EXCL" scripts/slurm_train_v2.sbatch "$RUN_NAME" "$@"
+  NEXT=$(squeue -h -u "$USER" -n "$SLURM_JOB_NAME" -t PENDING -o %i 2>/dev/null | head -n 1 || true)
+  if [ -n "$NEXT" ]; then
+    echo "no usable CUDA on $(hostname -s): $NEXT goes on, not on $EXCL" >&2
+    scontrol update jobid="$NEXT" ExcNodeList="$EXCL" || true
+  else
+    echo "no usable CUDA on $(hostname -s): resubmitting $RUN_NAME excluding $EXCL" >&2
+    sbatch "${RESUB[@]}" --exclude="$EXCL" scripts/slurm_train_v2.sbatch "$RUN_NAME" "$@"
+  fi
   exit 1
 fi
+# code that does not load is no broken GPU: another node would not help
+"$PY" -c "import torch, porygon.v2.train; print('code', porygon.v2.train.__file__)" || { echo "the training code does not load: not starting" >&2; exit 1; }
 [ -f pokemon-showdown/package.json ] || { echo "no Showdown checkout at $ROOT/pokemon-showdown" >&2; exit 1; }
 
 # A stand-in job (e.g. the run parked on another partition) never runs alongside the real one: YIELD_TO (netv2.env)
@@ -151,17 +160,20 @@ export TORCHINDUCTOR_CACHE_DIR=$LOCAL/inductor
 # snapshots arrive, pool battles fall back to the baseline bots (the pool directory is re-listed every battle)
 ( { ls -t "$RUNS"/pool/*.pt 2>/dev/null || true; } | while read -r f; do
     cp -p "$f" "$LOCAL/pool/.tmp" && mv "$LOCAL/pool/.tmp" "$LOCAL/pool/${f##*/}"; done ) &
-mirror() {  # status = the rsyncs'; pruning the local checkpoints (keep the 2 newest) must not fail it
+prune() {  # the checkpoints of the run and of its lineage (run/G9q/...): all but the two newest leave this machine's memory, each only once its copy on the shared disk reads the same
+  local d f; for d in "$LOCAL"/run/checkpoints "$LOCAL"/run/*/checkpoints; do [ -d "$d" ] || continue
+    { ls -t "$d"/*.pt 2>/dev/null || true; } | tail -n +3 | while read -r f; do cmp -s "$f" "$JOB_DIR/${f#"$LOCAL"/run/}" && rm -f "$f" || true; done; done; return 0; }
+mirror() {  # status = the rsyncs'
   mkdir -p "$JOB_DIR" "$RUNS/pool" && rsync -a --exclude '*.tmp' "$LOCAL/run/" "$JOB_DIR/" && rsync -a --exclude .tmp --exclude '*.tmp' "$LOCAL/pool/" "$RUNS/pool/" || return 1
-  { ls -t "$LOCAL"/run/checkpoints/*.pt 2>/dev/null || true; } | tail -n +3 | xargs -r rm -f
 }
 # "|| true": when the shared disk is over quota, writing to this log fails too and set -e would end the loop (2026-12-14)
-( while sleep 600; do mirror || echo "$(date -u +%T) mirror FAILED" >&2 || true; done ) &
+( while sleep 600; do mirror && prune || echo "$(date -u +%T) mirror FAILED" >&2 || true; done ) &
 MIRROR=$!
 # watchdog: if train.log is silent for 45 min (an eval takes ~10), requeue: the job restarts from its newest checkpoint
 ( while sleep 300; do
-    f=$LOCAL/run/train.log; [ -f "$f" ] || continue
-    if [ $(( $(date +%s) - $(stat -c %Y "$f") )) -gt 2700 ]; then
+    # the newest of the job's log and the trainer's own (run/G9q/train.log): it must not depend on a helper that carries one over to the other (2026-12-28: the helper was dead, a healthy training was requeued)
+    t=$(stat -c %Y "$LOCAL"/run/train.log "$LOCAL"/run/*/train.log 2>/dev/null | sort -n | tail -n 1 || true); [ -n "$t" ] || continue
+    if [ $(( $(date +%s) - t )) -gt 2700 ]; then
       echo "$(date -u +%T) train.log silent for 45 min: requeueing" >&2
       mirror || true
       scontrol requeue "$SLURM_JOB_ID" || pkill -u "$USER" -f "porygon.v2.train --format $FORMAT --ports $BASE-"; break

@@ -19,8 +19,14 @@ steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_loca
 left() { echo $(( END - MARGIN - $(date -u +%s) )); }
 await() { until [ -e "$D/$1" ]; do [ ! -e "$D/STOP" ] || { say "STOP"; exit 0; }; [ "$(left)" -gt 0 ] || { say "no $1 before the job ends"; exit 0; }; sleep 60; done; }
 
-for old in "${NEAR%/*}"/ws-size-*-"$ARM"; do [ ! -O "$old" ] || [ "$old" = "$NEAR" ] || rm -rf "$old"; done  # left by an earlier job of this arm (the lock is ours)
-trap 'rm -rf "$NEAR"; for h in "$HERE"/*/; do [ ! -d "$h" ] || home "$A/$(basename "$h")" && rm -rf "$h"; done' EXIT; trap 'exit 143' TERM INT
+# Left by an earlier job of this arm (the lock is ours): copies of opponents go. What a trainer wrote (ws-size-run-*, which the same pattern used to match) and this job's own files stay until the shared disk has them: the
+# start of a stage saves them (home) before it looks for the newest checkpoint. (Codex's review of 2026-12-28: a second start in the same job deleted checkpoints that the full disk had refused.)
+for old in "${NEAR%/*}"/ws-size-[0-9]*-"$ARM"; do [ ! -O "$old" ] || [ "$old" = "$NEAR" ] || rm -rf "$old"; done
+bye() {  # NEAR holds the only copy of snapshots that the shared disk has refused: it goes when they are all there
+  local h s kept=0
+  for h in "$HERE"/*/; do [ -d "$h" ] || continue; s=$(basename "$h"); if [ ! -d "$A/$s/pool" ] || [ -e "$A/$s/final.pt" ] || far "$A/$s/pool"; then :; else kept=1; fi; if home "$A/$s"; then rm -rf "$h"; else kept=1; fi; done
+  if [ $kept = 0 ]; then rm -rf "$NEAR"; else echo "$(date -u +%FT%TZ) $ARM: the shared disk does not take the last files, they stay in $HERE and $NEAR on $(hostname -s)"; fi; }
+trap bye EXIT; trap 'exit 143' TERM INT
 near() {  # near STAGE_POOL : $NEAR becomes a copy of it, with the same names and times (the trainer's four newest go by time)
   mkdir -p "$NEAR"; rsync -a --delete "$1/" "$NEAR/" && [ "$(find "$1" -name '*.pt' | wc -l)" = "$(find "$NEAR" -name '*.pt' | wc -l)" ]; }
 far() {  # far STAGE_POOL : the snapshots that the trainer has added go to the shared disk, where the next stage, or a start on another machine, finds them
@@ -42,7 +48,9 @@ run() { # NAME SEED FROM POOL_FROM TOTAL ARGS... : the stage NAME from the netwo
   [ ! -e "$r/final.pt" ] || return 0
   [ -d "$r/pool" ] || surely link_pool "$pool" "$r" || die "$r: pool"
   while :; do
-    surely home "$r" || die "$(basename "$r"): not saved"; f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
+    surely home "$r" || die "$(basename "$r"): not saved"
+    [ ! -d "$h/run" ] || [ ! -d "$NEAR" ] || surely far "$r/pool" || die "$(basename "$r"): snapshots not saved"  # a second start in this job: near() below would delete those that only this machine has
+    f=$from; best=$(steps_of "$from"); [ "$best" -gt 0 ] || die "$r: $from unreadable"
     for k in "$r"/run/checkpoints/ckpt_*.pt; do [ -f "$k" ] || continue; got=$(steps_of "$k"); [ "$got" -le "$best" ] || { best=$got; f=$k; }; done
     [ "$best" -lt "$total" ] || { surely publish "$f" "$r" || die "$r: publish"; say "$(basename "$r"): $best steps, $(sum "$r/final.pt")"; return 0; }
     for k in "$r"/pool/[0-9]*.pt; do got=$(basename "$k" .pt); [ $((10#$got)) -le "$best" ] || rm -f "$k"; done  # snapshots newer than the state we go on from

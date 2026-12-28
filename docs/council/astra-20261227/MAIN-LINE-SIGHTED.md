@@ -72,3 +72,76 @@ I reviewed the repository and historical incidents read-only. I have not inspect
 - **Not done yet:** making the 732 old full-size opponents small. They are being copied to the machine first (156 of about 2,440 at 15:20Z); until then the old opponents drawn are the recent ones.
 - **Memory watch** `scripts/netv2_sighted/memwatch.sh`: every five minutes programs, files and room to `mem.log`; at two readings in a row within 8 GiB of the limit the trainer saves and starts again, once, until memory has fallen; the two newest checkpoints also go to the home disk.
 - **Code:** that of SIGHT (2e03cc6) with the corrected weight steps in `damage.py`, nothing else. Settings compared with SIGHT's: the same.
+
+---
+
+## Codex's review of these changes, 2026-12-28 16:43Z (word for word)
+
+It was given the facts above, the scripts and the settings file, and three questions: is anything wrong or unsafe for the next three days, does anything change its decisions or their order, and is there something to do now that nobody does.
+
+**Keep 1604209 running. Do not restart it to implement these fixes.** The sighted conversion stands. My concern for the next three days is preserving training and evaluation work through another storage failure.
+
+### 1. What needs fixing, in priority order
+
+**Critical — local checkpoints accumulate indefinitely.**  
+`slurm_train_v2.sbatch:154–157` prunes `run/checkpoints`, but `netv2.env:390,1438` puts G9q's checkpoints in `run/G9q/checkpoints`. The cleanup misses them even when the mirror succeeds.
+
+At 1,500–2,000 decisions/s and one checkpoint every 5M, I estimate 78–104 checkpoints over 72 hours. At approximately 94 MB each, that consumes another **7–10 GB**, plus approximately 4–5 GB of new opponent snapshots.
+
+Fix the path. Retain the newest two local checkpoints and remove older ones only when their durable copies are verified and the applicable deletion permission exists. For the current job, measure the actual growth immediately. A trainer restart cannot recover memory occupied by these files.
+
+**Critical — SIZE can lose unsaved training work.**  
+`scripts/netv2_size/train.sh:22–23,28–34,63` can retain unsaved checkpoints after a failed mirror, then delete their directory on the next launch because `ws-size-*` also matches `ws-size-run-*`. The exit trap also removes the local pool before establishing that its new snapshots are safe.
+
+Check the installed `train4.sh` for this behaviour now. Compare local and durable checkpoint counters and snapshot inventories on both arms. Protect any missing files before another launch. Preserve the registered training and timing rules.
+
+**High — the home disk is the next bottleneck.**  
+Measured free space is 6.4 GB. I estimate TERAMATCH alone will require roughly 3.5–4 GB additional space from its retained checkpoints, finals and opponents (`netv2_teramatch/train.sh:31–38,92,116–121`). SIZE finals, COUNTER, logs and arena records compete for the remainder.
+
+Prepare a three-day storage budget now. Maintain at least 1 GB emergency headroom after projected writes. If that fails, obtain approval for specific verified redundant files before TERAMATCH starts. Protect the arena and main checkpoints first.
+
+**High — an interrupted TERAMATCH can block its successor.**  
+`netv2.env:141–150,1294,1349–1350` renames the command to `INLINE_CMD.running`, then refuses a successor while that marker exists. A machine failure leaves the marker behind even if TERAMATCH successfully rearmed itself. The successor exits without chaining.
+
+Give this exact, known TERAMATCH command a recovery path through its existing lock and durable state. Keep the refusal for unrelated interrupted commands. Test a hard interruption and a failed marker rename.
+
+**High — the restart-loop brake still has bypasses.**  
+`netv2.env:1364–1368` ignores a failed JOBSTARTS append. `slurm_train_v2.sbatch:63–68` can independently submit another job after the watchdog already queued one. A failed Python import is also interpreted as a broken GPU.
+
+Require a verified start record before automatic resubmission. Use one successor mechanism. Check the actual Python tree, `fastenv/js/host.js`, tables and process limit before launching. `nv2_sighted:363` still omits the dependency responsible for today's first failure.
+
+**Medium — heartbeat and emergency restart handling.**  
+`netv2.env:392–397` trusts a marker without checking whether the heartbeat process is alive. A same-node requeue can inherit it. `run-in-job.sh:5` kills every matching Showdown server belonging to this user on that node. Replace the marker with a live-process check and restrict termination to the job's own server ports. Retire the workaround from normal operation.
+
+### 2. Decisions and order
+
+- **Arena first.** Three lanes already qualify. Choose five only if it passes every existing limit and reaches **271.92 battles/hour** in the same mock, the agreed 20% improvement. Otherwise use three. Restore SIGHT promptly and ask the owner for the corresponding account setting.
+- **Keep the main line sighted.** No rollback. Keep CPU snapshot caching off and the 96 GiB allocation. Compact the old snapshots as soon as their originals are verified.
+- **Continue COUNTER, SIZE and SIGHT reference unchanged.** TERAMATCH remains approved subject to the storage and recovery fixes above.
+- The next main-line milestone remains **7,085.6M decisions**. At the observed speed range, approximately 41–55 more training hours from 16:40Z, excluding interruptions.
+
+### 3. One thing I want added now
+
+**Make opponent restoration representative from the beginning.**
+
+At 347 of 2,440 snapshots, only 14.2% of the historical pool was available. The current newest-first copy (`netv2.env:80–84`) temporarily concentrates both halves of snapshot sampling on recent opponents.
+
+For future starts, restore the frozen opponents and newest four first, then copy the remaining history in a deterministic shuffled order. Preserve modification times. Record the available count and missing files. On this job, let the current copy finish.
+
+I would also reserve a separate durable copy of the latest G9P4 state before its allocation ends. TERAMATCH currently looks for it on the failing shared disk.
+
+**The research plan survives. The operational priority changes.** Spend the next engineering effort ensuring that a full shared disk, a dead helper or an interrupted job cannot undo hours of progress. No new research experiments until those recovery paths are secure.
+
+I checked the supplied settings and repository scripts read-only. Bash syntax and ShellCheck passed. I did not inspect running processes, deployed `train4.sh`, actual checkpoint sizes or unfinished scores. The disk projections are estimates and need immediate measurement.
+
+### What was done about it (Claude checked each claim against the code; all of them hold)
+
+- **SIZE:** true, and worse than an estimate: at 16:44Z three checkpoints (small 5,850.0M and 5,855.0M, big 5,775.0M) and four snapshots existed only in the two machines' memory, because the full shared disk had refused them (its newest snapshots are of 13:37Z and 13:38Z). Since 16:45Z `scripts/netv2_size/safe.sh` runs beside each training and keeps the newest checkpoint and those of the four newest snapshots that the shared disk lacks on the home disk (0.8 GB at most). `train.sh` no longer deletes what a trainer wrote, saves new snapshots before it copies the pool again, and gives up its copies only when the shared disk has them. The two trainings themselves were not touched; the repaired script is for a second start. Training and timing rules unchanged.
+- **Checkpoints in memory:** true. The job script now also looks into the lineage's folder and removes older ones only when the copy on the shared disk reads the same. It holds from the next job on. In the running job they grow by about 3 GB a day; at 16:41Z programs held 12.1 GB and files 8.5 GB of 96.
+- **Tera comparison cut off:** true. Settings version 30: exactly its command may start again after an interruption, also when no file can be renamed; any other interrupted command still stops the run.
+- **Brake:** a start is looked up after it is written, on the home disk first, then on the shared one; without a record no successor is queued by itself. A broken card changes the waiting successor instead of submitting a second job; code that does not load is no longer taken for a broken card. The sighted start also waits for `fastenv/js/host.js`, its tables and the vocabulary.
+- **Heartbeat:** its file now holds the process number, and the silence watch reads the trainer's own log too, so a dead helper cannot requeue a healthy training. `run-in-job.sh` is marked for emergencies and stops only its own server.
+- **Opponents:** frozen ones and the four newest first, then one fixed mixed order; the number present and the missing names go to `train.log`. The running job finishes its copy newest first, as decided.
+- **G9P4:** its newest state is copied to the home disk every five minutes (`scripts/netv2_sighted/keep_newest.sh`), until its job ends.
+- **Home disk:** 5.5 of 12.0 GB used at 16:44Z. Expected in three days: Tera comparison 3.5 to 4 GB (Codex's estimate), SIZE's second copies up to 0.8 GB, logs and the bot's results well under 0.1 GB: about 1.1 to 1.6 GB would be left. The person has been asked for 2.5 GB of rehearsal files that nothing uses.
+
