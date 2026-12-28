@@ -37,6 +37,10 @@ def arm_of(tag):
     return pick(TRIAL, ARMS.split(","), tag) if TRIAL else "all"
 
 
+def numbers_of(arm):  # a function of its own: written as a generator inside a dict comprehension, every arm got the last arm's battles
+    return (n for n in range(10 ** 9) if arm_of(f"battle-gen9randombattle-{n}") == arm)
+
+
 class Login(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         q = urllib.parse.parse_qs(self.rfile.read(int(self.headers["content-length"])).decode())
@@ -234,7 +238,7 @@ class Arena:
     async def run(self):
         numbers = (n for n in range(10 ** 9) if not ONLY or arm_of(f"battle-gen9randombattle-{n}") == ONLY)
         arms = [ONLY] if ONLY else ARMS.split(",") if TRIAL else ["all"]
-        mine = {a: (n for n in range(10 ** 9) if arm_of(f"battle-gen9randombattle-{n}") == a) for a in arms}
+        mine = {a: numbers_of(a) for a in arms}
         turn = 0
 
         def following():

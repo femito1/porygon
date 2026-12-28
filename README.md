@@ -39,7 +39,8 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   +1.13 [+0.04, +2.23] over the blind twin (6,000 pairs each), the first network change that does. The gain is seen
   against our own kind of network (+2.67 ± 1.61), not yet against a human-trained one (+0.30 ± 1.58).
   It comes from our own player: giving the same sight to the opponent that the search simulates changes nothing
-  (−0.02 [−0.62, +0.58], 12,000 pairs each).
+  (−0.02 [−0.62, +0.58], 12,000 pairs each). **On pkmn.bot it is undecided:** +0.02 [−3.53, +3.58] points over the
+  live network in 3,000 randomised rated battles. By the rule fixed beforehand it plays on.
 - **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
   gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
   a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
@@ -51,13 +52,12 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
-- **TRIAL 3 on pkmn.bot:** the sighted and the live network, each in a random half of 3,000 rated battles, about 2.3 days
-  (`scripts/pkmnbot/TRIAL3-PREREG.md`). The check for harm before it: level against Foul Play, +0.00 ± 3.83 on 504 pairs.
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
-  (`scripts/netv2_size/PREREG.md`).
+  (`scripts/netv2_size/PREREG.md`). Half way, raw: 50.38 [50.06, 50.70] for the big one, enough to go on, not a verdict.
+- **COUNTER:** the search also considers that the opponent may Terastallize (`scripts/netv2_counter/PREREG.md`).
 
 ## Roadmap
-1. Put online only what wins with search: SIGHT has, and it is now in a randomised live trial on pkmn.bot.
+1. Put online only what wins with search. Next: several battles at once, so that trials on pkmn.bot take less time.
 2. DIVERSITY's trend: does its small gain grow with longer training? Only then is a mix of opponents worth computing.
 3. Network size: the network is small next to the arena's leaders; the size test (above) decides whether to grow it.
 4. Learn from real arena losses (general weaknesses only, no modelling of one opponent).
