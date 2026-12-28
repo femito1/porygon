@@ -4,6 +4,7 @@ ulimit -Su hard; J=$1; W=/vol/bitbucket/fr1226/porygon-ws-netv2
 if [ -n "${2:-}" ]; then
   pkill -u "$(id -u)" -f '^node pokemon-showdown start --skip-build'; sleep 2
   export SLURM_SUBMIT_DIR=$W SLURM_JOB_NAME=ws-netv2-r1 SLURM_JOB_PARTITION=a30 SLURM_MEM_PER_NODE=98304 SLURM_CPUS_ON_NODE=30 SLURM_JOB_END_TIME=$2
+  rm -f "/tmp/ws-netv2-$J"/.toucher-*  # else the heartbeat that keeps train.log fresh is not started again, and the paused batch script requeues the job after 45 minutes (that happened on 2026-12-28 at 15:59Z)
   exec bash "$HOME/porygon-runs/bin/slurm_train_v2.sbatch" r1
 fi
 e=$(date -d "$(scontrol show job "$J" | grep -oE 'EndTime=[^ ]+' | cut -d= -f2)" +%s); [ -n "$e" ] || exit 1

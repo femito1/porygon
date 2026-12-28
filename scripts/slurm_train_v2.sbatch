@@ -36,6 +36,7 @@
 #SBATCH --output=/homes/%u/porygon-runs/logs/slurm-%j.out
 #SBATCH --requeue
 set -euo pipefail
+ulimit -Su hard 2>/dev/null || true  # a job submitted from the login node inherits its limit of 100 processes, and the trainer alone needs more (2026-12-28: ten jobs in a row died of it)
 ROOT=$SLURM_SUBMIT_DIR; cd "$ROOT"
 # A full shared disk must not end the job (2026-12-28: a successor died at its first refused echo, with it the start that was planned for it). What the script and its programs say goes through log_pipe.py, which
 # keeps it in memory until the disk takes it. The output file is on the home disk: a job whose output file cannot be created is dead in a second (0:53, the same day). The run's folder there is made as soon as it can be.
