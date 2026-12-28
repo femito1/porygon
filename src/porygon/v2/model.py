@@ -45,6 +45,7 @@ DEFAULT_CFG = dict(
     d_move=128, d_species=128, d_move_emb=96, d_item=64, d_ability=64, d_type=32,
     pair_hidden=32, value_hidden=256, value_trunk_grad=1.0, id_dropout=0.1,
     use_damage=True, use_tables=True, qk_norm=True, mask_fainted=True, trim_moves=True,
+    tera_matchups=False,  # what our and their Terastallization would change, per action (gen 9, own Tera visible)
 )
 
 # Modules outside the shared trunk (for the value/policy trunk-gradient ratio and nothing else).
@@ -157,9 +158,9 @@ class Block(nn.Module):
         return x + torch.cat([f(h[:, s:e]) for f, (s, e) in zip(self.ffn, self.groups)], 1)
 
 
-def _damage_module(gen: int):
+def _damage_module(gen: int, tera_matchups: bool = False):
     from porygon.v2.damage import N_MOVE_VS, N_PAIR, DamageFeatures
-    return DamageFeatures(gen), N_MOVE_VS, N_PAIR
+    return DamageFeatures(gen, tera_matchups=tera_matchups), N_MOVE_VS, N_PAIR
 
 
 def _static_tables(gen: int) -> dict[str, np.ndarray]:
@@ -197,9 +198,10 @@ class Net(nn.Module):
             self.type_emb.weight[0].zero_()
 
         if c["use_damage"]:
-            self.damage, n_vs, n_pair = _damage_module(self.gen)
+            self.damage, n_vs, n_pair = _damage_module(self.gen, c["tera_matchups"])
         else:
             self.damage, n_vs, n_pair = None, 0, 0
+        assert not c["tera_matchups"] or (self.tera and c["use_damage"]), "tera_matchups needs gen 9 and use_damage"
         self.n_vs = n_vs
         dmg_in = 3 * n_vs  # vs the opposing active, max and mean over the alive opposing mons
 
@@ -240,6 +242,9 @@ class Net(nn.Module):
         self.aux_opp_unseen = nn.Parameter(torch.randn(D) * 0.02)
         self.aux_opp_move = mlp(dm + 3 * D, D, 1)
         self.aux_opp_tera = nn.Parameter(torch.randn(dm) * 0.02)
+        if c["tera_matchups"]:  # last, so that the other layers' random initialisation stays the same
+            from porygon.v2.damage import N_MATCHUP
+            self.matchup_mlp = mlp(N_MATCHUP, 32, D, zero_last=True)
 
     # ------------------------------------------------------------ helpers
 
@@ -308,7 +313,8 @@ class Net(nn.Module):
         layer = self.damage
         try:
             from porygon.v2.damage import DamageFeatures
-            layer = DamageFeatures(self.gen, trim=False).to(next(self.damage.buffers()).device)
+            layer = DamageFeatures(self.gen, trim=False, tera_matchups=self.cfg["tera_matchups"]).to(
+                next(self.damage.buffers()).device)
         except TypeError:  # an older damage layer without `trim`
             pass
         object.__setattr__(self, "_damage_layer_untrimmed", layer)
@@ -396,6 +402,9 @@ class Net(nn.Module):
             tera_type = torch.einsum("bi,bit->bt", own_act, obs["tera_p"].float()[:, :6]) @ self.type_emb.weight
             tokens.append(self.tera_token(torch.cat([tvec, tera_type.unsqueeze(1).expand(-1, 4, -1)], -1)))
         x = torch.cat(tokens, 1) + self.token_type_emb(self.token_type)
+        if c["tera_matchups"]:  # on the 8 action tokens; nothing where neither block is valid
+            f = dmg["tera_matchups"].float()
+            x = x + F.pad(self.matchup_mlp(f) * (f[..., 14:].amax(-1, keepdim=True) > 0).to(x.dtype), (0, 0, 13, 0))
 
         bias = None
         if c["mask_fainted"]:  # nobody attends to fainted mons (their own tokens still update); unseen slots stay
@@ -518,6 +527,7 @@ def save(net: Net, path, **extra) -> Path:
     tmp = path.with_suffix(path.suffix + ".tmp")
     if getattr(net, "own_tera_visible", False):
         extra = {"own_tera_visible": True, **extra}
+    assert not net.cfg["tera_matchups"] or extra.get("own_tera_visible"), "tera_matchups needs own_tera_visible"
     torch.save({"format": "porygon.v2", "spec": SPEC_VERSION, "gen": net.gen, "cfg": dict(net.cfg),
                 "state_dict": net.state_dict(), **extra}, tmp)
     os.replace(tmp, path)
@@ -547,6 +557,8 @@ def net_from_checkpoint(ck: dict, device="cpu") -> Net:
               f"{len(unexpected)} unexpected); using the current damage layer")
     if ck.get("own_tera_visible"):  # spec v2.2a policy (porygon.v2.spec.OWN_TERA_SPEC); absent = v2.1
         net.own_tera_visible = True
+    elif net.cfg["tera_matchups"]:
+        raise RuntimeError("a checkpoint with tera_matchups but without own_tera_visible")
     return net.to(device)
 
 

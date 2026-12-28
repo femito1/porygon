@@ -378,6 +378,8 @@ def policy_view(learner: Net, other: Net, tensors: dict, keys: list[str], dmg_al
     if getattr(learner, "own_tera_visible", False) and not getattr(other, "own_tera_visible", False):
         view = v21_view(tensors)
         return view, rollout_damage(other, view, keys)
+    if getattr(other, "cfg", {}).get("tera_matchups") and "tera_matchups" not in (dmg_all or {}):
+        return tensors, rollout_damage(other, tensors, keys)
     return tensors, dmg_all
 
 
@@ -1004,6 +1006,8 @@ class Trainer:
             self.counters.update(ck.get("counters", {}))
         else:
             self.net = Net(self.gen, **model_cfg(args))
+            if self.net.cfg["tera_matchups"]:
+                self.net.own_tera_visible = bool(args.own_tera_visible)
             save(self.net, self.run_dir / "init_model.pt", counters=dict(self.counters))  # step-0 weights (drift analyses)
         assert self.net.gen == self.gen, f"model gen {self.net.gen} vs format {args.format}"
         if getattr(self.net, "own_tera_visible", False) and not args.own_tera_visible:
@@ -1012,6 +1016,8 @@ class Trainer:
             if self.gen < 9 or args.collector != "fastenv":
                 raise SystemExit("--own-tera-visible needs a gen-9 format and --collector fastenv")
             self.net.own_tera_visible = True
+        elif self.net.cfg["tera_matchups"]:
+            raise SystemExit("tera_matchups needs --own-tera-visible")
         self.net.to(self.device).train()
         self.opt = torch.optim.AdamW(self.net.param_groups(args.weight_decay), lr=args.lr, betas=(0.9, 0.999),
                                      eps=1e-5, fused=self.device.type == "cuda")
@@ -1149,6 +1155,20 @@ class Trainer:
         net = self._opp_net(name)
         return self._opp_sample(None if net is None else self._opp_logits(net, batch), batch)
 
+    def _share_damage(self, net: Net) -> None:
+        """Pool net `net` gets a compiled damage layer of its own configuration: the actor's, or, when only one of the
+        two has `tera_matchups`, one compiled at the first such net and shared by the others."""
+        kind = net.cfg["tera_matchups"]
+        done = self.__dict__.setdefault("_damage_by_kind", {})
+        if kind == self.actor.cfg["tera_matchups"]:
+            fn = getattr(self.actor, "_damage_compiled", None)
+        else:
+            if kind not in done:
+                net.compile_damage()
+                done[kind] = net._damage_compiled
+            fn = done[kind]
+        object.__setattr__(net, "_damage_compiled", fn)
+
     def _opp_net(self, name: str) -> Net | None:
         """`_opp_act`'s net for `name`: the cached one (moved to most recently used), else (--snapshot-cache-cpu)
         the one kept in CPU memory, moved back to the device, else loaded (recorded in `self.pool_loads`); when the
@@ -1171,7 +1191,7 @@ class Trainer:
                     net = load(path, self.device)
                     assert net.gen == self.gen, f"gen {net.gen} snapshot"
                     if self.compile:  # same parameter-free layer: reuse the actor's compiled function (no recompiles)
-                        object.__setattr__(net, "_damage_compiled", getattr(self.actor, "_damage_compiled", None))
+                        self._share_damage(net)
                 except Exception as e:
                     self.pool_loads.record(name, path, e)
                     net = None

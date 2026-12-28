@@ -50,7 +50,7 @@ IGNORED_CFG = ("id_dropout", "value_trunk_grad", "value_hidden", "use_tables")
 # parameters of the policy path (everything but the entity embeddings / feature MLPs, folded into one table per
 # kind, the token-type and absent vectors, stacked as derived tensors, and the value / aux heads, not used)
 PREFIXES = ("type_emb.", "move_mlp.", "mon_mlp.", "field_mlp.", "move_token.", "tera_token.", "blocks.", "norm.",
-            "pair_mlp.", "policy_head.")
+            "pair_mlp.", "policy_head.", "matchup_mlp.")
 TABLES = tuple(f"ent_{k}" for k in ENTITY_KINDS) + ("type_emb.weight",)  # looked up with per-group id offsets
 _FOREACH_COPY = hasattr(torch, "_foreach_copy_")  # fused slot fills (OppStack._fill); a copy_ loop otherwise
 
@@ -109,7 +109,7 @@ class OppStack:
                                                               template.n_tokens)
         self.n_heads, self.n_layers, self.qk_norm = c["n_heads"], c["n_layers"], c["qk_norm"]
         self.mask_fainted, self.trim = c["mask_fainted"], c.get("trim_moves", True)
-        self.use_damage = template.damage is not None
+        self.use_damage, self.matchups = template.damage is not None, c["tera_matchups"]
         self.groups = list(template.blocks[0].groups)
         self.keys = model_keys(self.gen)
         self.device = template.absent.device
@@ -277,6 +277,9 @@ class OppStack:
             tera_type = _gmm(torch.einsum("bi,bit->bt", own_act, obs["tera_p"].float()[:, :6]), W["type_emb.weight"])
             tokens.append(mlp(torch.cat([tvec, tera_type.unsqueeze(1).expand(-1, 4, -1)], -1), "tera_token"))
         x = (torch.cat(tokens, 1).unflatten(0, (n, bm)) + W["tok"][:, None]).flatten(0, 1)
+        if self.matchups:
+            f = dmg["tera_matchups"].float()
+            x = x + F.pad(mlp(f, "matchup_mlp") * (f[..., 14:].amax(-1, keepdim=True) > 0).to(x.dtype), (0, 0, 13, 0))
 
         bias = None
         if self.mask_fainted:

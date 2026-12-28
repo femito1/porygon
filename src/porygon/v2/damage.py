@@ -15,6 +15,8 @@ integer fields of any integer dtype, floats float32) into damage and speed-order
     feats["pair"]            [B, 12, 12, 3]     opposite-side pairs (i, k): (0) i's best move vs k (feature 0, over
                                                 move slots with move_p >= 0.5 or known), (1) the same from k to i,
                                                 (2) speed[i before k]; zero for same-side pairs / absent mons
+    feats["tera_matchups"]   [B, 8, 16]         only with DamageFeatures(gen, tera_matchups=True), gen 9: what our own
+                                                and their Terastallization would change (`_tera_matchups`)
 Exact zeros for status moves, empty / unknown move slots and absent or fainted mons on either side; immune pairs
 (type chart, Levitate, ...) get ~1e-13 rather than an exact 0 (log-space tables, see NEG).
 `trim=True` (default) computes only the move slots used anywhere in the batch (real observations use <= 10 of the
@@ -101,6 +103,9 @@ N_MOVE_VS = 4
 N_PAIR = 3
 NTV = 22  # type rows of the per-pair tables: 0 = typeless, 1..19 = spec.TYPES, 20 = freeze-dry, 21 = no damage
 FREEZEDRY_T, INVALID_T = 20, 21
+N_MATCHUP = 16  # columns of feats["tera_matchups"]
+MAX_TERA = 9  # Tera types a random-battle species can have
+X13 = math.log(5325 / 4096 / 1.3)  # the simulator's "1.3" is 5325/4096: decides which way a power of x.5 is rounded
 NEG = -30.0  # log of "zero" in the tables (exact zeros come from masks; exp underflow is very slow on CPU)
 COL = {n: i for i, n in enumerate(MON_NUM)}
 FCOL = {n: i for i, n in enumerate(FIELD_NUM)}
@@ -247,7 +252,7 @@ def _item_table(gen: int) -> np.ndarray:
 
 MPACK = ["category", "type", "tfid", "cfid", "pfid", "tcol_ovr", "row", "pkcls", "acc", "acc_kind", "isfx", "nf",
          "valid",
-         "roll", "lo", "inv", "tera60",
+         "roll", "lo", "inv", "tera60", "min60",
          # columns of the additive log factor (dotted with per-attacker weights, porygon.v2.damage._calc)
          "lbp", "lconst", "lh", "lsl", "lld", "tech_ok", "ate_ok",
          "contact", "sound", "punch", "bite", "slicing", "pulse", "bullet", "wind", "recoil", "secondary"]
@@ -335,6 +340,9 @@ def _move_pack(gen: int) -> tuple[np.ndarray, list]:
         ok = (bp < 60) & (raw["priority"] <= 0) & (raw["max_hits"] <= 1) & ~absolute & (nf > 0) & dmg \
             & (pk[:, MP["pfid"]] == 0)
         pk[:, MP["tera60"]] = np.where(ok, np.log(60 / np.maximum(bp, 1e-6)), 0.0)
+        # the moves of that rule as the simulator has it (used by `_calc(sim=...)`): also those whose power varies, but not from 0 or 150
+        pk[:, MP["min60"]] = (raw["bp"] > 0) & (raw["priority"] <= 0) & (raw["max_hits"] <= 1) & (nf > 0) & dmg \
+            & (pk[:, MP["pfid"]] != PF[1])
     for f in ("contact", "sound", "punch", "bite", "slicing", "pulse", "bullet", "wind"):
         pk[:, MP[f]] = raw[f] * nf * dmg
     pk[:, MP["recoil"]] = (raw["recoil"] > 0) * nf * dmg
@@ -350,9 +358,10 @@ class DamageFeatures(nn.Module):
     """See the module docstring. `trim`: compute only the move slots used anywhere in the batch (one host sync to
     read the count; outputs are padded back to 24). Buffers only, all non-persistent."""
 
-    def __init__(self, gen: int, trim: bool = True):
+    def __init__(self, gen: int, trim: bool = True, tera_matchups: bool = False):
         super().__init__()
-        self.gen, self.trim = gen, trim
+        assert gen >= 9 or not tera_matchups, "tera_matchups needs gen 9"
+        self.gen, self.trim, self.tera_matchups = gen, trim, tera_matchups
         buf = lambda name, x: self.register_buffer(name, torch.as_tensor(np.asarray(x)), persistent=False)  # noqa: E731
         pk, combos = _move_pack(gen)
         buf("m_pack_t", pk.T.copy())
@@ -462,6 +471,8 @@ class DamageFeatures(nn.Module):
         buf("num_i", np.array([0, 2, 2, 1, 0], np.int64))  # aux rows 0-4: attacking stat (atk def spa ...)
         buf("den_i", np.array([1, 3, 1, 1, 1], np.int64))  # defending stat
         buf("mcat_i", np.array([0, 1, 1, 0, 0], np.int64))  # screen / ice scales factor: phys 0, spec 1
+        r = np.arange(4096)[:, None] * np.arange(85, 101) // 100
+        buf("roll_mean", r.mean(1).astype(np.float32))  # mean of the 16 rolls, each rounded down, by the damage before the roll
         self.par_mult = 0.5 if gen >= 7 else 0.25
         buf("opp_i", np.array(list(range(6, 12)) + list(range(6)), np.int64))
 
@@ -629,17 +640,153 @@ class DamageFeatures(nn.Module):
         bfull = torch.cat([torch.cat([z, best_mv[:, :6]], 2), torch.cat([best_mv[:, 6:], z], 2)], 1)
         sfull = torch.cat([torch.cat([z, speed[:, :6]], 2), torch.cat([speed[:, 6:], z], 2)], 1)
         pair = torch.stack([bfull, bfull.transpose(1, 2), sfull], -1)
-        return {"move_vs": move_vs, "active_tera_vs": tera_vs, "speed": speed, "pair": pair}
+        out = {"move_vs": move_vs, "active_tera_vs": tera_vs, "speed": speed, "pair": pair}
+        if self.tera_matchups:
+            air = (1 - ab("levitate")) * (1 - it("airballoon")) * (1 - eff["magnetrise"])
+            # what multiplies the base power itself (the 60 minimum of Tera comes after it), by type and for all moves
+            power = torch.log1p(Yi[..., O_ITB:O_ITB + 20]) + (ab("sandforce") * fcol("sand")[:, None])[
+                ..., None] * torch.log1p(self.v_sandforce) + eff["charge"][..., None] * self.e_logv[1] \
+                + torch.log1p(0.2 * sc(it("stab_item")) * t1h * self.no_typeless)
+            masks = torch.log1p(0.1 * nfz.clamp(max=5) * ab("supremeoverlord"))
+            out["tera_matchups"] = self._tera_matchups(obs, MA, MD, offA, offD, nm, Fv, t1h, tera_flag, tera_t, air,
+                                                       it("ironball"), grounded, power, masks, st5,
+                                                       fn @ self.f_wb + t_["normal"], accw, _log(1 + fn @ self.f_Wv))
+        return out
+
+    # ------------------------------------------------------------------------------------------ Tera, both ways
+
+    def _tera_masks(self, obs: dict[str, Tensor], t1h: Tensor, tera_flag: Tensor, tera_t: Tensor, ironball: Tensor,
+                    nm: int) -> dict[str, Tensor]:
+        """Which rows of `tera_matchups` are valid, and why not ([B] or [B, 4] booleans)."""
+        mn, fn = obs["mon_num"].float(), obs["field_num"].float()
+        living = (mn[..., COL["present"]] * mn[..., COL["active"]] * (1 - mn[..., COL["fainted"]]) > 0).view(-1, 2, 6)
+        idx = living.float().argmax(2) + torch.arange(2, device=mn.device) * 6  # [B,2]: our and their active
+        take = lambda x: x.gather(1, idx.view(-1, 2, *[1] * (x.dim() - 2)).expand(-1, 2, *x.shape[2:]))  # noqa: E731
+        f = lambda n: fn[:, FCOL[n]] > 0  # noqa: E731
+        now = take(torch.where(tera_flag > 0, tera_t, torch.zeros_like(tera_t)))  # [B,2] current Tera type, 0 = none
+        own_t = take(tera_t)[:, 0]
+        post = take(obs["tera_p"].float())[:, 1].clamp(min=0)
+        post = torch.cat([torch.zeros_like(post[:, :1]), post[:, 1:]], 1)
+        n_types = (post > 0).sum(1)
+        mv = take(obs["moves"].long())  # [B,2,24]
+        num = take(obs["move_num"].float())
+        damaging = self.m_pack_t[MP["valid"]][mv] > 0
+        spent = (num[..., 0] > 0) & (num[..., 1] <= 0)  # known, no PP left
+        threat = (take(obs["move_p"].float()) * (damaging & ~spent).float())[:, 1, :nm].clamp(min=0)  # [B,nm]
+        ib = take(ironball) > 0
+        legal = obs["action_mask"] > 0
+        m = {
+            "position": (living.sum(2) == 1).all(1) & ~f("force_switch") & ~f("wait") & ~f("no_active"),
+            "no_gravity": ~f("gravity"),
+            "own_tera": f("can_tera") & ~f("used_tera") & (now[:, 0] == 0) & (own_t > 0),
+            "opp_tera": ~f("opp_used_tera") & (now[:, 1] == 0),
+            "opp_types": (n_types > 0) & (n_types <= MAX_TERA),
+            "own_no_ironball": ~ib[:, 0], "opp_no_ironball": ~ib[:, 1],
+            "own_not_stellar": now[:, 0] != t_["stellar"], "opp_not_stellar": now[:, 1] != t_["stellar"],
+            "threat": threat.sum(1) > 0,
+        }
+        both = m["position"] & m["no_gravity"]
+        filled = mv[:, 0, :4] > 0
+        tera_row = legal[:, 22:26] & filled & m["own_tera"][:, None]
+        m["incoming"] = tera_row & (both & m["own_no_ironball"] & m["opp_not_stellar"] & m["threat"])[:, None]
+        outgoing = (both & m["opp_no_ironball"] & m["opp_tera"] & m["opp_types"])[:, None] & damaging[:, 0, :4]
+        m["outgoing"] = torch.cat([outgoing & legal[:, 6:10] & filled & m["own_not_stellar"][:, None],
+                                   outgoing & tera_row], 1)  # [B,8]
+        return m | {"idx": idx, "now": now, "own_type": own_t, "post": post, "threat_p": threat, "n_types": n_types}
+
+    def _tera_matchups(self, obs: dict[str, Tensor], MA: Tensor, MD: Tensor, offA: dict, offD: dict, nm: int, Fv: Tensor,
+                       t1h: Tensor, tera_flag: Tensor, tera_t: Tensor, air: Tensor, ironball: Tensor, grounded: Tensor,
+                       power: Tensor, power_all: Tensor, st5: Tensor, wb_type: Tensor, accw: Tensor,
+                       lweather: Tensor) -> Tensor:
+        """[B, 8, 16] for our active's moves 0-3 and the same moves with Terastallization; z = (min(expected damage /
+        current HP, 2) / 2, P(KO)), both given that the move hits (docs/council/astra-20261227/TERA-MATCHUPS-SPEC.md):
+          0-3   incoming threat against us now: max_j p_j z_j and sum_j p_j z_j / sum_j p_j over their possible attacks
+          4-7   the same after our Tera                          (0-7 and 14 on the Tera rows only)
+          8-9   our move against their active now
+          10-11 the mean over their possible Tera types          12-13 mean of what their Tera takes away, max(z0 - zt, 0)
+          14    incoming valid                                   15    outgoing valid
+        A second `_calc`: attackers [B,2,2] (ours now / after Tera; theirs now / dead), defenders [B,2,10] (theirs now /
+        after each of up to nine Tera types; ours now / after Tera / dead). A Tera changes the holder's defending types
+        (not Stellar), hence Ice's Defense in snow and Rock's Special Defense in sand, whether it touches the ground,
+        and, attacking, the terrain bonus; its own types stay for STAB. `_calc(sim=...)` is closer to the simulator than
+        the old features: see there. scripts/netv2_teramatch/simcheck.py compares every cell with the simulator."""
+        B, dev = MA.shape[0], MA.device
+        m = self._tera_masks(obs, t1h, tera_flag, tera_t, ironball, nm)
+        idx = m["idx"]
+        take = lambda x: x.gather(1, idx.view(B, 2, *[1] * (x.dim() - 2)).expand(B, 2, *x.shape[2:]))  # noqa: E731
+        q, ty = torch.topk(m["post"], MAX_TERA, dim=1)  # their possible Tera types; zeros are dead rows
+        q = q / q.sum(1, keepdim=True).clamp(min=1e-12)
+        z = torch.zeros(B, MAX_TERA - 1, dtype=torch.long, device=dev)
+        types = torch.stack([torch.cat([m["now"][:, :1], m["own_type"][:, None], z], 1),
+                             torch.cat([m["now"][:, 1:], ty], 1)], 1)  # [B,2,10] Tera type of each state, 0 = none
+        live = torch.stack([torch.cat([torch.ones_like(q[:, :1]), (m["own_type"] > 0).float()[:, None], z.float()], 1),
+                            torch.cat([torch.ones_like(q[:, :1]), (q > 0).float()], 1)], 1)
+        base = take(t1h)[:, :, None]  # [B,2,1,20]
+        eff = torch.where(((types > 0) & (types != t_["stellar"]))[..., None], Fn.one_hot(types, 20).float(), base)
+        snow, sand = Fv[:, self.FC["snow"]].view(B, 1, 1, 1), Fv[:, self.FC["sand"]].view(B, 1, 1, 1)
+        wx = lambda e: 1 + snow * e[..., t_["ice"], None] * self.snow_v + sand * e[..., t_["rock"], None] * self.sand_v  # noqa: E731
+        stat = wx(eff) / wx(base)  # [B,2,10,5] on the packed S5, which has the bonus of the original types
+        up = 1 - eff[..., t_["flying"]].clamp(max=1)
+        ground = torch.maximum(up * take(air)[..., None], take(ironball)[..., None])  # gravity: no features at all
+        terr = Fv[:, [self.FC["eterr"], self.FC["gterr"], self.FC["pterr"]]] @ self.e_logv[2:5]
+        flag, S = (types > 0).float()[..., None], (B, 2, 1 + MAX_TERA)
+
+        def states(M, off, changed):
+            X = take(M)[:, :, None].expand(*S, M.shape[-1]).clone()
+            X[..., off["alive"]] *= live[..., None]
+            X[..., off["S5"]] *= stat
+            X[..., off["tera_flag"]], X[..., off["tera_t"]] = flag, types.float()[..., None]
+            for k, v in changed.items():
+                X[..., off[k]] = v(X[..., off[k]])
+            return X
+        A = states(MA, offA, {"latt": lambda x: x + (ground - take(grounded)[..., None])[..., None] * terr.view(
+            B, 1, 1, 20)})[:, :, :2]
+        A[:, 1, 1, offA["alive"]] = 0.0
+        # Body Press attacks with the Defense and its boosts, but with the modifiers of the Attack (no snow, no Eviolite)
+        S5, raw = A[..., offA["S5"]].clone(), take(st5)[:, :, None]
+        S5[..., 1] = raw[..., 1] * S5[..., 0] / raw[..., 0]
+        A[..., offA["S5"]], A[..., offA["eff_a"]] = S5, S5 * A[..., offA["bm5"]]
+        # the drop of Dragon moves in Misty Terrain is part of the power here, not of the defender's column
+        # and Thick Fat and the like halve the attack, before the roll; of that column only Fluffy's fire is a final modifier
+        fluffy = MD[..., offD["ab1"]][..., A1["fluffy"], None] * Fn.one_hot(torch.tensor(t_["fire"], device=dev), 20)
+        dt = MD[..., offD["dt"]] - fluffy
+        D = states(MD, offD, {"grounded": torch.zeros_like, "dt": lambda x: take(fluffy)[:, :, None].expand_as(x)}).flip(1)
+        sim = {"power": take(power)[:, :, None] + ground[:, :, :2, None] * (terr + X13 * (terr > 0)).view(B, 1, 1, 20),
+               "power_all": take(power_all)[:, :, None, None],
+               "misty": Fv[:, self.FC["mterr"]].view(B, 1, 1) * ground.flip(1),
+               "resist": torch.log1p(take(dt)).flip(1)[:, :, None].expand(-1, -1, 1 + MAX_TERA, -1)}
+        k0 = A.shape[-1] - 2 * nm
+        _, f1, ko, _ = self._calc(A, D, A[..., k0:k0 + nm].long(), A[..., k0 + nm:], offA, offD, Fv, wb_type,
+                                  obs["side_num"].float()[:, [1, 0], :3], accw, lweather, sim=sim)
+        zz = torch.stack([f1 / 2, ko], -1)  # [B,2,10,2,nm,2]
+        # incoming: their active's possible attacks on us, now and after our Tera
+        p = m["threat_p"][:, None, :, None] * zz[:, 1, :2, 0]  # [B,2,nm,2]
+        mean = p.sum(2) / m["threat_p"].sum(1).clamp(min=1e-12).view(B, 1, 1)
+        inc = torch.cat([p.amax(2), mean], -1).flatten(1)[:, None].expand(B, 4, 8)
+        vin = m["incoming"].float()[..., None]
+        inc, vin = (torch.cat([torch.zeros_like(x), x], 1) for x in (inc * vin, vin))
+        # outgoing: our moves (now, then after our Tera) on their active, now and after each possible Tera
+        o = zz[:, 0, :, :, :4].transpose(1, 2).transpose(2, 3).reshape(B, 8, 1 + MAX_TERA, 2)  # [B,8,10,2]
+        z0, zt, w = o[:, :, 0], o[:, :, 1:], q.view(B, 1, MAX_TERA, 1)
+        vout = m["outgoing"].float()[..., None]
+        res = torch.cat([z0, (w * zt).sum(2), (w * (z0[:, :, None] - zt).clamp(min=0)).sum(2)], -1) * vout
+        return torch.cat([inc, res, vin, vout], -1)
 
     # ------------------------------------------------------------------------------------------ core
 
     def _calc(self, A: Tensor, D: Tensor, mv: Tensor, mt_obs: Tensor, offA: dict, offD: dict, Fv: Tensor,
-              wb_type: Tensor, screens: Tensor, accw: Tensor, lweather: Tensor) -> tuple[Tensor, ...]:
+              wb_type: Tensor, screens: Tensor, accw: Tensor, lweather: Tensor,
+              sim: dict | None = None) -> tuple[Tensor, ...]:
         """Group g of attackers (g = 0: our 6 mons + our terastallized active, g = 1: their 6 mons + a dead row) vs
         the other side's 6 mons. A [B,G,NA,K] / D [B,G,ND,K] packed mon features (offA / offD: column slices),
         mv / mt_obs [B,G,NA,NM] move ids / observed move types, Fv [B,15] field flags, wb_type [B] weather ball
         type, screens [B,G,3] on the defenders' side, accw [B,3,2] accuracy (mult, add) by kind, lweather [B,20]
-        log weather multiplier by type. -> (f0, f1, P(KO), f3), each [B,G,ND,NA,NM]."""
+        log weather multiplier by type. -> (f0, f1, P(KO), f3), each [B,G,ND,NA,NM].
+        `sim` (the Tera matchups only; without it nothing changes): three rules as the simulator has them. (1) The
+        power of a move is a whole number, and a Terastallized mon's move of its Tera type (Stellar: of any type) has at least 60 power, after everything that
+        multiplies the power: `power` [B,G,NA,20] by type and `power_all` [B,G,NA,1], logs, `misty` [B,G,ND] = Misty Terrain under
+        the defender. The defender's Thick Fat and the like, `resist` [B,G,ND,20], act on the attack. (2) Damage before the random roll is a whole number and (3) so is the rolled one, before STAB, and for
+        P(KO) that after STAB (moves that hit once; not fixed damage)."""
         gen = self.gen
         B, G, NA, NM = mv.shape
         ND = D.shape[2]
@@ -710,7 +857,7 @@ class DamageFeatures(nn.Module):
         fin = u(torch.log(a1("allmoves"))) + torch.gather(lt[..., 0, :], -1, tcol)
         rest = fin + torch.gather(lt[..., 1, :], -1, tcol) + u(torch.log(torch.floor(2 * a1("level") / 5) + 2)) \
             + torch.gather(torch.log(pf), -1, c("pfid").long())
-        if gen >= 9:
+        if gen >= 9 and sim is None:
             rest = rest + c("tera60") * ((mtype == u(tt)) & u(tera > 0)).float()
         LA = LA + rest * c("nf")
         LF = LF + fin * c("nf")
@@ -808,11 +955,36 @@ class DamageFeatures(nn.Module):
         lF.mul_(am(nf))
         Fm, Nm = lFN.clamp_(min=NEG).exp_().unbind(2)
         valid = c("valid") * u(a1("alive"))  # exact zeros: invalid / status moves, absent or fainted attackers
+        if sim is not None:
+            ext0 = lambda x: torch.gather(torch.cat([x, x[..., t_["ice"]:t_["ice"] + 1], torch.zeros_like(x[..., :1])], -1), -1, tcol)  # noqa: E731
+            lp = c("lbp") + c("tech_ok") * u(wlin[..., MP["tech_ok"] - L0]) + c("ate_ok") * u(wlin[..., MP["ate_ok"] - L0]) \
+                + (Pt[MP["contact"]:MP["secondary"] + 1] * (wl + X13 * ((wl - LN(1.3)).abs() < 1e-5))[MP["contact"] - L0:]
+                   ).sum(0) \
+                + torch.gather(torch.log(pf), -1, c("pfid").long()) + ext0(sim["power"]) + sim["power_all"]
+            low = am(c("min60") * u(tera) * ((mtype == u(tt)) | u(tt == t_["stellar"])).float())
+            misty = am((mtype == t_["dragon"]).float()) * torch.log1p(-0.5 * dl(sim["misty"]))
+            res = torch.gather(ext(sim["resist"]), -1, tcol.view(B, G, 1, NA * NM).expand(B, G, ND, NA * NM)).view(
+                B, G, ND, NA, NM) * nmb[:, :, None, :, None]
+            P = torch.exp(am(lp) + misty)  # [B,G,ND,NA,NM]; rounded (x.5 down), except where the defender's weight sets it
+            whole = torch.where(am(((c("lbp") > 0) | (c("pfid") > 0)) & (nf > 0)), torch.ceil(P - 0.5 - 5e-4), P)
+            Xg = Xg * torch.exp(misty + res) * torch.where((low > 0) & (whole < 60), 60.0, whole) / P
         dmax = torch.addcmul(am(2 * nf * valid * torch.exp(LF)), am(torch.exp(LA) * valid), Xg).mul_(Fm)
         mean = (dmax * Nm).mul_(am(c("roll")))
         hp100 = dl((100 * d1("hp")).clamp(min=1e-3))
         inv = am(c("inv"))
         pko = torch.maximum(torch.div(hp100, dmax).ceil_(), am(c("lo"))).mul_(-inv).add_(101 * inv).clamp_(0, 1)
+        if sim is not None:
+            wea, crit = am(torch.exp(ext0(lw.expand(B, G, NA, 20)))), am(torch.exp(c("lconst")))
+            last = am(torch.exp(LF)) / (wea * crit) * Fm  # STAB, type chart, Life Orb, ...: after the roll
+            x = torch.floor(dmax / (last * wea * crit).clamp(min=1e-12) + 1e-3)  # 0 for an invalid move
+            x = torch.floor(torch.where(wea == 1, x, torch.ceil(x * wea - 0.501)) * crit + 1e-3)
+            own_t = am(torch.exp(ext0(torch.log(stab))))  # after STAB a whole number again, x.5 down
+            need = torch.ceil(dl(d1("hp")) * own_t / last.clamp(min=1e-12) - 1e-3).clamp(min=1)
+            need = torch.floor((need - 0.5) / own_t + 1e-4) + 1
+            roll = torch.ceil(100 * need / x.clamp(min=1e-3) - 1e-3).clamp(min=85)
+            once = (am(nf * (c("lh") == 0).float()) * (x < 4095) > 0) & (x > 0)
+            mean = torch.where(once, self.roll_mean[x.clamp(0, 4095).long()] * last * Nm, mean)
+            pko = torch.where(once, ((101 - roll) / 16).clamp(0, 1), pko)
         pko.mul_(PMg).mul_(Nm)
         alive_d = d1("alive")
         f0 = (mean * dl(alive_d / d1("maxhp"))).clamp_(max=4)
