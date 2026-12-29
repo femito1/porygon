@@ -22,14 +22,14 @@ NETS = {"../T.pt": "7969697382c42b9d8abff365a240b91e5664f97f68fc9b6c615841d6594d
 SCREEN = ("BASE", "D1", "D4", "D4R", "D8")
 PHASES = {"screen": (8268000, 64, 10), "confirm": (8268100, 100, 10), "persona": (8268600, 125, 8), "ceiling": (8268600, 125, 8), "free": (8268600, 125, 8), "informed": (8268600, 125, 8), "raresearch": (8281000, 250, 8), "raresmoke": (8289000, 1, 1), "sightsearch": (8292000, 375, 8), "sightsmoke": (8298000, 1, 1), "twin": (8292000, 375, 8), "twinnew": (8293000, 375, 8), "twinsmoke": (8298000, 1, 1),
           "size": (8292000, 375, 8), "sizenew": (8293000, 375, 8), "sizesmoke": (8298000, 1, 1),
-          "counter": (8296000, 400, 10), "countersmoke": (8298000, 1, 1)}  # first seed, shards, pairs in a shard
+          "counter": (8296000, 400, 10), "countersmoke": (8298000, 1, 1), "main7085": (8451000, 375, 8)}  # first seed, shards, pairs in a shard
 
 
 def task(name):
     """(module, seed, pairs, args) registered for the shard PHASE-ARM-K."""
     phase, arm, k = name.split("-")
     first, shards, pairs = PHASES[phase]
-    assert 0 <= int(k) < shards and (phase not in ("ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke", "twin", "twinnew", "twinsmoke", "size", "sizenew", "sizesmoke", "counter", "countersmoke") or arm in {**{x: ("P3", "G", "BP3", "BG") for x in ("size", "sizenew", "sizesmoke")}, **{x: ("P3", "G", "CP3", "CG") for x in ("counter", "countersmoke")}, "twin": ("TP3", "TG"), "twinnew": ("P3", "G", "TP3", "TG"), "twinsmoke": ("P3", "TP3", "TG"), "sightsearch": ("P3", "G"), "sightsmoke": ("P3", "G"), "raresearch": ("P3", "J"), "raresmoke": ("P3", "J"), "ceiling": ("ITEMS", "SEEN", "MIX"), "free": ("FREE", "WIDE", "MIX"), "informed": ("INFORMED", "EXACT", "MIX")}[phase])
+    assert 0 <= int(k) < shards and (phase not in ("ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke", "twin", "twinnew", "twinsmoke", "size", "sizenew", "sizesmoke", "counter", "countersmoke", "main7085") or arm in {"main7085": ("P3", "G"), **{x: ("P3", "G", "BP3", "BG") for x in ("size", "sizenew", "sizesmoke")}, **{x: ("P3", "G", "CP3", "CG") for x in ("counter", "countersmoke")}, "twin": ("TP3", "TG"), "twinnew": ("P3", "G", "TP3", "TG"), "twinsmoke": ("P3", "TP3", "TG"), "sightsearch": ("P3", "G"), "sightsmoke": ("P3", "G"), "raresearch": ("P3", "J"), "raresmoke": ("P3", "J"), "ceiling": ("ITEMS", "SEEN", "MIX"), "free": ("FREE", "WIDE", "MIX"), "informed": ("INFORMED", "EXACT", "MIX")}[phase])
     return ARMS[arm][0], first + int(k) + (500 if arm in ("J", "G", "TG", "BG", "CG") else 0), pairs, ARMS[arm][1].split()
 
 
@@ -44,6 +44,12 @@ if __name__ == "__main__":
     if phase == "counterall":  # counterall 1 | 2: the shards up to the look of netv2_counter/PREREG.md, and those after it; both arms side by side
         for k in {"1": range(160), "2": range(160, 400)}[sys.argv[2]]:
             for name in (f"counter-{a}-{k}" for a in ("P3", "CP3", "G", "CG")):
+                module, seed, pairs, args = task(name)
+                print(f"{name} {module} {seed} {pairs} {' '.join(args)}")
+        sys.exit()
+    if phase == "main7085":  # netv2_main7085/PREREG.md: one list for each network, the opponents side by side
+        for k in range(375):
+            for name in (f"main7085-{a}-{k}" for a in ("P3", "G")):
                 module, seed, pairs, args = task(name)
                 print(f"{name} {module} {seed} {pairs} {' '.join(args)}")
         sys.exit()
