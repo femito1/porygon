@@ -49,13 +49,15 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   playout targets: the student memorises and does not generalise); 8 layers instead of 4; deeper MCTS with the
   network inside; a small CPU value net in the engine; searching every legal move; weighing hidden sets by the
   opponent's past orders; a looped transformer (forecast gain about 0); a third simulated opponent; a simulated
-  opponent that sees its own Tera types; recipe changes
+  opponent that sees its own Tera types; always searching the other Tera version of the favourite move (−0.38
+  [−1.46, +0.71] at the first look, stopped by its rule); recipe changes
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`). Half way, raw: 50.38 [50.06, 50.70] for the big one, enough to go on, not a verdict.
-- **COUNTER:** the search also considers that the opponent may Terastallize (`scripts/netv2_counter/PREREG.md`).
+- **TERAMATCH:** two matched trainings, one with extra inputs that say what Terastallizing changes in damage taken and
+  dealt, then a direct match (`scripts/netv2_teramatch/PREREG.md`). Result expected on 30 or 31 December.
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of
