@@ -9,7 +9,7 @@ The main training sees its own Tera types since 6,785.6M decisions. Is its netwo
 ## The two networks
 
 - **Incumbent:** SIGHT, `7969697382c42b9d`.
-- **Challenger:** the first regular checkpoint of G9q at or above 7,085.69M decisions (about 7,090M), kept separately as soon as it appears; a copy is cooled for 5M decisions as SIGHT was (cosine to zero, with its optimizer, average weights and opponents). The main training goes on meanwhile and is not touched.
+- **Challenger:** the first regular checkpoint of G9q at or above 7,085.69M decisions (about 7,090M), kept separately as soon as it appears; a copy is cooled for 5M decisions as SIGHT was (`netv2_sight/run_sight.sh`: learning rate on a cosine down to a tenth, entropy floor 0.35, with its optimizer, average weights and opponents). The main training goes on meanwhile and is not touched.
 
 If that checkpoint cannot be used (damaged, or a guard of the training has tripped), the next regular one takes its place, chosen before any of its games.
 

@@ -3,7 +3,7 @@
 # many worlds the big network gets (time_worlds.py), small's starts to play at once; each plays its own arm's list and then the other's from the end; the last one scores once -> size-final/RESULT.txt in the home folder, which has room when the shared disk is full.
 # help: a third machine, which only plays. May be started again: finished shards stay, and a machine only releases claims that it made itself. FINAL_* are for the test with early networks: FINAL_SMALL, FINAL_BIG (networks), FINAL_DIR, FINAL_LIST (first lines of each list).
 set -uo pipefail; ulimit -Su hard
-C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/size-20261224; REAL=/homes/fr1226/porygon-runs/size-final F=${FINAL_DIR:-$REAL}; NEW=/homes/fr1226/porygon-runs/size-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
+C=/vol/bitbucket/fr1226/porygon-ws-netv2/council; D=$C/size-20261224; REAL=/homes/fr1226/porygon-runs/size-final END=/homes/fr1226/porygon-runs/size-end F=${FINAL_DIR:-$REAL}; NEW=/homes/fr1226/porygon-runs/size-new; PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python; H=$(hostname)
 ME=$1; declare -A N=([small]=${2:-15} [big]=${3:-10}); OTHER=$([ "$ME" = big ] && echo small || echo big); LIST=${FINAL_LIST:-1500}
 if [ -n "${FINAL_SMALL:-}${FINAL_BIG:-}${FINAL_LIST:-}" ]; then  # a test must never leave anything where the real one looks
   [ -n "${FINAL_SMALL:-}" ] && [ -n "${FINAL_BIG:-}" ] && [ "$LIST" -lt 1500 ] && [ "$(realpath -m "$F")" != "$REAL" ] || { echo "a test needs FINAL_SMALL, FINAL_BIG, FINAL_LIST below 1500 and its own FINAL_DIR"; exit 1; }
@@ -15,16 +15,17 @@ need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || die "$1: not the registe
 have() { ls "$F/$1/done" 2>/dev/null | grep -c "^size\(new\)\?-"; }
 export PYTHONPATH="$F/code/src:$F/code" PORYGON_PS=/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11 PORYGON_NODE=/vol/bitbucket/fr1226/gloria/.node/bin/node OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 
+from() { if [ -e "$END/small/DONE" ] && [ -e "$END/big/DONE" ]; then echo "$END/view/$1"; else echo "$D/$1"; fi; }  # both trained to the end on the home disk (home_end.sh), or, as first planned, on the shared one
 takes() {  # until the shared disk takes 200 MB: it was full for five hours on 2026-12-27
   local t="$F/.space-$ME" n=0; until head -c 200M /dev/zero > "$t" 2>/dev/null && [ "$(stat -c %s "$t" 2>/dev/null)" = 209715200 ]; do rm -f "$t"; n=$((n + 1)); [ $((n % 12)) != 1 ] || say "the shared disk is full: waiting"; sleep 300; done; rm -f "$t"; }
 prepare() {  # the code of netv2_twin with the new lists, the opponents, and both trained networks
   local a; rm -rf "$F/code.tmp"
   for a in small big; do mkdir -p "$F/$a"/{claims,parts,done}; done
-  cp "${FINAL_SMALL:-$D/small/cd/final.pt}" "$F/small/net.pt" && cp "${FINAL_BIG:-$D/big/cd/final.pt}" "$F/big/net.pt" || return 1
+  cp "${FINAL_SMALL:-$(from small)/cd/final.pt}" "$F/small/net.pt" && cp "${FINAL_BIG:-$(from big)/cd/final.pt}" "$F/big/net.pt" || return 1
   cp "$C/twin-20261224"/{P3,P4,G}.pt "$F/"; need "$F/P3.pt" 620146b08a5302ff; need "$F/P4.pt" 48926a2c88fe211a; need "$F/G.pt" b585f6a0914aa997; need "$NEW/requests.json.gz" bf30587c8b6c3cc8; need "$NEW/trial3-arms.json" 10a820a15ab79aec
   cp -r "$C/twin-20261224/code" "$F/code.tmp" && cp "$NEW"/deep_{tasks,score}.py "$NEW/deep_worker.sh" "$F/code.tmp/scripts/netv2_ledger/" && mkdir -p "$F/code.tmp/scripts/netv2_size" && cp "$NEW"/{time_worlds,final_score}.py "$F/code.tmp/scripts/netv2_size/" &&
     cp "$NEW/trial3-arms.json" "$NEW/requests.json.gz" "$F/" && mv "$F/code.tmp" "$F/code" || return 1
-  if [ -n "${FINAL_SMALL:-}" ]; then echo "EQUAL TIME (a test)" > "$F/equal.txt"; else PYTHONPATH="$D/code" "$PY" "$D/code/scripts/netv2_size/rate.py" "$D" end > "$F/equal.txt" || return 1; fi
+  if [ -n "${FINAL_SMALL:-}" ]; then echo "EQUAL TIME (a test)" > "$F/equal.txt"; else PYTHONPATH="$D/code" "$PY" "$D/code/scripts/netv2_size/rate.py" "$(dirname "$(from small)")" end > "$F/equal.txt" || return 1; fi
   echo "$(sha256sum < "$F/small/net.pt" | cut -c1-16) $(sha256sum < "$F/big/net.pt" | cut -c1-16)" > "$F/NETS"; touch "$F/PREPARED"; }
 register() {  # register small|big : its lists, and what may not change any more
   local x=$1; ln -sfn ../code "$F/$x/code"
@@ -43,7 +44,7 @@ play() {  # play small|big LIST
 smoke() { [ -e "$F/$ME/SMOKED" ] || { play "$ME" smoke; [ "$(ls "$F/$ME/done" | grep -c '^sizesmoke-')" = 2 ] || die "smoke"; touch "$F/$ME/SMOKED"; say "smoke: 2 of 2"; }; }
 
 say "waits for both networks"
-until [ -n "${FINAL_SMALL:-}" ] || { [ -e "$D/small/DONE" ] && [ -e "$D/big/DONE" ]; }; do [ ! -e "$D/STOP" ] || { say "STOP: no final"; exit 0; }; sleep 60; done
+until [ -n "${FINAL_SMALL:-}" ] || { [ -e "$(from small)/DONE" ] && [ -e "$(from big)/DONE" ]; }; do [ ! -e "$D/STOP" ] || { say "STOP: no final"; exit 0; }; sleep 60; done
 if [ "$ME" = help ]; then
   while [ $(( $(have small) + $(have big) )) -lt $((2 * LIST)) ]; do
     [ ! -e "$F/FAILED-small" ] || [ ! -e "$F/FAILED-big" ] || exit 1
