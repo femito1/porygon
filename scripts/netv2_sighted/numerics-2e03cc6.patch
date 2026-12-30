@@ -1,0 +1,87 @@
+--- a/src/porygon/v2/train.py	2026-12-30 03:31:17.844222369 +0000
++++ b/src/porygon/v2/train.py	2026-12-30 03:31:17.847837803 +0000
+@@ -266,6 +266,9 @@
+     return torch.stack(losses).sum()
+ 
+ 
++LOG_RATIO_CAP = 20.0  # e^20: far outside every clip range, so an ordinary sample is untouched; beyond it a sample has no policy gradient
++
++
+ def ppo_losses(out: dict, mb: dict, args, normalized: bool = False) -> dict[str, torch.Tensor]:
+     mask = mb["action_mask"] > 0
+     logp_all = torch.log_softmax(out["logits"].float(), -1)
+@@ -277,7 +280,7 @@
+     # not clipped before the first step; without it, the behaviour log-probs are the proximal policy
+     decoupled = "logp_prox" in mb
+     log_ratio = logp - (mb["logp_prox"] if decoupled else mb["logp"])
+-    ratio = log_ratio.exp()
++    ratio = log_ratio.clamp(max=LOG_RATIO_CAP).exp()  # float32 overflows at 88.7, and infinity times an advantage of 0 is NaN
+     adv = mb["adv"]
+     if not normalized:
+         adv = (adv - adv.mean()) / (adv.std() + 1e-8) if adv.numel() > 1 else adv
+@@ -301,12 +304,13 @@
+     with torch.no_grad():
+         kl = ((ratio - 1) - log_ratio).mean()
+         clip = ((ratio - 1).abs() > args.clip_range).float().mean()
++        capped = (log_ratio.abs() > LOG_RATIO_CAP).float().sum()
+         r_mean, r_std = ratio.mean(), ratio.std() if ratio.numel() > 1 else torch.zeros_like(ratio.mean())
+         # sharpness: share of real choices (>= 2 legal actions) whose top action has probability >= 0.9
+         multi = mask.sum(-1) >= 2
+         ptop = ((probs.max(-1).values >= 0.9) & multi).float().sum() / multi.float().sum().clamp(min=1.0)
+     return {"pg": pg, "ent": ent, "za": za, "vf": vf, "kl": kl, "clip": clip, "ratio_mean": r_mean, "ratio_std": r_std,
+-            "kla": kla, "ptop": ptop}
++            "kla": kla, "ptop": ptop, "capped": capped}
+ 
+ 
+ def _trunk_grad(loss: torch.Tensor, params: list) -> torch.Tensor:
+@@ -501,6 +505,7 @@
+     tensors = {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in data.items()}
+     n = len(data["action"])
+     m = Meter()
++    steps = {"n": 0, "bad": 0, "capped": 0.0}
+     t0 = time.time()
+     dmg_all = rollout_damage(net, tensors, keys)
+     if getattr(args, "decoupled", False):  # proximal log-probs: one no-grad pass at the update's starting weights
+@@ -583,6 +588,7 @@
+                 (total * w).backward()
+                 for k in ("pg", "ent", "za", "vf", "kl", "clip", "kla", "ptop"):
+                     sums[k] = sums.get(k, 0.0) + w * L[k].detach()
++                sums["capped"] = sums.get("capped", 0.0) + L["capped"]
+                 sums["aux"] = sums.get("aux", 0.0) + w * aux.detach()
+                 sums["total"] = sums.get("total", 0.0) + w * total.detach()
+             if distill_on:  # --distill: one extra pass on labelled train rows, added to this step's gradient
+@@ -595,6 +601,12 @@
+                     (args.distill_coef * ce).backward()
+                     m.add("loss/distill", ce.item())
+             gn = torch.nn.utils.clip_grad_norm_(net.parameters(), args.max_grad_norm)
++            steps["n"] += 1
++            steps["capped"] += float(sums["capped"])
++            if not torch.isfinite(gn):  # one such step would leave NaN in every weight: the weights and the optimizer stay as they are
++                steps["bad"] += 1
++                opt.zero_grad(set_to_none=True)
++                continue
+             opt.step()
+             for k in ("pg", "ent", "za", "vf", "kl", "clip", "ptop"):
+                 m.add(f"loss/{k}", float(sums[k]))
+@@ -606,6 +618,8 @@
+     for prm in frozen_now:
+         prm.requires_grad_(True)
+     st = m.means()
++    st["diag/ratio_capped"], st["diag/steps_rejected"] = steps["capped"], steps["bad"]
++    st["diag/all_steps_rejected"] = float(steps["bad"] == steps["n"])
+     st.update(mon)  # --kl-monitor (empty without it)
+     if anchor is not None:
+         st["perf/kl_anchor_coef"] = anchor_coef
+@@ -1606,6 +1620,12 @@
+                 for k, v in st.items():
+                     self.writer.add_scalar(k, v, c["steps"])
+                 self.log(self._line(n, st))
++                if st["diag/ratio_capped"] or st["diag/steps_rejected"]:
++                    self.log(f"numerics: {st['diag/ratio_capped']:.0f} samples with a probability ratio beyond e^{LOG_RATIO_CAP:.0f}, "
++                             f"{st['diag/steps_rejected']:.0f} steps without a finite gradient left out")
++                self.no_step = getattr(self, "no_step", 0) + 1 if st["diag/all_steps_rejected"] else 0
++                if self.no_step >= 5:
++                    self.trip_guard("numerics: no step with a finite gradient in 5 updates")
+                 # guard: entropy above --guard-entropy-max (or --guard-entropy-rel x the first 5 updates' mean) for 5
+                 # updates in a row (drift towards uniform) -> stop
+                 if a.guard_entropy_rel > 0 and not a.guard_entropy_max and updates_here <= 5:

@@ -111,7 +111,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     `other`: a second network; in every odd world it plays the opponent (its critic is never used). A list of n networks: world k is played against net if k % (n + 1) is 0, else against number k % (n + 1).
     `mirror`: this network plays the opponent in the worlds where `net` would (scripts/netv2_twin); our side and every value stay with `net`.
     `kept`: filled with root id -> the numbers of the worlds that count, in the order of the rows returned.
-    `know` ('seen', 'items' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities) or for all (evaluation only, never to play).
+    `know` ('seen', 'items', 'moves' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities, or only their moves) or for all (evaluation only, never to play).
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
     `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
@@ -141,6 +141,10 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
         why["exact: not possible, drawn as before"] += sum(bool(w.get("spliced")) for w in made)
         why.update("untold: " + x for w in made for x in w.get("untold", ()))
+        for x in (x for w in made for x in w.get("told", ())):  # know="moves": living Pokemon whose moves were given, and how many of these had not been shown
+            why["told: Pokemon"] += 1
+            why["told: Pokemon with a hidden move"] += x > 0
+            why["told: hidden moves"] += x
         why.update("world: " + (w.get("error") or w.get("reason"))[:90] for w in made if not w.get("sampled"))
         made = [w for w in made if w.get("sampled")]
         forks = []
@@ -261,7 +265,7 @@ def main():
     ap.add_argument("--foe-net", type=Path, help="the opponent's network (default: --net)")
     ap.add_argument("--other", type=Path, help="a second network: it plays the simulated opponent in every odd world")
     ap.add_argument("--mirror", type=Path, help="this network plays the simulated opponent in the worlds where our own would (netv2_twin)")
-    ap.add_argument("--know", choices=("seen", "items"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities")
+    ap.add_argument("--know", choices=("seen", "items", "moves"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities, or their moves")
     ap.add_argument("--trust", type=float, default=0.0, help="weigh the drawn teams by how well they explain the opponent's past orders, to this power (scripts/netv2_evidence)")
     ap.add_argument("--exact", action="store_true", help="draw the unseen Pokemon of the opponent by Showdown's own team generator")
     ap.add_argument("--streams", type=Path, help="write what the searching player saw, in the form of recorded arena games (for replies.py)")

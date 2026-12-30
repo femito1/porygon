@@ -199,7 +199,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     const names = named && Array.from({length: E.nActions(9)}, (_, a) => { try { return E.actionToChoice(t, a); } catch { return null; } });
     if (look) return {id, sampled: true, obs, names, ...(team === true ? {team: W.particle(battle, opp, taken)} : {})};  // only to ask the opponent: nothing is kept
     const refused = saveWorld(id, battle, trackers, () => ({...run.snapshot(), usernames}));
-    return {id, sampled: true, obs, refused, names, ...(truth && truth.why.length ? {untold: truth.why} : {}), ...(team === true ? {team: W.particle(battle, opp, taken)} : {}), ...(byRules && byRules.failed ? {spliced: true} : {})};
+    return {id, sampled: true, obs, refused, names, ...(truth && truth.why.length ? {untold: truth.why} : {}), ...(truth && truth.told && truth.told.length ? {told: truth.told} : {}), ...(team === true ? {team: W.particle(battle, opp, taken)} : {}), ...(byRules && byRules.failed ? {spliced: true} : {})};
   }
   if (op === 'hfork') {
     const saved = roots.get(root);

@@ -60,7 +60,8 @@ function restat(battle, p) {
  * longer stands in the way (deep.py; off in the one-turn search that is already deployed). `truth` (belief.py, evaluation only): {seen, unseen}: the opponent's real
  * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same.
  * With `items` only the real (original) item and ability of the seen Pokemon are known: the set is drawn among those that have them. A Pokemon that is missing from `truth.seen`
- * is drawn as usual. `truth.why` counts what could not be told. */
+ * is drawn as usual. `truth.why` counts what could not be told.
+ * With `moves` (scripts/netv2_moves) only the four real moves of the seen Pokemon are known: the set is drawn among the library's sets with exactly these moves that fit what was shown. */
 function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null, exact = null) {
   const side = battle.sides[opp];
   const L = E.lib(9);
@@ -88,6 +89,12 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
       const same = E.consistentRevealed(e.sets.filter(has), v.revealed, null, null, v.tera);
       if (same.length) pool = same;
       else truth.why.push(`no library set of ${mon.species} with ${told.item} and ${told.ability}`);
+    }
+    if (told && truth.moves) {
+      const with4 = e.sets.filter(x => x.moves.length === told.moves.length && x.moves.every(m => told.moves.includes(toID(m)))), fit = with4.filter(x => v.tera === null || x.tera === v.tera);
+      if (fit.length) { pool = E.consistentRevealed(fit, v.revealed, v.ability, v.item, v.tera); if (!mon.fainted) truth.told.push(told.moves.length - v.revealed.length); }
+      else truth.why.push(`no library set of ${mon.species} with its moves${with4.length ? ' and its Tera type' : ''}`);
+      told = null;  // nothing else of the real set is used
     }
     const drawn = pool[draw(prng, pool.map(x => x.n))], s = told && !truth.items ? told : drawn;
     if (kept) kept.set(key, s);
@@ -165,15 +172,16 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
   return true;
 }
 
-/** The real sets of side `opp` for `resample`: of the Pokemon that tracker `t` has seen ('seen'), only their item and ability ('items'), or of all ('all'). */
+/** The real sets of side `opp` for `resample`: of the Pokemon that tracker `t` has seen ('seen'), only their item and ability ('items') or only their moves ('moves'), or of all ('all'). */
 function truth(battle, t, opp, know) {
-  assert(['seen', 'items', 'all'].includes(know));
-  const why = [], mons = battle.sides[opp].pokemon;
+  assert(['seen', 'items', 'moves', 'all'].includes(know));
+  const why = [], mons = battle.sides[opp].pokemon, worn = new Set(mons.filter(p => p.illusion).map(p => p.illusion.fullname));
   // a name that was only ever worn by a disguised Illusion user belongs to a Pokemon that has not been seen
-  const known = mons.filter(p => t.oppTeam.has(p.fullname) && (p.previouslySwitchedIn > 0 || (why.push('a disguise: its real owner has not been seen'), false)));
+  const known = mons.filter(p => t.oppTeam.has(p.fullname) && (p.previouslySwitchedIn > 0 || (why.push('a disguise: its real owner has not been seen'), false))
+    && (!worn.has(p.fullname) || (why.push('a disguise is worn now: it is not this Pokemon that stands there'), false)));
   const of = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
   return {
-    why, items: know === 'items',
+    why, told: [], items: know === 'items', moves: know === 'moves',
     seen: new Map(known.map(p => [p.fullname, {moves: p.set.moves.map(toID), ability: p.set.ability, base: p.baseAbility, item: p.set.item,
       tera: p.set.teraType, evs: of.map(k => p.set.evs[k]), ivs: of.map(k => p.set.ivs[k])}])),
     unseen: know === 'all' ? mons.filter(p => !t.oppTeam.has(p.fullname)).map(p => structuredClone(p.set)) : null,

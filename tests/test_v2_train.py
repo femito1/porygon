@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -268,6 +269,61 @@ def _train(run_dir: Path, *extra: str) -> subprocess.CompletedProcess:
            "--grad-ratio-every", "1", "--run-dir", str(run_dir), *TINY_ARGS, *extra]
     env = {"PYTHONPATH": str(ROOT / "src"), "PATH": "/usr/bin:/bin", "HOME": str(Path.home())}
     return subprocess.run(cmd, cwd=run_dir.parent, env=env, capture_output=True, text=True, timeout=900)
+
+
+def test_extreme_ratio_is_capped_and_ordinary_ones_are_untouched():
+    """A stored log-probability far below the current one: float32 overflows and infinity x 0 is NaN; now the sample has no gradient."""
+    from porygon.v2.train import LOG_RATIO_CAP, ppo_losses
+    a = SimpleNamespace(adv_clip=0.0, clip_range=0.2)
+    n = 6
+    torch.manual_seed(0)
+    logits = torch.randn(n, 5)
+    mb = {"action_mask": torch.ones(n, 5), "action": torch.arange(n) % 5, "adv": torch.tensor([1.0, -1.0, 0.0, 0.5, -0.5, 0.0]), "ret": torch.zeros(n)}
+    now = torch.log_softmax(logits, -1).gather(1, mb["action"][:, None]).squeeze(1)
+
+    def run(gap):
+        x = logits.clone().requires_grad_(True)
+        L = ppo_losses({"logits": x, "win_logit": torch.zeros(n)}, mb | {"logp": now - gap}, a, normalized=True)
+        return L, torch.autograd.grad(L["pg"], x)[0]
+
+    usual = torch.tensor([0.3, -0.3, 0.1, 0.0, 5.0, -5.0])
+    L, g = run(usual)
+    ratio = usual.exp()
+    want = -torch.min(ratio * mb["adv"], ratio.clamp(0.8, 1.2) * mb["adv"]).mean()
+    assert torch.allclose(L["pg"], want, atol=1e-6) and L["capped"] == 0 and torch.isfinite(g).all()
+    for gap in (89.0, 200.0, float("inf")):  # the advantage of the last one is 0: the case that gave NaN
+        L, g = run(torch.cat([usual[:4], torch.tensor([gap, gap])]))
+        assert all(torch.isfinite(L[k]) for k in ("pg", "clip", "ent", "vf")) and torch.isfinite(g).all(), gap
+        assert (g[4:] == 0).all() and L["capped"] == 2
+    assert 1.2 < math.exp(LOG_RATIO_CAP) < 1e10
+
+
+def test_step_without_finite_gradient_is_left_out(monkeypatch):
+    """One minibatch with a NaN loss: its step is refused (weights, optimizer), the others are the same as ever, and the update says so."""
+    import porygon.v2.train as T
+    from test_v2_distill import rollout, tiny_net
+    net, data, args = tiny_net(), rollout(), parse_args(["--batch-size", "32", "--n-epochs", "2"])
+    real, calls = T.ppo_losses, []
+
+    def broken(which):
+        def f(out, mb, a, normalized=False):
+            calls.append(1)
+            L = real(out, mb, a, normalized=normalized)
+            return L | {"pg": L["pg"] * float("nan")} if which == "all" or len(calls) == which else L
+        return f
+
+    before = {k: v.clone() for k, v in net.state_dict().items()}
+    monkeypatch.setattr(T, "ppo_losses", broken("all"))
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+    st = ppo_update(net, opt, data, args, torch.device("cpu"), False, False)
+    assert st["diag/all_steps_rejected"] == 1 and st["diag/steps_rejected"] == len(calls) and not opt.state
+    assert all(torch.equal(v, before[k]) for k, v in net.state_dict().items())
+    calls.clear()
+    monkeypatch.setattr(T, "ppo_losses", broken(2))
+    st = ppo_update(net, opt, data, args, torch.device("cpu"), False, False)
+    assert st["diag/steps_rejected"] == 1 and st["diag/all_steps_rejected"] == 0 and math.isfinite(st["loss/pg"])
+    assert all(torch.isfinite(v).all() for v in net.state_dict().values() if v.is_floating_point())
+    assert any(not torch.equal(v, before[k]) for k, v in net.state_dict().items())
 
 
 @pytest.mark.skipif(not _server_up(), reason="no Showdown server on localhost:8000")

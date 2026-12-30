@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # follow.sh wait | more LIST WORKERS : what comes after TERAMATCH on its card (DECISION-2.md, section 3), without a person.
 # wait: a step in the A40's job, whose outer script is held so that the old training line does not start. Reads TERAMATCH's verdict. ADVANCE: prepares TERASEARCH.md (one shard with the start networks, the worlds, the folders tera and control)
-# and plays it. CLOSED or UNDECIDED: helps with MAIN7085, then prepares SIXTURNS.md (timing, folder six) and plays it. NO VERDICT: only MAIN7085. more: another machine helps with whatever is registered. No score is computed here.
+# and plays it. CLOSED or UNDECIDED: helps with MAIN7085, then prepares SIXTURNS.md (timing, folder six) and plays it. NO VERDICT: only MAIN7085. more: another machine helps with whatever is registered, and when all of it is played it plays netv2_moves. No score is computed here.
 set -uo pipefail; ulimit -Su hard; S=${F_HOME:-/homes/fr1226/porygon-runs}; M=$S/main7085 TM=$S/teramatch PY=${F_PY:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}; ME=$1; W=${F_WAIT:-60}
 say() { echo "$(date -u +%FT%TZ) follow $ME ($(hostname -s)): $*" | tee -a "$M/STATUS"; }
 die() { say "STOPPED: $*"; exit 1; }
-play() { [ -e "$M/$1/REGISTRATION.sha256" ] || return 0; bash "$M/code/scripts/netv2_main7085/play.sh" "$M/$1" "$2" "$3"; }  # play FOLDER LIST WORKERS
-if [ "$ME" = more ]; then for x in sight challenger tera control six; do play $x "$2" "$3"; done; exit 0; fi
+full() { local n; n=$(cat "$M/$1/tasks-front.txt" 2>/dev/null | wc -l); [ "$n" -gt 0 ] && [ "$(ls "$M/$1/done" 2>/dev/null | wc -l)" -ge "$n" ]; }
+play() { [ -e "$M/$1/REGISTRATION.sha256" ] || return 0; ! full "$1" || return 0; bash "$M/code/scripts/netv2_main7085/play.sh" "$M/$1" "$2" "$3"; }  # play FOLDER LIST WORKERS
+if [ "$ME" = more ]; then for x in sight challenger tera control six; do play $x "$2" "$3"; done
+  [ -e "$S/moves/REGISTRATION.sha256" ] || exit 0  # netv2_moves/PREREG.md: only after all of the above, which the card of `wait` prepares
+  until grep -qE 'follow wait .*(all games are there|CLOSED, slower|STOPPED|TERAMATCH: NO VERDICT)' "$M/STATUS"; do sleep "$W"; for x in tera control six; do play $x "$2" "$3"; done; done
+  bash "$M/code/scripts/netv2_main7085/play.sh" "$S/moves" "$2" "$3"; exit; fi
 exec 9> "$M/lock-follow"; flock -n 9 || { echo "already runs"; exit 1; }; N=${F_WORKERS:-12}
 until [ -e "$TM/DONE" ]; do [ ! -e "$TM/FAILED" ] || die "TERAMATCH: $(head -c 200 "$TM/FAILED")"; sleep "$W"; done
 v=$(grep -oE '^(ADVANCE|CLOSED|UNDECIDED|NO VERDICT)' "$TM/eval/RESULT.txt" | head -n 1); [ -n "$v" ] || die "no verdict in RESULT.txt"; say "TERAMATCH: $v"
