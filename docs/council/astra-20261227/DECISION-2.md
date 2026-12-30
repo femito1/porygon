@@ -95,3 +95,14 @@ I reviewed the repository read-only and opened no unfinished scores. Timing and 
 
 ## Carried out
 
+**12-30 00:05Z.** Checked first: every line of code it cites says what it claims (reference job ends at 750 shards; the finals ask for 20 cores each; the check for harm still pinned the blind network; G9P4 would have gone on after TERAMATCH; SIZE's cooldown needs the shared disk). The seeds were used nowhere before.
+
+| Point | What was done |
+|---|---|
+| 1, 2: MAIN7085 | Registered before any game (`scripts/netv2_main7085/PREREG.md`). dove01 plays the incumbent until its job ends (no successor); dove02's next job (1605240) goes on with it, cools the new checkpoint and plays it. A waiter copies the first state at or above 7,085.69M. |
+| 3: A40 | The outer script of job 1604277 is held: G9P4 cannot start. A step waits for TERAMATCH's verdict and starts the row of the table that applies (`follow.sh`). The successor 1604635 stays queued until TERAMATCH has ended cleanly. TERASEARCH is registered (`TERASEARCH.md`). |
+| 4: six turns | Registered (`SIXTURNS.md`), after MAIN7085's games. |
+| 5: SIZE | From the end of its main stage on, everything goes to the home disk (`scripts/netv2_size/home_end.sh`, armed on both machines); the finals read it there (new jobs 1605236, 1605237). Room: 6.7 of 11.7 GB used; still expected: Tera comparison 1.3, new opponents 0.6, SIZE 1.5, the matches 0.8. |
+| 5: harm | `scripts/netv2_harm` uses SIGHT and the corrected damage code in both arms. |
+
+One thing decided here because the text left it open: SIGHT's cooldown goes down to a tenth of the learning rate, not to zero; the challenger's is the same.
