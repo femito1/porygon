@@ -271,3 +271,156 @@ What it means for the second number (arithmetic, not a measurement of C):
 - 38% of 40,960 decisions are about 15,600 branches an update, each up to two simulated turns and three evaluations (two choices, one value). Ordinary games need about 0.67 turns and 1.33 evaluations for each learner's decision (half of the battles teach both sides), so the branches need about 1.14 times the turns and 0.86 times the evaluations of the ordinary games once more. At the same price for each: C about 1.56 to 1.75 on a T4 and 1.43 to 1.58 on the A30, E about 0.94 to 1.05 and 1.04 to 1.15.
 
 Looked at afterwards, without a rule, from the sketches of the same gradients: the squared length of the mean gradient is 0.0033 +- 0.0007 (ordinary) and 0.0031 +- 0.0005 (paired), a block's noise 0.351 and 0.212. The noise equals the signal at about 110,000 decisions [77,000, 192,000] for the ordinary estimator and 70,000 [53,000, 105,000] for the paired one; an update has 40,960. In the usual quadratic picture, progress for each decision goes with 1 / (1 + that number / batch): 1.36 times as much at our batch, 1.64 only for much smaller batches.
+
+## Fourth answer (16:34:14Z), word for word
+
+Asked with the facts of the section above: does the timing program stay, or not, and what is the next step toward the goal?
+
+#### Decision — finish the timing test, change the research direction
+
+**Yes, honour the registration.** Build the timing experiment now and run it after the registered matches.
+
+I expect it to fail. But the distinction between an estimated cost and a measured cost matters here.
+
+| Quantity | Result |
+|---|---:|
+| Gradient noise removed | 39.0% [M, derived] |
+| Maximum affordable training overhead | 9.3% [D] |
+| Expected T4 overhead | 56–75% [E] |
+| Expected improvement per T4-hour | 0.94–1.05× [E] |
+| Required improvement | 1.50× |
+
+The eight ABBA groups should take approximately **1.2–1.3 T4-hours** [E], before warm-up. Preserve the six-hour total budget and the original decision rule.
+
+Use a genuine batched implementation alongside the ordinary training path. Charge every additional operation. No subsequent optimization campaign if it fails.
+
+The quadratic calculation in point 5 strengthens my pessimism, but it is an approximation for an optimizer that actually performs multiple minibatch updates and three PPO epochs.
+
+#### The more important finding
+
+**We have demonstrated that a substantial fraction of our learning noise is removable.**
+
+The expensive part is discovering it through simulation on every training update.
+
+My next question is whether we can teach a small network to identify that noise from information already available during ordinary training.
+
+I investigated this just now using the completed December ledger, independently of today's gradient measurement.
+
+For each position, I estimated how much one-turn squared gradient could theoretically be removed by a perfect predictor with different information.
+
+| Information available to the predictor | Estimated removable share |
+|---|---:|
+| True position, ordinary prediction | 29.9% |
+| True position and opposing choice | 35.3% |
+| True position, gradient-weighted prediction | 52.1% |
+| True position and opposing choice, gradient-weighted | **58.5% [42.0%, 73.1%]** |
+
+These are new exploratory measurements from 1,265 positions, with 4,000 bootstrap samples grouped by battle. I used independent sampled actions to estimate the squared conditional expectation, avoiding the optimistic bias from squaring a noisy sample mean.
+
+This is a theoretical opportunity at the logits for one turn. An actual learned predictor could recover considerably less.
+
+#### Next experiment — predict the noise without playing another turn
+
+During training, both players choose their actions simultaneously. We know which action the opponent submitted before either action resolves.
+
+Imagine the opponent chooses a devastating attack. Some of the subsequent deterioration in our position was predictable from that opposing choice, regardless of which move we sampled.
+
+We can subtract that predictable component from the advantage assigned to our move.
+
+Crucially, we can train the predictor to remove noise where it has the greatest effect on the policy gradient.
+
+##### Exact design
+
+For an ordinary training decision with advantage A, sampled action a and policy π, define
+
+`w = 1 − 2π(a) + Σ πᵢ²`
+
+This is the squared length of the log-policy gradient at the logits.
+
+Train a separate small predictor B by minimizing
+
+`w × (A − B)²`
+
+Then use `(A − B) × ∇log π(a)` for the policy gradient.
+
+The predictor receives detached representations of both players' positions before the turn, their existing value estimates, our action probabilities and the opponent's submitted action. It must never receive our sampled action, realized damage, move order or subsequent information.
+
+Its prediction is frozen before evaluating the gradients. The actor never receives privileged information. The ordinary value targets remain unchanged.
+
+The expected unclipped policy gradient is preserved because the baseline is independent of our sampled action conditional on the available information.
+
+**This differs materially from K4**, which replaced the critic inside the advantage calculation and trained it on terminal outcomes (`scripts/netv2_k4/K4-STAGE0-PREREG.md:37–58`). Here the existing critic and advantage calculation stay intact.
+
+##### First test
+
+- Same frozen SIGHT network and opponent mixture as PAIRGRAD.
+- 524,288 fresh decisions to fit the predictor.
+- Two hidden layers of width 128, GELU, three epochs, AdamW at 0.001.
+- Evaluate on 128 fresh, battle-disjoint blocks of 1,024 decisions using the existing PAIRGRAD gradient measurement.
+- Apply the correction at simultaneous decisions against network opponents. All other rows remain ordinary and count toward the result.
+- No simulator branches.
+- Advance to timing only with R ≥ 1.5 and a positive improvement at the 95% lower bound. Require the same E ≥ 1.5 per GPU-hour afterward.
+
+**Budget three dedicated T4-hours initially** [E], after the registered queue and PAIRGRAD timing. Prepare it now. Keep NOAUX and the main training unchanged.
+
+If this fails, close this family of variance-reduction experiments for now. We should then concentrate on whichever of SIZE, MOVES and the searched challengers demonstrates the greatest actual opportunity.
+
+My confidence in the learned predictor is modest. The important difference is that success could improve every subsequent training run without paying for another battle simulation at every selected move.
+
+I checked the completed archives locally. I have not measured the predictor's attainable accuracy, execution cost or effect on playing strength.
+
+### What was checked (2026-12-30, Claude)
+
+- The table of what a perfect predictor could remove is right: 29.9, 35.3, 52.1 and 58.5% [42.0, 73.1], recomputed with a program of my own from the same records (`scripts/netv2_foresee/ledger_check.py`).
+- These are shares of one turn's noise. If only this turn's noise shrinks and every turn carries the same noise, this turn holds 1 - (gamma lambda)^2 = 43% of the whole, and a perfect predictor with the best information gives R = 1 / (1 - 0.43 x 0.585) = 1.34 [1.22, 1.46 from the interval]; the bar is 1.5. What a predictor could take from later turns (the critic's lasting error about the hidden part of the position) is not in the records.
+- The assumption of equal noise holds in today's games as far as they show it: the first two decisions carry 69.9% of the squared advantage (68.2% weighted with 1 - sum pi^2) [M]; equal noise says 67.7%.
+- K4 is as described: critics with and without the opponent's sets, fitted to the end of the battle.
+
+## Fifth answer (16:38:39Z), word for word
+
+Asked with the check above (a perfect predictor of this turn's noise alone gives R = 1.34): does the predictor test stay as designed, change, or is it dropped?
+
+**Keep the predictor test as designed, including R ≥ 1.5.**
+
+I found a way to measure the missing quantity in point 4.
+
+The December luck experiment contains 156 starting positions with eight independent continuations each. We can estimate how much of the advantage is predictable from the starting position by multiplying advantages from different continuations of the same position. That avoids mistaking sampling noise for predictability.
+
+I just performed that analysis on all 1,248 completed continuations, pooling both seats and bootstrapping by starting position.
+
+| Predictable component | Share of squared advantage [M, exploratory] |
+|---|---:|
+| First-turn contribution to removable noise | 23.9% [15.8%, 31.7%] |
+| Additional contribution from predicting later turns | **18.9% [14.1%, 24.1%]** |
+| Whole advantage | **42.9% [33.1%, 52.3%]** |
+
+Source data and generation method: `scripts/netv2_ledger/luck.py:102–151`, `evidence/luck/s*.jsonl.gz`.
+
+That corresponds to a perfect position-dependent predictor removing enough noise for **R ≈ 1.75** [D] on this measure, even without observing the opponent's submitted move.
+
+The later component is substantial. The assumption that only the current turn's noise can shrink is too pessimistic.
+
+There is an important counterweight. A predictor using only the disagreement between the two players' value estimates removed just **3.3%** [M] in a leave-one-position-out calculation. The learned predictor will need to understand considerably more than that disagreement.
+
+##### Decision
+
+- Keep the original design, three T4-hour budget and advancement thresholds.
+- Train against the **whole advantage**, as specified.
+- Preserve the existing queue and PAIRGRAD timing.
+- If the predictor fails, close this research direction without another variation.
+
+My expectation remains that failure is more likely than success. But the evidence now justifies the experiment.
+
+The archive uses an older network, joint-turn intervals and unweighted advantages. I have not established the corresponding full-network gradient reduction on SIGHT. That is precisely what the fresh experiment must measure.
+
+### What was checked (2026-12-30, Claude)
+
+- The whole share is right: 42.9% [33.1%, 52.4%], recomputed with a program of my own (`scripts/netv2_foresee/luck_check.py`: 156 positions, 1,248 continuations, products of different continuations only); a perfect predictor gives R = 1.75 on this measure. My split of it differs with the definition: the first turn alone 20.8%, what the later turns add 22.0%.
+- So my ceiling of 1.34 was too low: the records do hold the later turns' part, and I had said that they did not.
+- For R = 1.5 the learned predictor must find 78% of what a perfect one finds (33.3 of 42.9 points), without the opponent's choice, which adds something.
+
+### What was done (Claude, 2026-12-30 16:35Z to 16:54Z)
+
+- **The cost of the pairs**: `scripts/netv2_pairgrad/time.sh` and `timing/`, registered as the section "The second number, as the program does it" of its PREREG.md. Branches run inside the training's own simulator processes and share the networks' passes with the ordinary games. A trial of four small updates on dove02 ran through (4,652 branches in one update of 9,644 decisions, none lost); its times are not used.
+- **The predictor**: `scripts/netv2_foresee` (PREREG.md, foresee.py, score.py, run.sh), with tests.
+- Both wait in job 1606162 (it replaces 1606117) behind all registered matches, the cost first.

@@ -52,3 +52,15 @@ Six hours of a T4 in all. State in `~/porygon-runs/pairgrad` on the cluster.
 
 - **The first number runs at once** (amended 2026-12-30 16:15Z, before its first battle; Codex astra's third answer): the trial run took 85 seconds for a pair, and dove02's T4 is empty until MAIN7085's challenger is there. Five workers, stopped at 17:20Z or as soon as the challenger's state appears, whichever comes first (`gap.sh`). Finished pairs stay; missing ones are played after the registered matches (MAIN7085, SIXTURNS, MOVES), in the job behind dove02's. Scored once, with all 64.
 - **The second number**, if earned, runs after the registered matches.
+
+## The second number, as the program does it
+
+Registered 2026-12-30 after the first number (R = 1.640 [1.582, 1.701], DECISION-8.md) and before the first update of its measurement. Rule, groups and place are those above; this section only says how C is measured.
+
+- **It is the real training**: `porygon.v2.train` with SIGHT's network and opponents, the settings of MAIN7085's cooldown on a T4 (`scripts/netv2_main7085/challenger.sh`), the main training's `--opp-fast all`, 40,960 decisions an update, and simulator processes on all cores but two, as the main training has them. `scripts/netv2_pairgrad/time.sh`.
+- **Branches run inside it** (`timing/host.js`, `timing/copy.js`, `timing/pairs.py`): the battle is copied in the memory of its simulator process (0.66 ms, checked against the simulator's own way to save a battle), and its rows go through the same passes of the learner's and the opponents' networks as the ordinary games' rows. Policy loss: the two clipped terms of the paired estimator. `tests/test_pairgrad_timing.py` shows on real battles that a branch which repeats the real move sees what the battle itself shows next, that the coefficients are the estimator's, and that updates without pairs are the ordinary training's, number for number.
+- **Four updates to warm up, then 32**: eight groups A-B-B-A, one update a letter. Time of an update: from before the actor's refresh to the end of learning. C = seconds for a decision with pairs / without, all 16 updates of each kind together.
+- **Left out, in favour of the pairs**: branches against the two simple bots (8% of the battles against others) and at the few decisions whose opponent does not answer in the same message.
+- One T4 that nothing else uses, at most three hours; a cut run starts again from its beginning, at most twice. Scored once: `python -m scripts.netv2_pairgrad.timing.run --score OUT TIME.json`. No improving of the program after a CLOSED.
+- A trial run of four small updates came before, only to see that it runs; its times are not used.
+
