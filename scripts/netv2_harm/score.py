@@ -31,7 +31,7 @@ def design():
     """What the manifests, the folder dates and the lists of files say against run.sh."""
     status, listed, bad = (D / "STATUS").read_text(), (D / "REGISTRATION.sha256").read_text(), []
     seed, sha = re.search(r"prepared, seed (\d+), new network (\w{16})", status).groups()
-    for name, want in (("net.pt", "363404a17d7a2527"), ("P4.pt", "48926a2c88fe211a"), ("new.pt", sha)):
+    for name, want in (("net.pt", "7969697382c42b9d"), ("P4.pt", "48926a2c88fe211a"), ("new.pt", sha)):
         if not re.search(rf"^{want}\w* +{re.escape(name)}$", listed, re.M):
             bad.append(f"{name}: another network")
     bad += [f"not the registered files at the {m}" for m in ("start", "end") if (D / f"{m}.sha256").read_text() != listed]

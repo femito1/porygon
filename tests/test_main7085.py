@@ -94,3 +94,79 @@ def test_the_runner_leaves_a_living_machine_its_claim_and_stops_when_nothing_com
     (r / "beat-otherhost").touch()
     done = play(r)
     assert done.returncode == 1 and "STOPPED: nothing new in 60 rounds, 0 of 3" in done.stdout and (r / "claims/main7085-P3-0").exists()
+
+
+def home(tmp_path, verdict, fits=True, worse=False):
+    """a made-up ~/porygon-runs in which the programs that need a card only leave their files"""
+    m, tm = tmp_path / "main7085", tmp_path / "teramatch"
+    led, own = m / "code/scripts/netv2_ledger", m / "code/scripts/netv2_main7085"
+    for d in (led, own, m / "code/src", m / "new2", tm / "eval", tmp_path / "counter-new", *(tm / x / "cd" for x in ("tera", "control")), m / "sight", m / "challenger"):
+        d.mkdir(parents=True)
+    (led / "deep.py").write_text("import json, sys\nv = lambda k: sys.argv[sys.argv.index(k) + 1]\nx = " + (".1 * v('--net').endswith('tera.pt')" if worse else "0") + "\nopen(v('--out'), 'w').write('\\n'.join(json.dumps({'kind': 'root', 'v': .5 + x + i}) for i in range(60)))\n")
+    (own / "play.sh").write_text(f'echo "$(basename $1) $2 $3" >> {tmp_path}/played\n')
+    for n in ("deep_tasks.py", "deep_score.py"):
+        (m / "new2" / n).write_text((ROOT / "scripts/netv2_ledger" / n).read_text())
+    (m / "new2/near.py").write_text((ROOT / "scripts/netv2_main7085/near.py").read_text())
+    (m / "new2/time_worlds.py").write_text(f"import json, sys\njson.dump({{'worlds': int(sys.argv[8]), 'fits': {fits}}} if len(sys.argv) > 7 else {{'worlds': 58}}, open(sys.argv[6], 'w'))\n")
+    for f in (*(m / f"{x}.pt" for x in ("P3", "P4", "G")), m / "sight/net.pt", m / "sight/REGISTRATION.sha256", m / "challenger/REGISTRATION.sha256", tm / "tera.pt", tm / "control.pt", tm / "tera/cd/final.pt", tm / "control/cd/final.pt", tm / "DONE"):
+        f.write_text(f.name + f.parent.parent.name)
+    (tm / "eval/RESULT.txt").write_text(f"{verdict}: made up\n")
+    r = subprocess.run(["bash", ROOT / "scripts/netv2_main7085/follow.sh", "wait"], capture_output=True, text=True, timeout=60, env={**os.environ, "F_HOME": str(tmp_path), "F_PY": sys.executable, "F_WAIT": "1"})
+    played = (tmp_path / "played").read_text().splitlines() if (tmp_path / "played").exists() else []
+    return m, r, played
+
+
+def test_after_a_yes_the_searched_match_of_the_tera_inputs(tmp_path):
+    m, r, played = home(tmp_path, "ADVANCE")
+    assert r.returncode == 0 and played == ["tera front 12", "control front 12"], r.stdout + r.stderr
+    lines = (m / "tera/tasks-front.txt").read_text().splitlines()
+    assert len(lines) == 750 and all("--worlds 58 " in x and x.startswith("main7085-W") for x in lines) and (m / "tera/tasks-back.txt").read_text().splitlines() == lines[::-1]
+    assert all("--worlds 64 " in x for x in (m / "control/tasks-front.txt").read_text().splitlines()) and not (m / "six").exists()
+    assert (m / "tera/net.pt").read_text() == "final.pttera" and "../P3.pt" in (m / "tera/REGISTRATION.sha256").read_text()
+
+
+def test_start_networks_that_play_differently_stop_it(tmp_path):
+    m, r, played = home(tmp_path, "ADVANCE", worse=True)
+    assert r.returncode == 1 and "does not treat the two start networks alike" in r.stdout and not played and not (m / "tera").exists()
+
+
+@pytest.mark.parametrize("verdict", ["CLOSED", "UNDECIDED"])
+def test_after_a_no_the_promotion_test_then_six_turns(tmp_path, verdict):
+    m, r, played = home(tmp_path, verdict)
+    assert r.returncode == 0 and played == ["sight front 12", "challenger back 12", "six front 12"], r.stdout + r.stderr
+    lines = (m / "six/tasks-front.txt").read_text().splitlines()
+    assert len(lines) == 750 and all("--worlds 80 --depth 6 --mean" in x and x.startswith("main7085-H") for x in lines) and (m / "six/net.pt").read_text() == (m / "sight/net.pt").read_text()
+
+
+def test_six_turns_too_slow_and_no_verdict(tmp_path):
+    m, r, played = home(tmp_path / "a", "CLOSED", fits=False)
+    assert r.returncode == 0 and "SIXTURNS: CLOSED, slower" in r.stdout and len(played) == 2 and not (m / "six").exists()
+    m, r, played = home(tmp_path / "b", "NO VERDICT")
+    assert r.returncode == 0 and len(played) == 2 and not (m / "code2").exists()
+
+
+@pytest.mark.parametrize("slow, fits", [(.004, True), (.007, False)])
+def test_a_fixed_search_is_timed_against_the_live_one(tmp_path, monkeypatch, slow, fits, capsys):
+    torch = pytest.importorskip("torch")
+    import time
+    import types
+    from collections import Counter
+
+    from scripts.netv2_size import time_worlds
+
+    class Searcher:
+        def __init__(self, net, *, weights, worlds, **_):
+            self.weights, self.worlds, self.stats = weights, worlds, Counter()
+
+        def decide(self, *_):
+            assert (self.worlds, len(self.weights)) in ((64, 8), (80, 6), (64, 6))  # the last one: to warm up
+            time.sleep(slow if len(self.weights) == 6 else .0055)
+    monkeypatch.setitem(sys.modules, "porygon.v2.model", types.SimpleNamespace(load=lambda *_: types.SimpleNamespace(eval=lambda: None)))
+    monkeypatch.setitem(sys.modules, "scripts.netv2_ledger.deepplayer", types.SimpleNamespace(DeepSearcher=Searcher))
+    monkeypatch.setattr(time_worlds, "N", 20)
+    with gzip.open(tmp_path / "r.json.gz", "wt") as f:
+        json.dump({"username": "x", "requests": [{"stream": [], "focal": 0}] * 20}, f)
+    (tmp_path / "arms.json").write_text(json.dumps({"sight": {"net": "n", "worlds": 64, "chunk": 64, "seconds": 19, "weights": [.125] * 8}}))
+    time_worlds.measure(tmp_path / "r.json.gz", tmp_path / "arms.json", "a", "a", tmp_path / "out.json", json.dumps({"weights": [1 / 6] * 6}), "80")
+    got = json.loads((tmp_path / "out.json").read_text())
+    assert got["fits"] is fits and [r["worlds"] for r in got["rows"]] == [64, 80] and len(got["option"]["weights"]) == 6

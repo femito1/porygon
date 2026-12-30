@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # run.sh DIR NEW_SHA16 SEED prepare|play : the check for harm against Foul Play (what it means and when it stops: netv2_sight/SEARCH-PREREG.md, "Added 2026-12-24").
-# The live network and a new one, the live bot's search and settings, both on the same teams: two parts of 504 games an arm (252 pairs each), the second part in the other order. Program: the
-# one of the 71.03 run (council/fpreplay4-20261218) with today's deep.py for both arms. First a pilot of 24 games an arm on teams of its own, read for faults only. No result is printed here; score.py does that once.
-# Inside an allocation with 1 GPU and 24 cores that trains nothing. DIR/new holds this file, score.py, deep.py and new.pt (the new network).
+# The live network (since 2026-12-28 SIGHT, 7969697382c42b9d) and a new one, the live bot's search and settings, both on the same teams: two parts of 504 games an arm (252 pairs each), the second part in the other order. Program: the
+# one of the 71.03 run (council/fpreplay4-20261218) with today's deep.py and the live source of today (corrected weight steps, e7b0d3d2; model.py and stacked.py know the two-sided Tera inputs) for both arms. First a pilot of 24 games an arm on teams of its own, read for faults only. No result is printed here; score.py does that once.
+# Inside an allocation with 1 GPU and 24 cores that trains nothing. DIR/new holds this file, score.py, deep.py, damage.py, model.py, stacked.py and new.pt (the new network); net.pt (the live one) is taken from the live bot's folder.
 set -uo pipefail
 [ -n "${HARM_CLEAN:-}" ] || exec env -i HARM_CLEAN=1 HOME="$HOME" USER="$USER" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 SLURM_JOB_ID="$SLURM_JOB_ID" CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}" bash "$0" "$@"
 ulimit -Su hard
@@ -13,8 +13,8 @@ need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || fail "$1: not the regist
 list() { bash "$L/code/scripts/netv2_ledger/fp_replay_register.sh" "$L" && (cd "$L" && sha256sum new.pt new/run.sh new/score.py); }
 if [ "$4" = prepare ]; then
   [ ! -e "$L/code" ] || fail "prepared before"
-  cp -r "$O/code" "$L/code" && cp "$L/new/deep.py" "$L/code/scripts/netv2_ledger/deep.py" && cp "$O/net.pt" "$O/P4.pt" "$L/" && cp "$L/new/new.pt" "$L/new.pt" || fail "copy"
-  need "$L/net.pt" 363404a17d7a2527; need "$L/P4.pt" 48926a2c88fe211a; need "$L/new.pt" "$SHA"
+  cp -r "$O/code" "$L/code" && cp "$L/new/deep.py" "$L/code/scripts/netv2_ledger/deep.py" && cp "$L"/new/{damage,model,stacked}.py "$L/code/src/porygon/v2/" && cp "$O/P4.pt" "$L/" && cp "$HOME/porygon-runs/bot/sight.pt" "$L/net.pt" && cp "$L/new/new.pt" "$L/new.pt" || fail "copy"
+  need "$L/net.pt" 7969697382c42b9d; need "$L/code/src/porygon/v2/damage.py" 90731fff8995ae51; need "$L/P4.pt" 48926a2c88fe211a; need "$L/new.pt" "$SHA"
   list > "$L/REGISTRATION.sha256" || fail "list of files"; say "prepared, seed $SEED, new network $SHA"; exit
 fi
 registered() { list > "$L/$1.sha256" && cmp "$L/$1.sha256" "$L/REGISTRATION.sha256" || fail "files changed"; say "files as registered at the $1"; }

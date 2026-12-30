@@ -1,7 +1,8 @@
 """How many simulated worlds may the big network have for the small one's thinking time? (PREREG.md, "Final, with the search")
 time_worlds.py pick STREAMS FIRST BOT_NAME OUT.json.gz        200 requests of recorded arena games since battle FIRST, drawn once, before any timing
 time_worlds.py time REQUESTS ARMS.json SMALL BIG OUT.json [counter]     the live bot's own search (DeepSearcher with the settings of the arena arm), one request at a time, both networks in turn on one card
-counter: the second one searches with the extra option of scripts/netv2_counter (its network may be the same). Prints the number and the report; no game is played and no choice is looked at."""
+counter: the second one searches with the extra option of scripts/netv2_counter (its network may be the same). '{"weights": [...]}' WORLDS instead: the second one has these settings and this fixed number of worlds,
+and only this is answered: is it, by the middle pass of three, not slower than the first (netv2_main7085/SIXTURNS.md). Prints the number and the report; no game is played and no choice is looked at."""
 import gzip
 import json
 import random
@@ -63,7 +64,7 @@ def choose(compare, centre, full, most=4):
     return None, seen
 
 
-def measure(path, arms, small, big, out, option=None):
+def measure(path, arms, small, big, out, option=None, fixed=None):
     import torch
     from porygon.v2.model import load
     from scripts.netv2_ledger.deepplayer import DeepSearcher
@@ -71,7 +72,7 @@ def measure(path, arms, small, big, out, option=None):
     todo, name = data["requests"], data["username"]
     deep = {k: v for k, v in json.loads(Path(arms).read_text())["sight"].items() if k not in ("net", "worlds", "chunk", "seconds")}
     full = json.loads(Path(arms).read_text())["sight"]["worlds"]
-    s = {a: DeepSearcher(load(Path(f), deep.get("device", "cpu")).eval(), seed=5, worlds=full, chunk=full, seconds=1000.0, **deep, **({option: True} if option and a == "big" else {})) for a, f in (("small", small), ("big", big))}
+    s = {a: DeepSearcher(load(Path(f), deep.get("device", "cpu")).eval(), seed=5, worlds=full, chunk=full, seconds=1000.0, **{**deep, **((json.loads(option) if option.startswith("{") else {option: True}) if option and a == "big" else {})}) for a, f in (("small", small), ("big", big))}
 
     failed = []
 
@@ -116,6 +117,12 @@ def measure(path, arms, small, big, out, option=None):
         return st.median(st.mean(t for t, _ in one_pass) for one_pass in x)
     start = time.monotonic()
     run([("small", full), ("big", full)], range(0, N, 10), 1)  # warm
+    if fixed:
+        r = run([("small", full), ("big", int(fixed))], range(N), PASSES)
+        done = {"fits": mean(r["big", int(fixed)]) <= mean(r["small", full]), "worlds": int(fixed), "option": json.loads(option), "card": torch.cuda.get_device_name() if torch.cuda.is_available() else "none",
+                "failures": len(failed), "failed": failed[:20], "rows": [{"arm": a, "worlds": w, "mean_s": round(mean(x), 3), "passes_s": [round(st.mean(t for t, _ in q), 3) for q in x]} for (a, w), x in r.items()]}
+        Path(out).write_text(json.dumps(done, indent=1))
+        return print(json.dumps(done))
     first = run([("small", full), *(("big", w) for w in (8, 16, 32, full))], range(0, N, 5), 1)  # where to look; does not count
     goal, points = mean(first["small", full]), [(w, mean(first["big", w])) for w in (8, 16, 32, full)]
     centre = full
