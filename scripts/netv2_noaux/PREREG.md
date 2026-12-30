@@ -53,4 +53,17 @@ Astra's expectation: between −1 and +1.
 
 ## When and where
 
-In the next stretch of the A40 that belongs to training, after the current decisions about the network's form (MAIN7085, TERAMATCH, SIZE) and the queue behind them (SIXTURNS, MOVES, the one-hour speed check): by default at the start of job 1604635, through `runs/g9/INLINE_CMD`. About 15 to 16 hours of training and one hour of match. Everything is kept in `~/porygon-runs/noaux` (about 1.6 GB).
+In the next stretch of the A40 that belongs to training, after the current decisions about the network's form (MAIN7085, TERAMATCH, SIZE) and the queue behind them (SIXTURNS, MOVES, the one-hour speed check): in a job of its own on the A40, 1606088 (`job.sbatch`), which starts when job 1604277 ends. (Written first: at the start of job 1604635 through `runs/g9/INLINE_CMD`. The shared disk takes no new file since, so that way is closed; the program is the same.) About 15 to 16 hours of training and one hour of match. Everything is kept in `~/porygon-runs/noaux` (about 1.6 GB).
+
+## Before the start: the rehearsal (2026-12-30 15:53Z, on the A40)
+
+Passed, with every check of the list above. The size of the side tasks' push, on the first real minibatch (2,048 decisions) of each start, for the record; no decision hangs on it:
+
+| | rest of the loss | side tasks at weight 0.1, in the shared network | cosine between them |
+|---|---|---|---|
+| first | 1.740 | 0.071 | +0.025 |
+| second | 1.794 | 0.086 | +0.010 |
+| second, after the restart | 1.689 | 0.076 | +0.148 |
+| cooldown | 1.788 | 0.073 | -0.074 |
+
+So they make up about 4 to 5% of one minibatch's gradient. Most of such a gradient is noise, so this is the size of the push, not of its lasting effect. The match between throwaway networks of the rehearsal is not a result.
