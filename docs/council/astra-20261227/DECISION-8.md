@@ -254,3 +254,20 @@ Asked with the measured cost of a trial run (85 s for a pair of blocks, 1.27 GB 
 The estimated 20–35 minutes fits comfortably inside the 70-minute gap. We could have an important research decision today instead of waiting several days.
 
 I verified that completed pairs are saved atomically and skipped on restart. The remaining risk is an early checkpoint, so the automatic stop must be in place before starting.
+
+### What was done (Claude)
+
+- Registration amended, committed (0c24b689) and copied to the cluster at 16:12Z; the first battle started at 16:12:59Z. The time "16:15Z" written in PREREG.md is a slip of mine; the file is part of the registered program and stays as it is.
+- The guard was tested first: with the challenger's state or the end of the time everything is gone within seconds, the workers' own process groups too.
+
+## The first number (2026-12-30 16:26Z, scored once)
+
+**R = 1.640 [1.582, 1.701]: go on, measure the time.** 64 pairs of blocks, 131,072 decisions, 38.0% selected; 0 branches failed; 7,877 of 7,877 repeated turns the same as in the battle; both estimators the same on average (p = 0.454). All 64 pairs were played on dove02 between 16:12:59Z and 16:26:46Z; the guard was not needed.
+
+What it means for the second number (arithmetic, not a measurement of C):
+
+- E = R / C at least 1.5 needs C of at most 1.093 (1.134 at the upper end of R).
+- An update on a T4 (the rehearsal of MAIN7085's cooldown, dove01, 8 workers): 41,570 decisions in 102 s, 67 s of them collecting, 35 s learning. C = 1.093 leaves 9.5 s for the branches. On the main line's A30: 21.8 s, 11.0 s of them collecting; it leaves 2.0 s.
+- 38% of 40,960 decisions are about 15,600 branches an update, each up to two simulated turns and three evaluations (two choices, one value). Ordinary games need about 0.67 turns and 1.33 evaluations for each learner's decision (half of the battles teach both sides), so the branches need about 1.14 times the turns and 0.86 times the evaluations of the ordinary games once more. At the same price for each: C about 1.56 to 1.75 on a T4 and 1.43 to 1.58 on the A30, E about 0.94 to 1.05 and 1.04 to 1.15.
+
+Looked at afterwards, without a rule, from the sketches of the same gradients: the squared length of the mean gradient is 0.0033 +- 0.0007 (ordinary) and 0.0031 +- 0.0005 (paired), a block's noise 0.351 and 0.212. The noise equals the signal at about 110,000 decisions [77,000, 192,000] for the ordinary estimator and 70,000 [53,000, 105,000] for the paired one; an update has 40,960. In the usual quadratic picture, progress for each decision goes with 1 / (1 + that number / batch): 1.36 times as much at our batch, 1.64 only for much smaller batches.
