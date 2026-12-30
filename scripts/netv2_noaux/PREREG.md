@@ -33,7 +33,7 @@ The same seeds do not make the two runs equal move by move: the games run in eig
 
 1. `install.sh` copies the pinned tree, checks the control's cooled network (80375f5537c0fe1b) and start network, and writes down the checksums of everything the control left (`CONTROL.sha256`). These files are only read and must stay.
 2. `rehearse.sh`, on the A40: the whole driver with very short stages, its own seeds, the trainer killed once. In each stage, on the first real minibatch and with the trainer's own losses (`auxcheck.py`): the gradient with the side tasks at weight 0 is the gradient of the loss without them; at weight 0.1 it differs; and in the 22 parameters that only the side tasks reach, the gradient that the trainer itself has gathered is exactly 0. It also prints how large the side tasks' share is, for the record.
-3. At the end of the real training: in those 22 parameters the optimizer's running mean of the gradient must be 0 at the end of every stage, while the control's is not. Otherwise there is no result.
+3. At the end of the real training: in those 22 parameters the optimizer's running mean of the gradient must be 0 at the end of every stage, while the control's is not. Otherwise there is no result. Exactly (Astra's correction, 2026-12-30 15:35Z, before the rehearsal): `budget.py` asks that the largest of them is below one millionth of the control's smallest stage value, and that the control's are above 1e-9; the mean only decays towards 0, so an exact 0 is not demanded.
 
 ## Time
 

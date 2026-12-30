@@ -1,10 +1,12 @@
 """scripts/netv2_main7085: the rule at its edges and the scorer on made-up shards; play.sh with a made-up worker."""
 import gzip
+import itertools
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -232,3 +234,27 @@ def test_the_keeper_waits_while_there_is_no_file_and_takes_the_first(tmp_path, w
         p.kill()
     assert torch.load(tmp_path / "m/challenger/base.pt")["counters"]["steps"] == 7086012345
     assert "7086012345 decisions" in (tmp_path / "m/challenger/STATUS").read_text()
+
+
+def test_the_helper_gives_way_and_ends_in_time(tmp_path):
+    """The spare card: SIXTURNS until the challenger is there, then the challenger, and no new shard after its time. Only its own list is stopped."""
+    m = tmp_path / "main7085"
+    own = m / "code/scripts/netv2_main7085"
+    own.mkdir(parents=True)
+    # a worker plays one shard of its list every half second until its stop file or the end of the list
+    (own / "play.sh").write_text('bash $(dirname $0)/deep_worker.sh "$1" "$2"; [ ! -e "$1/STOP-$2" ] || sleep 60 > /dev/null 2>&1\n')
+    (own / "deep_worker.sh").write_text(f'while read -r x _; do [ ! -e "$1/STOP-$2" ] || exit 0; [ -e "$1/done/$x.jsonl.gz" ] && continue; echo "$(basename $1) $x" >> {tmp_path}/played; sleep .5; touch "$1/done/$x.jsonl.gz"; done < "$1/tasks-$2.txt"\n')
+    for d, n in (("sight", 1), ("six", 60), ("challenger", 60)):
+        (m / d / "done").mkdir(parents=True)
+        (m / d / "tasks-front.txt").write_text("".join(f"{d}-{k} x\n" for k in range(n)))
+        if d != "challenger":
+            (m / d / "REGISTRATION.sha256").touch()
+    run = subprocess.Popen(["bash", ROOT / "scripts/netv2_main7085/helper.sh", "8", str(int(time.time()) + 9)], env={**os.environ, "F_HOME": str(tmp_path), "F_WAIT": "1"}, stdout=subprocess.PIPE, text=True)
+    time.sleep(4)
+    (m / "challenger/REGISTRATION.sha256").touch()
+    out = run.communicate(timeout=40)[0]
+    played = (tmp_path / "played").read_text().split("\n")[:-1]
+    order = [k for k, _ in itertools.groupby(x.split()[0] for x in played)]
+    assert run.returncode == 0 and order == ["sight", "six", "challenger"] and "ends" in out, (order, out)
+    assert played[1] == "six six-30" and "challenger challenger-30" in played and len(played) < 40 and not list(m.glob("*/STOP-*"))
+    assert len(list(m.glob("*/done/*"))) == len(played), "every shard that was begun is finished"

@@ -96,3 +96,43 @@ I reviewed the local repository without changing anything or opening unfinished 
 - **The count is corrected** in the trainer and in the patch for the main training (`log_ratio > LOG_RATIO_CAP`), with a test of large negative values.
 - **WHERE2's conclusion is softened.**
 - **The queue**: a third fault came to light while checking the two that Astra had named. The step `follow wait` on the A40 had died at 14:45Z with "Stale file handle", because I had replaced its script on the home disk at 03:36Z while it ran. The card stood idle for six minutes. Steps now run from copies of their own. The corrected queue is a separate commit.
+
+---
+
+## Second answer, on the order of work (2026-12-30 15:35:33Z)
+
+Asked at 15:10Z with TERAMATCH's result, the registration of NOAUX, the rebuilt queue, the A40's free hours and the unused T4. Word for word:
+
+**One change. Use the spare T4 now to accelerate the registered matches.**
+
+### 1. Free T4
+
+Request eight cores, eight search workers and 40 GB. Prioritize MAIN7085 when its challenger is ready, with SIXTURNS filling the available time beforehand.
+
+Check the actual CPU allocations first. SIZE's finals require 20 cores each, and dove02's job file requests 24. That totals the entire 64-core allowance. If those are the actual allocations, give the helper a hard deadline of **22:00 UTC today**, allowing its remaining shards to finish beforehand. No successor. If eight cores genuinely remain available throughout the finals, let it continue through MOVES.
+
+Estimated benefit is 120–170 additional shards before 22:00, saving approximately two to three hours.
+
+### 2. A40
+
+Keep its present assignment. The measured T4 rates suggest the remaining 2,124 shards represent roughly 63–84 single-card hours. With both machines, the available 38.5 hours are already substantially committed.
+
+Give any qualifying challenger's harm check priority over MOVES. Run the one-hour BF16 confirmation when the card is free. Keep NOAUX scheduled for the successor allocation.
+
+### 3. TERAMATCH
+
+Archive it exactly as registered. The positive result is encouraging, but +0.79 raw points falls below our threshold, and the additional inputs cost approximately 10% of training throughput. No extension.
+
+### 4. One small correction
+
+`netv2_noaux/PREREG.md:36` requires exactly zero optimizer moments. `budget.py:39` actually accepts less than one millionth of the control's minimum. Keep the numerical tolerance and document it accurately before production training.
+
+**Everything else continues. No new experiments. The next decision that matters is whether MAIN7085 earns an arena trial.**
+
+I checked the committed scripts read-only. Actual Slurm CPU reservations and the A40's measured match throughput remain unverified.
+
+### What was done with it (2026-12-30, Claude)
+
+- The cores are reserved as Astra supposed: dove02 has 24 of the 64, SIZE's two trainings 12 each now, and its two finals ask for 20 each. So the helper has a hard end at 22:00Z and no successor (`scripts/netv2_main7085/helper.sh`, `helper.sbatch`): eight workers with a list of their own from the middle, the challenger first, SIXTURNS until it is there, no new shard after 21:20Z.
+- The sentence about the optimizer's mean gradient in `scripts/netv2_noaux/PREREG.md` now says what `budget.py` checks. The copy of the file in the pinned tree on the cluster keeps the old sentence; no program changed.
+- Everything else stays as it was.
