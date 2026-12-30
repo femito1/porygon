@@ -1,0 +1,20 @@
+# From a won match to the arena: the check for harm against Foul Play, for MAIN7085 and SIXTURNS
+
+Written 2026-12-30, before any score of either match was opened. Codex astra's decisions: `docs/council/astra-20261227/DECISION-7.md` (the check comes before netv2_moves) and DECISION-8.md, sixth answer (promotion at once and without gaps; each player with its own search).
+
+**What was wrong until today.** `run.sh` gave both players one search, the live one, and `score.py` asked for exactly that search twice. A new *network* was compared rightly (SIGHT on 2026-12-25: both searches were meant to be the same). SIXTURNS changes only the search: SIGHT would have played as itself in both arms, the check would have ended near 0 and said "on to the arena trial". Found by Codex astra by reading; no such run was ever made.
+
+**The two players** (`arms.py`, one table for the runner, the scorer, the trial and the tests):
+
+| check | live player | new player |
+|---|---|---|
+| MAIN7085 | SIGHT `7969697382c42b9d`, 8 turns, 64 worlds | the challenger's network, 8 turns, 64 worlds |
+| SIXTURNS | SIGHT, 8 turns, 64 worlds | SIGHT, 6 turns (six weights of 1/6), 80 worlds |
+
+Both searches are written to files (`live.json`, `new.json`) before the first game and belong to the registered files. The scorer reads from the record of each run what was really played, compares each arm with its own line of the table, and gives no score if one differs, if the network does not belong to the check, or if the two players are the same one. `tests/test_harm.py` holds the old mistake: two eight-turn searches in SIXTURNS are rejected.
+
+**Everything else as on 2026-12-25** (`netv2_sight/SEARCH-PREREG.md`, "Added 2026-12-24"): 24 pilot games an arm, read for faults only; two parts of 504 games an arm (252 pairs of teams each), the second in the other order; Foul Play with 200,000 iterations; the same teams for both arms. The search and network code is that of the matches (`main7085/code2`). Seeds: MAIN7085 8303000 (pilot 8303001, second part 8303010), SIXTURNS 8304000 (8304001, 8304010). Rehearsal: 8305000 and up, no result read.
+
+**Rule.** One score. New minus live at least −2.5 points: **on to the arena trial** (`pkmnbot/TRIAL4-PREREG.md`). Below: stop, SIGHT stays.
+
+**Who does it.** `promote.sh`, called by `follow.sh` on the machine with 24 cores as soon as the last game of a match is there and before anything that follows it: the match's registered score, once; after ADVANCE this check; after a pass the test of the trial's program. Every end is written to `promote/STATUS`. Games against Foul Play that were broken off are not played again without a person. MAIN7085 goes first. If both pass, the second waits for the end of the first trial, and the two changes are not combined without a test of the combination.

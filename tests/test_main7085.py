@@ -258,3 +258,22 @@ def test_the_helper_gives_way_and_ends_in_time(tmp_path):
     assert run.returncode == 0 and order == ["sight", "six", "challenger"] and "ends" in out, (order, out)
     assert played[1] == "six six-30" and "challenger challenger-30" in played and len(played) < 40 and not list(m.glob("*/STOP-*"))
     assert len(list(m.glob("*/done/*"))) == len(played), "every shard that was begun is finished"
+
+
+@pytest.mark.parametrize("cores", [1, 9999])
+def test_a_promotion_comes_before_whatever_follows_its_match(tmp_path, cores):
+    """follow.sh more on the big machine: MAIN7085's promotion before SIXTURNS, SIXTURNS' before netv2_moves; one that fails does not stop the matches; a small machine promotes nothing"""
+    m, _, _ = home(tmp_path, "NO VERDICT")
+    (tmp_path / "played").unlink(missing_ok=True)
+    for d in (m / "sight", m / "challenger", m / "six", tmp_path / "moves"):
+        (d / "done").mkdir(parents=True, exist_ok=True)
+        [f.unlink() for f in (d / "done").iterdir()]
+        (d / "tasks-front.txt").write_text("one x\ntwo x\n"), (d / "REGISTRATION.sha256").touch()
+    (tmp_path / "teramatch/eval/RESULT.txt").write_text("UNDECIDED: made up\n")
+    (tmp_path / "promote").mkdir()
+    (tmp_path / "promote/promote.sh").write_text(f'echo "promote $1" >> {tmp_path}/played; mkdir -p {tmp_path}/promote/$1; touch {tmp_path}/promote/$1/DONE; [ "$1" = SIXTURNS ]\n')
+    r = subprocess.run(["bash", ROOT / "scripts/netv2_main7085/follow.sh", "more", "back", "15"], capture_output=True, text=True, timeout=60, env={**os.environ, "F_HOME": str(tmp_path), "F_PY": sys.executable, "F_WAIT": "1", "F_CORES": str(cores)})
+    did = [x.split()[0] if x.split()[0] != "promote" else x for x in (tmp_path / "played").read_text().splitlines()]
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert did == (["sight", "challenger", "promote MAIN7085", "six", "promote SIXTURNS", "moves"] if cores == 1 else ["sight", "challenger", "six", "moves"])
+    assert ("the promotion of MAIN7085 stands still" in r.stdout) == (cores == 1) and not list((tmp_path / "promote").glob("promote-*"))

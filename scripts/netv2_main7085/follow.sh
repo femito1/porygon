@@ -23,10 +23,14 @@ meanwhile() {  # meanwhile FOLDER LIST WORKERS OTHER : plays FOLDER, but only un
 verdict() { grep -oE '^(ADVANCE|CLOSED|UNDECIDED|NO VERDICT)' "$TM/eval/RESULT.txt" 2>/dev/null | head -n 1; }
 slow() { [ -s "$M/six.json" ] && ! "$PY" -c "import json, sys; sys.exit(not json.load(open(sys.argv[1]))['fits'])" "$M/six.json"; }  # SIXTURNS was closed by its timing
 due() { local v; v=$(verdict); echo sight challenger; [ "$v" != ADVANCE ] || echo tera control; [ "$v" = "NO VERDICT" ] || slow || echo six; }  # what has to be full before netv2_moves
+promote() {  # promote CHECK FOLDER : on the machine with 24 cores, as soon as FOLDER's match is whole and before anything that comes after it: its score, the check against Foul Play, the arena trial's program (netv2_harm/promote.sh). Its faults do not stop the matches
+  [ "$(env -u OMP_NUM_THREADS nproc)" -ge "${F_CORES:-24}" ] && [ -e "$S/promote/promote.sh" ] && [ ! -e "$S/promote/$1/DONE" ] && full sight && full "$2" || return 0
+  local c=$S/promote/promote-$(hostname -s)-$$.sh; cp "$S/promote/promote.sh" "$c" && bash "$c" "$1" || say "the promotion of $1 stands still, see promote/STATUS"; rm -f "$c"; }
 quiet() { [ -z "$(find "$M/beat-follow" -mmin -60 2>/dev/null)" ]; }  # nobody prepares anything: no `wait` has given a sign of life for an hour
 if [ "$ME" = more ]; then
   while :; do
-    for x in sight challenger tera control six; do play $x "$2" "$3" || exit 1; done
+    for x in sight challenger; do play $x "$2" "$3" || exit 1; done; promote MAIN7085 challenger
+    for x in tera control six; do play $x "$2" "$3" || exit 1; done; promote SIXTURNS six
     open=""; for x in $(due); do full "$x" || open="$open $x"; done
     if [ -z "$open" ] || quiet; then [ -z "$open" ] || ! there moves || full moves || say "netv2_moves goes first: nobody prepares$open"; play moves "$2" "$3" || exit 1; fi
     if [ -z "$open" ]; then say "nothing is left, also for follow wait (all games are there)"; exit 0; fi  # job.sbatch on dove02 looks for these words
