@@ -35,13 +35,16 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   same two opponents, show the gain again (+2.04 ± 0.42): most of it is missing once both sides search.
 - **Seeing its own Tera types makes the raw network stronger.** After 300M more decisions the sighted copy scores
   52.07 [51.75, 52.39] against its blind twin, and 1.89 [1.44, 2.33] points more against a third network of ours
-  (one training run each). **It also wins with the live bot's search:** +1.48 [+0.35, +2.61] over the live network and
-  +1.13 [+0.04, +2.23] over the blind twin (6,000 pairs each), the first network change that does. The gain is seen
-  against our own kind of network (+2.67 ± 1.61), not yet against a human-trained one (+0.30 ± 1.58).
+  (one training run each). **It also wins with the live bot's search:** +1.47 [+0.67, +2.26] over the live network of
+  the time on 12,000 pairs, the second half of them new games that repeated the first (+1.45 after +1.48): +0.92 ± 1.11
+  against a human-trained opponent, +2.02 ± 1.13 against our own kind of network. The first network change that does.
   It comes from our own player: giving the same sight to the opponent that the search simulates changes nothing
   (−0.02 [−0.62, +0.58], 12,000 pairs each). **On pkmn.bot it is undecided:** +0.02 [−3.53, +3.58] points over the
   live network in 3,000 randomised rated battles. By the rule fixed beforehand it plays on. Since 28 December the
   main training goes on with these inputs too (from 6,786M decisions).
+- **Telling the network what Terastallizing changes in damage helps a little, less than asked for.** After equal training
+  time the network with these extra inputs scores +0.79 [+0.35, +1.24] points against its twin without them (20,000
+  pairs, raw, one training run each). The rule asked for +1 point: undecided, not pursued.
 - **Training against strangers carries over, but only a little.** Networks trained against one kind of outside opponent
   gained +0.39 points against another kind (one-sided 95% bounds [+0.01, +0.77], 15 runs, rule fixed before any run):
   a yes, but less than the 1 point fixed as worth having. No gain shown against a near-equal opponent.
@@ -56,8 +59,10 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
 **Running now:**
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`). Half way, raw: 50.38 [50.06, 50.70] for the big one, enough to go on, not a verdict.
-- **TERAMATCH:** two matched trainings, one with extra inputs that say what Terastallizing changes in damage taken and
-  dealt, then a direct match (`scripts/netv2_teramatch/PREREG.md`). Result expected on 30 or 31 December.
+- **MAIN7085:** the main training's next network, 300M decisions further, against the live one with the live search
+  (`scripts/netv2_main7085/PREREG.md`). Behind it: six turns with more worlds, and what the opponent's hidden moves are worth.
+- **NOAUX:** one more training like the last control, but without the six side tasks of guessing the opponent's hidden
+  information (`scripts/netv2_noaux/PREREG.md`). Registered on 30 December, not started yet.
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of

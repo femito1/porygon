@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -66,23 +67,45 @@ def test_a_whole_score_and_a_missing_shard(tmp_path, monkeypatch, capsys):
         moves_score.main(tmp_path)
 
 
-def test_it_is_played_after_everything_that_was_registered_before(tmp_path):
+def queue(tmp_path):
+    """MAIN7085's two folders and netv2_moves, one shard each; TERAMATCH undecided, so SIXTURNS is still to come"""
     m = tmp_path / "main7085"
-    (m / "code/scripts/netv2_main7085").mkdir(parents=True)
-    (m / "code/scripts/netv2_main7085/play.sh").write_text(f'echo "$(basename $1)" >> {tmp_path}/played; [ "$(basename $1)" != six ] || echo "x follow wait (a40): SIXTURNS: all games are there" >> {m}/STATUS; echo 1 > $1/done/1\n')
-    (m / "STATUS").write_text("")
+    (m / "code/scripts/netv2_main7085").mkdir(parents=True), (tmp_path / "teramatch/eval").mkdir(parents=True)
+    (tmp_path / "teramatch/eval/RESULT.txt").write_text("UNDECIDED: made up\n")
+    (m / "code/scripts/netv2_main7085/play.sh").write_text(f'echo "$(basename $1)" >> {tmp_path}/played; touch $1/done/one.jsonl.gz\n')
     for d in (m / "sight", m / "challenger", tmp_path / "moves"):
         (d / "done").mkdir(parents=True)
         (d / "REGISTRATION.sha256").touch()
-        (d / "tasks-front.txt").write_text("one\n")
-    run = subprocess.Popen(["bash", ROOT / "scripts/netv2_main7085/follow.sh", "more", "back", "15"], env={**os.environ, "F_HOME": str(tmp_path), "F_WAIT": "1"}, stdout=subprocess.DEVNULL)
+        (d / "tasks-front.txt").write_text("one x\n")
+    return m, lambda: subprocess.Popen(["bash", ROOT / "scripts/netv2_main7085/follow.sh", "more", "back", "15"], env={**os.environ, "F_HOME": str(tmp_path), "F_WAIT": "1", "F_PY": sys.executable}, stdout=subprocess.DEVNULL)
+
+
+def test_it_is_played_after_everything_that_was_registered_before(tmp_path):
+    m, start = queue(tmp_path)
+    (m / "beat-follow").touch()
+    (m / "STATUS").write_text("x follow wait (a40): SIXTURNS: all games are there\n")  # a message is no proof
+    (m / "sight/done/something-else.jsonl.gz").touch()  # nor is a number of files
+    run = start()
     with pytest.raises(subprocess.TimeoutExpired):
         run.wait(4)
     assert (tmp_path / "played").read_text().split() == ["sight", "challenger"]  # SIXTURNS is not decided yet: it waits
     (m / "six/done").mkdir(parents=True)
-    (m / "six/tasks-front.txt").write_text("one\n")
+    (m / "six/tasks-front.txt").write_text("one x\n")
     (m / "six/REGISTRATION.sha256").touch()
     assert run.wait(20) == 0 and (tmp_path / "played").read_text().split() == ["sight", "challenger", "six", "moves"]
+    assert start().wait(20) == 0 and (tmp_path / "played").read_text().split() == ["sight", "challenger", "six", "moves"], "started again when everything is there: nothing to do"
+
+
+def test_it_does_not_wait_for_a_dead_card(tmp_path):
+    m, start = queue(tmp_path)
+    (m / "beat-follow").touch()
+    os.utime(m / "beat-follow", (time.time() - 3700,) * 2)
+    run = start()
+    with pytest.raises(subprocess.TimeoutExpired):
+        run.wait(4)
+    assert (tmp_path / "played").read_text().split() == ["sight", "challenger", "moves"]  # and SIXTURNS stays open
+    (m / "six.json").write_text('{"fits": false}')
+    assert run.wait(20) == 0
 
 
 @pytest.mark.skipif(not (ROOT / "pokemon-showdown/dist/sim").exists() or not shutil.which("node"), reason="no built Showdown")
