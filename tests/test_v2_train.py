@@ -295,6 +295,8 @@ def test_extreme_ratio_is_capped_and_ordinary_ones_are_untouched():
         L, g = run(torch.cat([usual[:4], torch.tensor([gap, gap])]))
         assert all(torch.isfinite(L[k]) for k in ("pg", "clip", "ent", "vf")) and torch.isfinite(g).all(), gap
         assert (g[4:] == 0).all() and L["capped"] == 2
+    L, g = run(torch.cat([usual[:4], torch.tensor([-89.0, -200.0])]))  # the other way round: the ratio goes to 0, nothing is limited and nothing counted
+    assert L["capped"] == 0 and torch.isfinite(g).all() and torch.isfinite(L["pg"])
     assert 1.2 < math.exp(LOG_RATIO_CAP) < 1e10
 
 

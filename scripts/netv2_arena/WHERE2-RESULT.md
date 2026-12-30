@@ -10,6 +10,6 @@
 
 **By the rule: GONE.** From turn 9 on the difference is 0.5 points and not certain to be above 0; the rule asked for 2 points and a lower end above 0. December's 5.6 points came from an older bot: a network that did not see its own Tera types, partly without search. No training from varied starting positions is prepared on this ground.
 
-**What it says.** Against the arena's opponents the network's value is now about as right as against a copy of itself, early and late. The games we lose there are mostly lost as the network expects them to be, not thrown away late in positions it takes for won. The gap to the leaders is therefore not one place in the game that can be repaired.
+**What it says.** Against the arena's opponents the network's value promises about as much too much as against a copy of itself, in the late game too. This measure no longer points at the late game as the place where we lose more than expected.
 
-**What it does not say.** That we play the late game well: the measure compares the value with the result, and a player who plays badly and knows it has no shortfall. Nor that varied starting positions would not help; only this reason for them is gone. Two things changed since December (the network, and the search in all games), so their shares are unknown.
+**What it does not say.** That we play the late game well: the measure compares the value with the result, and a player who plays badly and knows it has no shortfall. It does not establish that our late game is good. Nor that varied starting positions would not help; only this reason for them is gone. Two things changed since December (the network, and the search in all games), so their shares are unknown.

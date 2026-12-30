@@ -23,7 +23,7 @@
      with torch.no_grad():
          kl = ((ratio - 1) - log_ratio).mean()
          clip = ((ratio - 1).abs() > args.clip_range).float().mean()
-+        capped = (log_ratio.abs() > LOG_RATIO_CAP).float().sum()
++        capped = (log_ratio > LOG_RATIO_CAP).float().sum()  # a very small ratio is no overflow: it is left as it is
          r_mean, r_std = ratio.mean(), ratio.std() if ratio.numel() > 1 else torch.zeros_like(ratio.mean())
          # sharpness: share of real choices (>= 2 legal actions) whose top action has probability >= 0.9
          multi = mask.sum(-1) >= 2
