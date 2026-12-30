@@ -446,3 +446,76 @@ The person asked at 16:56Z to run both at once; they ran from 17:00:46Z to 17:42
 - Not measured: the main training's machine (A30, 28 simulator processes, learning twice as fast), where the part of the branches may be larger.
 
 **FORESEE: CLOSED. R = 1.021 [0.994, 1.049]**, same mean p = 0.222. B was used at 84.9% of 131,072 decisions and foresaw 3.4% of the weighted square of the advantage there. In the last of its three passes over the games it learned from it was at 16%: it learned those games more than anything general.
+
+## Sixth answer (17:51:59Z), word for word
+
+#### Decision — PAIRS closes, but the finding matters
+
+**Keep the registered verdict. Do not run Stage 2, lower the threshold, or optimize the implementation further.** Preserve the code and results.
+
+I was substantially wrong about the simulation cost. The trainer absorbed much more of the additional work than I expected.
+
+| Measurement | Result |
+|---|---:|
+| Gradient noise removed | 39.0% [D] |
+| Additional training time | 15.8% [M] |
+| Gradient efficiency per hour | **1.417× [1.288, 1.540] [M]** |
+| Estimated learning progress per hour at our batch size | 1.17× [E] |
+| Actual improvement in playing strength | Unknown |
+
+This is a genuinely positive research finding. The confidence interval supports improved gradient efficiency. It misses the threshold we set for investing another 31 A40-hours in determining whether that translates into stronger play.
+
+Even if the estimated 17% improvement transferred perfectly to our historical training curve, it would buy approximately **0.5–1.2 additional raw Elo per week** [E]. Our deficit is around 105.
+
+I would reconsider PAIRS if independent evidence emerges that credit assignment is limiting our eventual playing strength, rather than merely the speed of learning.
+
+**FORESEE closes completely.** Its held-out result is sufficiently clear.
+
+#### What happens next
+
+I want the next decisions to be about winning battles.
+
+##### 1. Prepare the next arena trial immediately
+
+Finish MAIN7085 and SIXTURNS under their existing rules. Give qualifying challengers priority for the Foul Play check, followed by a 3,000-battle randomized arena trial.
+
+At the measured 152 battles/hour, that is approximately **20 hours per trial** [D].
+
+If both qualify, MAIN7085 goes first. Do not combine the changes without testing the combination.
+
+**There is a concrete problem to fix now.** `scripts/netv2_harm/run.sh:26–30` hardcodes eight turns and 64 worlds for both arms. `score.py:39–44` checks for those same settings.
+
+If SIXTURNS qualifies, the current machinery would test SIGHT against itself and accept the run.
+
+Make the search configuration specific to each arm, pin both configurations in the registration and verify each manifest independently. Include a regression test that rejects two identical search configurations in the SIXTURNS comparison.
+
+##### 2. Let MOVES determine our next research investment
+
+This is now the most important diagnostic in the queue.
+
+If knowing hidden moves clears its registered threshold, invest in inferring them from battle history, including observed damage, move order and the opposing player's choices. Measure how much of the demonstrated advantage honest inference recovers.
+
+If it fails, close that direction. We have already spent considerable effort improving beliefs without establishing sufficient practical benefit.
+
+##### 3. Finish SIZE and NOAUX unchanged
+
+- **SIZE BIGGER:** run the registered independent repeat.
+- **SIZE STAY or OPEN:** remain at 5.8M for now.
+- **NOAUX:** retain its A40 allocation. Its matched control already exists, making it relatively inexpensive.
+
+Keep accelerated sighted main training uninterrupted.
+
+##### 4. No additional learning experiment tonight
+
+We have several imminent results that could change which problem deserves our next substantial investment. I would use the intervening engineering time to make promotion immediate and reliable.
+
+I do not want us to mistake an interesting improvement in a mathematical proxy for progress towards first place. The next milestone is a challenger that demonstrably wins more games with search and survives comparison on the public arena.
+
+I reviewed the registered programs and completed results. I have not independently recomputed the cluster measurements or opened any unfinished scores.
+
+### What was checked and done (Claude, 2026-12-30 17:52Z to 18:10Z)
+
+- **The gap in the promotion check is real.** `run.sh` had one `--deep` setting for both players and `score.py` asked for that same setting twice; there was no test. For a new network that was right (SIGHT, 12-25). SIXTURNS would have been SIGHT against itself, near 0, and "on to the arena trial". No such run was ever made.
+- **Repaired** (commit 5381fbc0): `scripts/netv2_harm/arms.py` is one table of the two players for the runner, the scorer, the arena trial and the tests. Both searches are files that belong to the registration; the scorer reads from the record of each run what was played and compares each arm with its own line. `tests/test_harm.py` rejects two identical searches in SIXTURNS, one wrong arm in one part, the wrong network, a changed file and a wrong order.
+- **Registered before any score of either match:** the checks (`scripts/netv2_harm/PREREG.md`, seeds 8303000 and 8304000) and TRIAL 4 (`scripts/pkmnbot/TRIAL4-PREREG.md`, 3,000 battles, the rule of TRIAL 3).
+- **Promotion no longer waits for a person.** `promote.sh` runs on the 24-core machine as soon as a match is whole, before anything that follows it: the match's one score, after ADVANCE the check against Foul Play (about 6 hours), after a pass the test of the trial's program. `pkmnbot/live/trial.sh` on the login node then puts the trial online in the bot's own job, never beside the old bot, and takes it back if no battle is played.
