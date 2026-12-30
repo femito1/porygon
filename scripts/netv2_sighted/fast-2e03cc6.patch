@@ -1,0 +1,367 @@
+--- a/src/porygon/v2/train.py
++++ b/src/porygon/v2/train.py
+@@ -85,6 +85,7 @@
+ import torch.nn.functional as F
+ 
+ from porygon.env import local_server
++from porygon.v2.fastpool import parts as fast_parts
+ from porygon.v2.model import (
+     COL, DEFAULT_CFG, Net, batch_to_tensors, load, model_keys, net_from_checkpoint, save,
+ )
+@@ -773,6 +774,13 @@
+       help="--collector fastenv: the pool opponents of one collector step share one forward when they have the same "
+            "architecture (weights stacked, porygon.v2.stacked; ~one forward's kernel launches instead of one "
+            "forward per opponent; logits equal up to float rounding); others and failed loads as without it")
++    a("--opp-fast", default="", metavar="PARTS", type=lambda t: (fast_parts(t), t)[1],
++      help="the same pool opponents for less time (porygon.v2.fastpool), a comma list or 'all': load = a snapshot is "
++           "read without drawing random weights first (not with --snapshot-cache-cpu), slots = --stacked-opp keeps the "
++           "weights of nets that skip a step, split = its few nets with many rows go apart from those with one or two")
++    a("--opp-fast-ab", type=int, default=0, metavar="N",
++      help="measure --opp-fast during ordinary training: after a start blocks of N updates without, with, with, without "
++           "it, four times, then always with it; perf/opp_fast says which (0 = with it from the first update)")
+     a("--seed", type=int, default=None)
+     # model (ignored with --resume: the checkpoint's cfg is used)
+     a("--d-model", type=int, default=DEFAULT_CFG["d_model"])
+@@ -816,6 +824,17 @@
+     return args.ent_coef + (args.ent_final - args.ent_coef) * x
+ 
+ 
++def opp_parts(args) -> frozenset[str]:
++    """The parts of --opp-fast that are on (porygon.v2.fastpool)."""
++    return fast_parts(getattr(args, "opp_fast", ""))
++
++
++def opp_fast_now(parts: str, ab: int, update: int) -> str:
++    """The --opp-fast in force in the update-th update since this start: `parts`; with --opp-fast-ab N nothing in the
++    first and the last of every four blocks of N updates, for 16 blocks."""
++    return parts if ab <= 0 or update >= 16 * ab or update // ab % 4 in (1, 2) else ""
++
++
+ def lr_at(args, step: int) -> float:
+     """The lr at absolute env step `step` for these args (what the trainer sets before each update)."""
+     return wsd_lr(step, args.lr, args.warmup_steps, args.cooldown_start, args.total_steps, args.final_lr_frac,
+@@ -1104,8 +1123,9 @@
+                 self.pool_loads.record_cpu_hit(name)
+             else:
+                 path = self.pool_dir / name
++                t0 = time.perf_counter()
+                 try:
+-                    net = load(path, self.device)
++                    net = self._pool_loader(path)
+                     assert net.gen == self.gen, f"gen {net.gen} snapshot"
+                     if self.compile:  # same parameter-free layer: reuse the actor's compiled function (no recompiles)
+                         object.__setattr__(net, "_damage_compiled", getattr(self.actor, "_damage_compiled", None))
+@@ -1114,12 +1134,23 @@
+                     net = None
+                 else:
+                     self.pool_loads.record(name, path)
++                self.opp_load_s = getattr(self, "opp_load_s", 0.0) + time.perf_counter() - t0
+             if len(self.snapshots) >= self.args.snapshot_cache:
+                 self._evict(next(iter(self.snapshots)))
+         if net is not None:
+             self.snapshots[name] = net  # most recently used last
+         return net
+ 
++    def _pool_loader(self, path) -> Net:
++        """The pool net in `path` on the device: `model.load`, or --opp-fast load's quicker way to the same net (not
++        with the CPU tier: moving an evicted net there would take the shared tables along)."""
++        if "load" not in opp_parts(self.args) or getattr(self.args, "snapshot_cache_cpu", 0) > 0:
++            return load(path, self.device)
++        if "pool_fast" not in self.__dict__:
++            from porygon.v2.fastpool import Loader
++            self.pool_fast = Loader(self.device)
++        return self.pool_fast.load(path)
++
+     def _evict(self, name: str) -> None:
+         """Drop `name` from the device cache; with --snapshot-cache-cpu keep it in the CPU tier (LRU, bounded). The
+         move to the CPU waits for the next collector step (`_flush_cpu`): a net evicted while its step is still
+@@ -1187,6 +1218,8 @@
+         from porygon.v2.stacked import OppStack, signature
+         stacks = self.__dict__.setdefault("opp_stacks", {})  # (signature, kind) -> OppStack
+         self._flush_cpu()
++        fast = opp_parts(self.args)
++        self.opp_load_s = 0.0
+         nets = [self._opp_net(name) for name, _ in items]
+         # one stacked forward per architecture AND opponent kind: a stacked forward pads every net's rows to its
+         # largest group, and the frozen nets (--p-frozen of the pool battles shared by ~2 nets) have ~10-50x the rows
+@@ -1197,8 +1230,17 @@
+             if net is not None:
+                 kind = "frozen" if items[i][0].startswith("frozen/") else "pool"
+                 groups.setdefault((signature(net), kind), []).append(i)
++        size = [len(ob["action_mask"]) for _, ob in items]
++        if "split" in fast:  # --opp-fast split: the few snapshots with many rows apart from the many with one or two
++            from porygon.v2.fastpool import split
++            for key in [k for k in groups if k[1] == "pool"]:
++                idx = sorted(groups[key], key=lambda i: -size[i])  # (stable)
++                at = split([size[i] for i in idx])
++                if at:
++                    groups[(key[0], "busy")], groups[key] = sorted(idx[:at]), sorted(idx[at:])
+         logits: list[torch.Tensor | None] = [None] * len(items)
+         st = dict.fromkeys(("opp_fwds", "opp_stacked_fwds", "opp_stacked_nets", "opp_stack_refills"), 0)
++        st["opp_load_s"], st["opp_rows"], st["opp_rows_padded"] = self.opp_load_s, sum(size), 0
+         st["opp_uniform"] = sum(net is None for net in nets)
+         cap = max(2, self.args.snapshot_cache)  # nets per stacked forward (bounds an OppStack's slots)
+         for key, idx in groups.items():
+@@ -1211,7 +1253,8 @@
+                             stack = stacks[key] = OppStack(nets[chunk[0]])
+                         with torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=self.amp):
+                             out, refills = stack.logits([nets[i] for i in chunk],
+-                                                        [self._opp_view(nets[i], items[i][1]) for i in chunk])
++                                                        [self._opp_view(nets[i], items[i][1]) for i in chunk],
++                                                        **({"keep": True} if "slots" in fast and key[1] != "busy" else {}))
+                     except Exception as e:  # the speed-up must not stop training: per-net forwards from now on
+                         self.__dict__["opp_stack_off"] = True
+                         stacks.clear()
+@@ -1225,10 +1268,12 @@
+                         st["opp_stacked_fwds"] += 1
+                         st["opp_stacked_nets"] += len(chunk)
+                         st["opp_stack_refills"] += refills
++                        st["opp_rows_padded"] += getattr(stack, "padded", 0)
+                         continue
+                 for i in chunk:
+                     logits[i] = self._opp_logits(nets[i], items[i][1])
+                     st["opp_fwds"] += 1
++                    st["opp_rows_padded"] += size[i]
+         live = {id(net) for net in self.snapshots.values()}
+         for key in [k for k, stack in stacks.items() if not stack.release(live)]:
+             del stacks[key]  # none of its nets is cached any more: free its weights
+@@ -1484,6 +1529,7 @@
+         nxt = lambda every: (c["steps"] // every + 1) * every  # noqa: E731
+         next_ckpt, next_snap, next_eval = nxt(a.checkpoint_every), nxt(a.snapshot_every), nxt(a.eval_every)
+         updates_here = 0
++        opp_fast = a.opp_fast
+         last = time.time()
+         if overlap:
+             self.requests.release()
+@@ -1495,6 +1541,7 @@
+                 if a.max_updates is not None and updates_here >= a.max_updates:
+                     break
+                 self._refresh_actor()
++                fast_now = a.opp_fast = opp_fast_now(opp_fast, a.opp_fast_ab, updates_here)  # (read by the collector)
+                 if not overlap:
+                     self.requests.release()
+                 item = self._get_rollout()
+@@ -1542,6 +1589,8 @@
+                 st.update(getattr(self.collector, "last_stats", {}))  # fastenv: stale / drained shares, drain time
+                 st["diag/policy_lag_mean"], st["diag/policy_lag_max"] = lag_mean, float(lag_max)
+                 st["perf/steps_per_s"] = n / max(wall, 1e-9)
++                if opp_fast:
++                    st["perf/opp_fast"] = float(bool(fast_now))
+                 st["perf/collect_steps_per_s"] = n / max(collect_s, 1e-9)  # while collecting (overlaps updates)
+                 st["perf/update_s"] = time.time() - t0
+                 st["perf/lr"] = lr
+--- a/src/porygon/v2/stacked.py
++++ b/src/porygon/v2/stacked.py
+@@ -52,6 +52,7 @@
+ PREFIXES = ("type_emb.", "move_mlp.", "mon_mlp.", "field_mlp.", "move_token.", "tera_token.", "blocks.", "norm.",
+             "pair_mlp.", "policy_head.")
+ TABLES = tuple(f"ent_{k}" for k in ENTITY_KINDS) + ("type_emb.weight",)  # looked up with per-group id offsets
++KEEP, GROW = 8, 8  # OppStack.bind(keep=True): steps an unused net keeps its slot at least, slots added at a time
+ _FOREACH_COPY = hasattr(torch, "_foreach_copy_")  # fused slot fills (OppStack._fill); a copy_ loop otherwise
+ 
+ 
+@@ -116,6 +117,7 @@
+         with torch.no_grad():
+             self.shapes = {k: (tuple(v.shape), v.dtype) for k, v in self._sources(template).items()}
+         self.capacity, self.buf, self.slots, self.off = 0, {}, [], {}
++        self.step, self.used = 0, []  # bind(keep=True): steps so far, last step each slot was used in
+         self.slot_bytes = sum(int(np.prod(s)) * torch.empty((), dtype=d).element_size()
+                               for s, d in self.shapes.values())  # stacked weights per net
+ 
+@@ -158,11 +160,17 @@
+         self.slots[i] = net
+ 
+     @torch.no_grad()
+-    def bind(self, nets: list[Net]) -> tuple[list[int], int]:
++    def bind(self, nets: list[Net], keep: bool = False) -> tuple[list[int], int]:
+         """Slots 0..n-1 for these n nets: a net already in one of them keeps it, the others are copied in. Returns
+-        the slot of each net (a permutation of range(n)) and the number of slots refilled."""
++        the slot of each net (a permutation of range(n)) and the number of slots refilled.
++
++        `keep`: any slot, not only the first n, so that a net which has nothing to decide in one step is still there in
++        the next (without it 28 of the main training's 42 snapshots were copied again in every step). A new net takes the
++        lowest free slot, else the one not used for longest if that is more than KEEP steps, else the stack grows."""
+         n = len(nets)
+         assert all(signature(net) == self.sig for net in nets), "nets of another architecture"
++        if keep and len({id(net) for net in nets}) == n:  # (two names can lead to one net: --frozen-best)
++            return self._bind_keep(nets)
+         self._grow(n)
+         slot_of, taken = [None] * n, [False] * n
+         for p, net in enumerate(nets):
+@@ -179,6 +187,29 @@
+                 refills += 1
+         return slot_of, refills
+ 
++    def _bind_keep(self, nets: list[Net]) -> tuple[list[int], int]:
++        self.step += 1
++        self.used += [0] * (self.capacity - len(self.used))
++        where = {id(s): i for i, s in enumerate(self.slots) if s is not None}
++        slot_of = [where.get(id(net)) for net in nets]
++        for i in slot_of:
++            if i is not None:
++                self.used[i] = self.step
++        new = [p for p, i in enumerate(slot_of) if i is None]
++        if new:
++            free = [i for i, s in enumerate(self.slots) if s is None]
++            free += sorted((i for i, s in enumerate(self.slots) if s is not None and self.used[i] < self.step - KEEP),
++                           key=self.used.__getitem__)
++            if len(new) > len(free):
++                old = self.capacity
++                self._grow(old + max(GROW, len(new) - len(free)))
++                self.used += [0] * (self.capacity - old)
++                free += range(old, self.capacity)
++            for p, i in zip(new, free):
++                self._fill(i, nets[p])
++                slot_of[p], self.used[i] = i, self.step
++        return slot_of, len(new)
++
+     def release(self, live: set[int]) -> bool:
+         """Forget slots whose net is not in `live` (ids of the nets still cached), so evicted nets can be freed;
+         True if a slot still holds a live net."""
+@@ -186,22 +217,27 @@
+         return any(s is not None for s in self.slots)
+ 
+     @torch.no_grad()
+-    def logits(self, nets: list[Net], obs_list: list[dict[str, np.ndarray]]) -> tuple[list[torch.Tensor], int]:
++    def logits(self, nets: list[Net], obs_list: list[dict[str, np.ndarray]],
++               keep: bool = False) -> tuple[list[torch.Tensor], int]:
+         """Float32 CPU logits [len(obs_list[i]), n_actions] of nets[i] on obs_list[i] (numpy, Packer dtypes; extra
+         keys such as drop_seed are ignored), and the number of slots refilled. Call inside the same autocast
+-        context as the per-net forward."""
+-        n = len(nets)
+-        slot_of, refills = self.bind(nets)
++        context as the per-net forward. `keep`: see `bind`; the forward then runs over all slots up to the last one
++        needed, those without rows on copies of the first net's last row."""
++        slot_of, refills = self.bind(nets, keep)
++        n = max(slot_of) + 1
+         lens = [len(ob["action_mask"]) for ob in obs_list]
+         bm = max(lens)
+         folded = {}
+         for key in self.keys:
+             a0 = obs_list[0][key]
+             arr = np.empty((n * bm, *a0.shape[1:]), a0.dtype)
++            if n > len(nets):
++                arr[:] = a0[lens[0] - 1]
+             for s, ob, m in zip(slot_of, obs_list, lens):
+                 arr[s * bm:s * bm + m] = ob[key]
+                 arr[s * bm + m:(s + 1) * bm] = ob[key][m - 1]  # padding: copies of the group's last row
+             folded[key] = arr
++        self.padded = n * bm  # rows of this forward
+         k = KM
+         if self.trim:  # Net.forward's trim on the folded batch (= the union of the groups' rows), read on the host
+             used = np.flatnonzero((folded["moves"] != PAD).any((0, 1)))
+--- a/src/porygon/v2/fastpool.py
++++ b/src/porygon/v2/fastpool.py
+@@ -0,0 +1,102 @@
++"""Pool opponents without wasted work (owner: netv2): `--opp-fast load,slots,split` of the trainer.
++
++Measured on the main training (3,022 updates, 2026-12-30, docs/council/astra-20261227/DECISION-3.md): the pool
++opponents' networks took 7.8 s of every 25.4 s update, of which about 3.3 s went into ~47 loads of 72 ms, 1.5 s into
++~1,340 slot fills of `OppStack` and the rest into the forwards. None of the three changes what an opponent plays.
++
++- load  : `Loader.load(path)` instead of `model.load(path)`. Two thirds of a load were random initial weights that
++          the file overwrites at once. The first file of a kind is loaded normally and kept as a template; the next ones
++          are the template's module tree with their own parameters, moved to the device in one copy. Buffers (static
++          tables, damage layer) are shared between the nets of a template, so a file whose buffers differ in one bit gets
++          a template of its own. Anything unexpected takes `model.load`.
++- slots : `OppStack.bind(nets, keep=True)`: a net keeps its slot while other nets act (stacked.py).
++- split : `split(counts)`: the few nets with many rows apart from the many with one or two, when that saves enough
++          padding (Astra's rule, 2026-12-30)."""
++
++from __future__ import annotations
++
++import torch
++from torch import nn
++
++from porygon.v2 import model as M
++
++PARTS = ("load", "slots", "split")
++
++
++def parts(text: str) -> frozenset[str]:
++    """The value of --opp-fast: a comma list of PARTS ('' = none, 'all' = all)."""
++    got = frozenset(PARTS if text == "all" else (p for p in text.split(",") if p))
++    assert got <= set(PARTS), f"--opp-fast: unknown part in {text!r}, known: {', '.join(PARTS)}"
++    return got
++
++
++def split(counts: list[int], *, rows: int = 100, share: float = 0.08, padding: float = 0.12, nets: int = 4) -> int:
++    """How many of the nets with these row counts, most rows first, go into the first of two stacked forwards so that
++    the padded rows are fewest; 0 = one forward (fewer than `nets` nets, or the split saves fewer than `rows` rows or
++    `share` of them, or less than `padding` of the single forward is padding)."""
++    c, k = sorted(counts, reverse=True), len(counts)
++    if k < nets:
++        return 0
++    one = k * c[0]
++    two, at = min((i * c[0] + (k - i) * c[i], i) for i in range(1, k))
++    saved = one - two
++    return at if saved >= rows and saved >= share * one and one - sum(c) >= padding * one else 0
++
++
++def _tree(m: nn.Module, params: dict[str, nn.Parameter], prefix: str = "") -> nn.Module:
++    """A module like m with the parameters of `params` (by full name) and m's own buffers and constants."""
++    new = m.__class__.__new__(m.__class__)
++    d = {k: v.copy() if type(v) in (dict, list) or isinstance(v, dict) else v for k, v in m.__dict__.items()
++         if k not in ("_cache", "_cache_key", "_stack_signature", "_damage_compiled", "_damage_layer_untrimmed")}
++    d["_parameters"] = {n: None if p is None else params[prefix + n] for n, p in m._parameters.items()}
++    d["_buffers"] = dict(m._buffers)
++    # a subtree without parameters (the damage layer) is shared as it is
++    d["_modules"] = {n: c if c is None or next(c.parameters(), None) is None else _tree(c, params, f"{prefix}{n}.")
++                     for n, c in m._modules.items()}
++    new.__dict__ = d
++    return new
++
++
++class _Template:
++    def __init__(self, ck: dict, device):
++        self.net = M.net_from_checkpoint(ck, "cpu").eval()
++        names = [n for n, _ in self.net.named_parameters(remove_duplicate=False)]
++        assert len(names) == len(list(self.net.parameters())), "tied parameters"
++        self.shapes = {n: p.shape for n, p in self.net.named_parameters()}
++        self.buffers = {k: v.clone() for k, v in self.net.state_dict().items() if k not in self.shapes}
++        self.keys = set(ck["state_dict"])
++        assert self.keys == set(self.shapes) | set(self.buffers), "the file lacks or adds entries"
++        self.net.to(device)
++        self.sizes = [s.numel() for s in self.shapes.values()]
++
++    def fits(self, sd: dict) -> bool:
++        return (sd.keys() == self.keys and all(sd[n].shape == s for n, s in self.shapes.items())
++                and all(sd[k].dtype == v.dtype and torch.equal(sd[k], v) for k, v in self.buffers.items()))
++
++
++class Loader:
++    """`load(path)` gives the net `model.load(path, device)` gives, faster from the second file of a kind on."""
++    MAX = 8  # templates kept per kind (files of one kind with different buffers)
++
++    def __init__(self, device):
++        self.device, self.templates = torch.device(device), {}
++        self.fast = self.slow = 0
++
++    @torch.no_grad()
++    def load(self, path) -> M.Net:
++        ck = torch.load(path, map_location="cpu", weights_only=False)
++        sd, tera = ck["state_dict"], bool(ck.get("own_tera_visible"))
++        kind = self.templates.setdefault((ck["gen"], tuple(sorted((k, repr(v)) for k, v in ck["cfg"].items())), tera), [])
++        t = next((t for t in kind if t.fits(sd)), None)
++        if t is None:
++            self.slow += 1
++            if len(kind) < self.MAX:
++                try:
++                    kind.append(_Template(ck, self.device))
++                except AssertionError:  # an unusual file: the ordinary way, every time
++                    pass
++            return M.net_from_checkpoint(ck, self.device).eval()
++        self.fast += 1
++        flat = torch.cat([sd[n].reshape(-1) for n in t.shapes]).to(self.device).float()  # one copy to the device
++        params = {n: nn.Parameter(x.view(s)) for (n, s), x in zip(t.shapes.items(), flat.split(t.sizes))}
++        return _tree(t.net, params)
+--- a/src/porygon/fastenv_v2.py
++++ b/src/porygon/fastenv_v2.py
+@@ -392,6 +392,7 @@
+             self.in_flight.add(w)
+         tm["act_s"] += time.perf_counter() - t_start
+         tm["acts"] += 1
++        tm["act_workers"] += len(ws)
+ 
+     def _poll(self, timeout: float) -> None:
+         t0 = time.perf_counter()

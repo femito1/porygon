@@ -1,7 +1,14 @@
 #!/bin/bash
 # Trainer python of the main line since it sees its own Tera types: src (and fastenv) of 2e03cc6 (SIGHT's code) with the corrected weight steps in damage.py, first on PYTHONPATH; then gloria's python, same PID and
 # command line. The trainer goes on from the state with the most steps: the one it is told, or one of memwatch.sh's copies on the home disk (the shared disk is often full, and then the job's own copies are old).
-D=${SIGHTED_DIR:-/homes/fr1226/porygon-runs/sighted} P=${SIGHTED_PYTHON:-/vol/bitbucket/fr1226/gloria/.venv/bin/python}
-export PYTHONPATH=$D/src${PYTHONPATH:+:$PYTHONPATH}
-if [[ " $* " = *" -m porygon.v2.train "* ]]; then n=$("$P" "$D/newest.py" "$D/ckpt" "$@" 2>/dev/null) && [ -f "$n" ] && set -- "$@" --resume "$n"; fi
+# With the file FAST (since 2026-12-30, docs/council/astra-20261227/DECISION-3.md): the same code with --opp-fast (src-fast, fast-2e03cc6.patch). Its first 320 updates measure it: 20 without, 40 with, 20 without, and so on.
+# The third start with it in one job is an ordinary one again: should the new code not run, the training goes on without it.
+D=${SIGHTED_DIR:-/homes/fr1226/porygon-runs/sighted} P=${SIGHTED_PYTHON:-/vol/bitbucket/fr1226/gloria/.venv/bin/python} code=src
+if [[ " $* " = *" -m porygon.v2.train "* ]]; then
+  if n=$("$P" "$D/newest.py" "$D/ckpt" "$@" 2>/dev/null) && [ -f "$n" ]; then set -- "$@" --resume "$n"; fi
+  t=$D/fast-starts-${SLURM_JOB_ID:-0}
+  if [ -e "$D/FAST" ] && [ -f "$D/src-fast/porygon/v2/fastpool.py" ] && [ "$(cat "$t" 2>/dev/null | wc -l)" -lt 2 ] && date -u +%FT%TZ >> "$t"; then
+    code=src-fast; set -- "$@" --opp-fast all --opp-fast-ab 20 --snapshot-cache 160; fi
+fi
+export PYTHONPATH=$D/$code${PYTHONPATH:+:$PYTHONPATH}
 exec "$P" "$@"

@@ -9,7 +9,7 @@ from porygon.v2 import stacked
 from porygon.v2.fastpool import Loader, parts, split
 from porygon.v2.stacked import OppStack
 from porygon.v2.synthetic import synthetic_obs
-from porygon.v2.train import opp_parts, parse_args
+from porygon.v2.train import opp_fast_now, opp_parts, parse_args
 
 from test_v2_stacked_opp import PROD, SMALL, fake_trainer, legal_diff, make_net, per_net
 
@@ -116,6 +116,9 @@ def test_parts_and_option():
     with pytest.raises(AssertionError):
         parts("load,quick")
     assert opp_parts(parse_args(["--opp-fast", "load,slots"])) == {"load", "slots"} and opp_parts(parse_args([])) == frozenset()
+    a = parse_args(["--opp-fast", "all", "--opp-fast-ab", "3"])
+    assert [bool(opp_fast_now(a.opp_fast, a.opp_fast_ab, u)) for u in range(60)] == ([False] * 3 + [True] * 6 + [False] * 3) * 4 + [True] * 12
+    assert opp_fast_now("load", 0, 7) == "load" and opp_fast_now("", 3, 4) == ""
 
 
 @pytest.mark.parametrize("fast", ["load", "slots", "split", "all"])
@@ -158,3 +161,22 @@ def test_trainer_same_logits_order_and_records(tmp_path, monkeypatch, fast):
     assert trainers[0].pool_loads.take()[0] == trainers[1].pool_loads.take()[0]
     if fast in ("split", "all"):
         assert pad[1] < 0.6 * pad[0]
+
+
+def test_switching_parts_keeps_the_logits(tmp_path, monkeypatch):
+    """--opp-fast-ab: the same trainer goes from one way to the other and back."""
+    ts = [fake_trainer(tmp_path / str(i), "--stacked-opp", "--snapshot-cache", "9", "--opp-fast", f) for i, f in enumerate(("", "all"))]
+    seen = [[], []]
+    for t, out in zip(ts, seen):
+        for s in range(16):
+            M.save(make_net(s, **SMALL), t.pool_dir / f"{s:03d}.pt")
+        monkeypatch.setattr(t, "_opp_sample", lambda lg, b, out=out: (out.append(lg), np.zeros(len(b["action_mask"])))[1], raising=False)
+    rng = np.random.default_rng(4)
+    for step in range(24):
+        ts[1].args.opp_fast = opp_fast_now("all", 3, step)
+        items = [(f"{j:03d}.pt", obs_of(int(rng.integers(1, 4)), step * 50 + j)) for j in rng.choice(16, 7, replace=False)]
+        for t in ts:
+            assert "opp_stack_errors" not in t._opp_act_many(items)[1]
+        for x, y, (_, ob) in zip(seen[0][-7:], seen[1][-7:], items):
+            assert legal_diff(x, y, ob) < 1e-5
+    assert ts[1].pool_fast.fast and list(ts[0].snapshots) == list(ts[1].snapshots)

@@ -825,6 +825,9 @@ def parse_args(argv=None):
       help="the same pool opponents for less time (porygon.v2.fastpool), a comma list or 'all': load = a snapshot is "
            "read without drawing random weights first (not with --snapshot-cache-cpu), slots = --stacked-opp keeps the "
            "weights of nets that skip a step, split = its few nets with many rows go apart from those with one or two")
+    a("--opp-fast-ab", type=int, default=0, metavar="N",
+      help="measure --opp-fast during ordinary training: after a start blocks of N updates without, with, with, without "
+           "it, four times, then always with it; perf/opp_fast says which (0 = with it from the first update)")
     a("--seed", type=int, default=None)
     # model (ignored with --resume: the checkpoint's cfg is used)
     a("--d-model", type=int, default=DEFAULT_CFG["d_model"])
@@ -871,6 +874,12 @@ def ent_at(args, step: int) -> float:
 def opp_parts(args) -> frozenset[str]:
     """The parts of --opp-fast that are on (porygon.v2.fastpool)."""
     return fast_parts(getattr(args, "opp_fast", ""))
+
+
+def opp_fast_now(parts: str, ab: int, update: int) -> str:
+    """The --opp-fast in force in the update-th update since this start: `parts`; with --opp-fast-ab N nothing in the
+    first and the last of every four blocks of N updates, for 16 blocks."""
+    return parts if ab <= 0 or update >= 16 * ab or update // ab % 4 in (1, 2) else ""
 
 
 def lr_at(args, step: int) -> float:
@@ -1605,6 +1614,7 @@ class Trainer:
         nxt = lambda every: (c["steps"] // every + 1) * every  # noqa: E731
         next_ckpt, next_snap, next_eval = nxt(a.checkpoint_every), nxt(a.snapshot_every), nxt(a.eval_every)
         updates_here = 0
+        opp_fast = a.opp_fast
         last = time.time()
         if overlap:
             self.requests.release()
@@ -1616,6 +1626,7 @@ class Trainer:
                 if a.max_updates is not None and updates_here >= a.max_updates:
                     break
                 self._refresh_actor()
+                fast_now = a.opp_fast = opp_fast_now(opp_fast, a.opp_fast_ab, updates_here)  # (read by the collector)
                 if not overlap:
                     self.requests.release()
                 item = self._get_rollout()
@@ -1663,6 +1674,8 @@ class Trainer:
                 st.update(getattr(self.collector, "last_stats", {}))  # fastenv: stale / drained shares, drain time
                 st["diag/policy_lag_mean"], st["diag/policy_lag_max"] = lag_mean, float(lag_max)
                 st["perf/steps_per_s"] = n / max(wall, 1e-9)
+                if opp_fast:
+                    st["perf/opp_fast"] = float(bool(fast_now))
                 st["perf/collect_steps_per_s"] = n / max(collect_s, 1e-9)  # while collecting (overlaps updates)
                 st["perf/update_s"] = time.time() - t0
                 st["perf/lr"] = lr

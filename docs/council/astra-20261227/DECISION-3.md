@@ -144,4 +144,19 @@ The old opponents take 31% of the time; the limit for going on was 10%. About 55
 
 Same networks, loads, rows and order; logits equal to the last bit for `load` and `slots` in the replay on the processor, within 1.6e-6 with `split`. Tests: `tests/test_v2_fastpool.py`.
 
-**Step 3, on a graphics card:** `scripts/bench_opp_fast.py` replays the main training's draws with real snapshots, on dove01's T4 between two steps while nothing else uses it.
+**Step 3, on a graphics card** (`scripts/bench_opp_fast.py`, dove01's T4, 00:52Z to 00:57Z, nothing else on it; 119 real snapshots and the 14 frozen networks, the main training's draws, 60 measured steps a block, order A B C D D C B A):
+
+| `--opp-fast` | ms a step | Blocks | Loading | Fills | Rows with padding (real: 279) | Whole training [E] |
+|---|---:|---|---:|---:|---:|---:|
+| off | 181.8 | 177.3, 186.2 | 81 | 14 | 801 | 1.00x |
+| load | 121.9 | 123.5, 120.3 | 21 | 14 | 801 | 1.11x |
+| load, slots | 137.0 | 143.3, 130.7 | 21 | 1 | 1,168 | 1.08x |
+| all three | **90.9** | 88.0, 93.7 | 21 | 1 | 429 | **1.18x** |
+
+The last column puts the measured share into the main training's update (7.8 of 25.4 s). The main training itself shows 164 ms a step on its A30. Kept slots pay only together with the split. The replay fills fewer slots than the main training (14 against 28 a step), so it does not overstate that part.
+
+**Exactness** on 1,371 calls with blind and sighted networks, TF32 off: largest difference on legal actions 0 (load), 1.0e-5 (load, slots), 3.8e-5 (all); limit 5e-5. Same networks, loads, order and masks.
+
+**The learner** (`scripts/bench_learner.py`, same T4, fp32, 2,048 rows a step): the card computes 2.976 of 2.984 s, so the waits Astra named cost nothing measurable. By kernels: matrix products 30%, attention 16% (12% of it backward), RMS norms 10%, copies 10%, additions 7%. Compiling the four transformer blocks: 499 and 505 ms to 460 and 462 ms a step, **1.087x**, the same loss to five digits. Not measured on an A30.
+
+**For the main training** (commit `2e03cc6`): `scripts/netv2_sighted/fast-2e03cc6.patch`; the port passes the same tests and a small training from end to end. `scripts/netv2_sighted/py` takes that code (`src-fast`) when the file `FAST` exists; `--opp-fast-ab 20` then measures it in the first 320 updates of ordinary training (20 without, 40 with, 20 without, four times), and the third start with it in one job is without it again. Not switched on.
