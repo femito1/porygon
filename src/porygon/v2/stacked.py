@@ -52,6 +52,7 @@ IGNORED_CFG = ("id_dropout", "value_trunk_grad", "value_hidden", "use_tables")
 PREFIXES = ("type_emb.", "move_mlp.", "mon_mlp.", "field_mlp.", "move_token.", "tera_token.", "blocks.", "norm.",
             "pair_mlp.", "policy_head.", "matchup_mlp.")
 TABLES = tuple(f"ent_{k}" for k in ENTITY_KINDS) + ("type_emb.weight",)  # looked up with per-group id offsets
+KEEP, GROW = 8, 8  # OppStack.bind(keep=True): steps an unused net keeps its slot at least, slots added at a time
 _FOREACH_COPY = hasattr(torch, "_foreach_copy_")  # fused slot fills (OppStack._fill); a copy_ loop otherwise
 
 
@@ -116,6 +117,7 @@ class OppStack:
         with torch.no_grad():
             self.shapes = {k: (tuple(v.shape), v.dtype) for k, v in self._sources(template).items()}
         self.capacity, self.buf, self.slots, self.off = 0, {}, [], {}
+        self.step, self.used = 0, []  # bind(keep=True): steps so far, last step each slot was used in
         self.slot_bytes = sum(int(np.prod(s)) * torch.empty((), dtype=d).element_size()
                               for s, d in self.shapes.values())  # stacked weights per net
 
@@ -158,11 +160,17 @@ class OppStack:
         self.slots[i] = net
 
     @torch.no_grad()
-    def bind(self, nets: list[Net]) -> tuple[list[int], int]:
+    def bind(self, nets: list[Net], keep: bool = False) -> tuple[list[int], int]:
         """Slots 0..n-1 for these n nets: a net already in one of them keeps it, the others are copied in. Returns
-        the slot of each net (a permutation of range(n)) and the number of slots refilled."""
+        the slot of each net (a permutation of range(n)) and the number of slots refilled.
+
+        `keep`: any slot, not only the first n, so that a net which has nothing to decide in one step is still there in
+        the next (without it 28 of the main training's 42 snapshots were copied again in every step). A new net takes the
+        lowest free slot, else the one not used for longest if that is more than KEEP steps, else the stack grows."""
         n = len(nets)
         assert all(signature(net) == self.sig for net in nets), "nets of another architecture"
+        if keep and len({id(net) for net in nets}) == n:  # (two names can lead to one net: --frozen-best)
+            return self._bind_keep(nets)
         self._grow(n)
         slot_of, taken = [None] * n, [False] * n
         for p, net in enumerate(nets):
@@ -179,6 +187,29 @@ class OppStack:
                 refills += 1
         return slot_of, refills
 
+    def _bind_keep(self, nets: list[Net]) -> tuple[list[int], int]:
+        self.step += 1
+        self.used += [0] * (self.capacity - len(self.used))
+        where = {id(s): i for i, s in enumerate(self.slots) if s is not None}
+        slot_of = [where.get(id(net)) for net in nets]
+        for i in slot_of:
+            if i is not None:
+                self.used[i] = self.step
+        new = [p for p, i in enumerate(slot_of) if i is None]
+        if new:
+            free = [i for i, s in enumerate(self.slots) if s is None]
+            free += sorted((i for i, s in enumerate(self.slots) if s is not None and self.used[i] < self.step - KEEP),
+                           key=self.used.__getitem__)
+            if len(new) > len(free):
+                old = self.capacity
+                self._grow(old + max(GROW, len(new) - len(free)))
+                self.used += [0] * (self.capacity - old)
+                free += range(old, self.capacity)
+            for p, i in zip(new, free):
+                self._fill(i, nets[p])
+                slot_of[p], self.used[i] = i, self.step
+        return slot_of, len(new)
+
     def release(self, live: set[int]) -> bool:
         """Forget slots whose net is not in `live` (ids of the nets still cached), so evicted nets can be freed;
         True if a slot still holds a live net."""
@@ -186,22 +217,27 @@ class OppStack:
         return any(s is not None for s in self.slots)
 
     @torch.no_grad()
-    def logits(self, nets: list[Net], obs_list: list[dict[str, np.ndarray]]) -> tuple[list[torch.Tensor], int]:
+    def logits(self, nets: list[Net], obs_list: list[dict[str, np.ndarray]],
+               keep: bool = False) -> tuple[list[torch.Tensor], int]:
         """Float32 CPU logits [len(obs_list[i]), n_actions] of nets[i] on obs_list[i] (numpy, Packer dtypes; extra
         keys such as drop_seed are ignored), and the number of slots refilled. Call inside the same autocast
-        context as the per-net forward."""
-        n = len(nets)
-        slot_of, refills = self.bind(nets)
+        context as the per-net forward. `keep`: see `bind`; the forward then runs over all slots up to the last one
+        needed, those without rows on copies of the first net's last row."""
+        slot_of, refills = self.bind(nets, keep)
+        n = max(slot_of) + 1
         lens = [len(ob["action_mask"]) for ob in obs_list]
         bm = max(lens)
         folded = {}
         for key in self.keys:
             a0 = obs_list[0][key]
             arr = np.empty((n * bm, *a0.shape[1:]), a0.dtype)
+            if n > len(nets):
+                arr[:] = a0[lens[0] - 1]
             for s, ob, m in zip(slot_of, obs_list, lens):
                 arr[s * bm:s * bm + m] = ob[key]
                 arr[s * bm + m:(s + 1) * bm] = ob[key][m - 1]  # padding: copies of the group's last row
             folded[key] = arr
+        self.padded = n * bm  # rows of this forward
         k = KM
         if self.trim:  # Net.forward's trim on the folded batch (= the union of the groups' rows), read on the host
             used = np.flatnonzero((folded["moves"] != PAD).any((0, 1)))

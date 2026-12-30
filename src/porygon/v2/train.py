@@ -90,6 +90,7 @@ import torch
 import torch.nn.functional as F
 
 from porygon.env import local_server
+from porygon.v2.fastpool import parts as fast_parts
 from porygon.v2.rare import PairSet, rare_loss, rare_metrics
 from porygon.v2.model import (
     COL, DEFAULT_CFG, Net, batch_to_tensors, load, model_keys, net_from_checkpoint, save,
@@ -820,6 +821,10 @@ def parse_args(argv=None):
       help="--collector fastenv: the pool opponents of one collector step share one forward when they have the same "
            "architecture (weights stacked, porygon.v2.stacked; ~one forward's kernel launches instead of one "
            "forward per opponent; logits equal up to float rounding); others and failed loads as without it")
+    a("--opp-fast", default="", metavar="PARTS", type=lambda t: (fast_parts(t), t)[1],
+      help="the same pool opponents for less time (porygon.v2.fastpool), a comma list or 'all': load = a snapshot is "
+           "read without drawing random weights first (not with --snapshot-cache-cpu), slots = --stacked-opp keeps the "
+           "weights of nets that skip a step, split = its few nets with many rows go apart from those with one or two")
     a("--seed", type=int, default=None)
     # model (ignored with --resume: the checkpoint's cfg is used)
     a("--d-model", type=int, default=DEFAULT_CFG["d_model"])
@@ -861,6 +866,11 @@ def ent_at(args, step: int) -> float:
         return args.ent_coef
     x = min(1.0, max(0.0, (step - args.ent_start) / max(1, args.ent_horizon)))
     return args.ent_coef + (args.ent_final - args.ent_coef) * x
+
+
+def opp_parts(args) -> frozenset[str]:
+    """The parts of --opp-fast that are on (porygon.v2.fastpool)."""
+    return fast_parts(getattr(args, "opp_fast", ""))
 
 
 def lr_at(args, step: int) -> float:
@@ -1189,8 +1199,9 @@ class Trainer:
                 self.pool_loads.record_cpu_hit(name)
             else:
                 path = self.pool_dir / name
+                t0 = time.perf_counter()
                 try:
-                    net = load(path, self.device)
+                    net = self._pool_loader(path)
                     assert net.gen == self.gen, f"gen {net.gen} snapshot"
                     if self.compile:  # same parameter-free layer: reuse the actor's compiled function (no recompiles)
                         self._share_damage(net)
@@ -1199,11 +1210,22 @@ class Trainer:
                     net = None
                 else:
                     self.pool_loads.record(name, path)
+                self.opp_load_s = getattr(self, "opp_load_s", 0.0) + time.perf_counter() - t0
             if len(self.snapshots) >= self.args.snapshot_cache:
                 self._evict(next(iter(self.snapshots)))
         if net is not None:
             self.snapshots[name] = net  # most recently used last
         return net
+
+    def _pool_loader(self, path) -> Net:
+        """The pool net in `path` on the device: `model.load`, or --opp-fast load's quicker way to the same net (not
+        with the CPU tier: moving an evicted net there would take the shared tables along)."""
+        if "load" not in opp_parts(self.args) or getattr(self.args, "snapshot_cache_cpu", 0) > 0:
+            return load(path, self.device)
+        if "pool_fast" not in self.__dict__:
+            from porygon.v2.fastpool import Loader
+            self.pool_fast = Loader(self.device)
+        return self.pool_fast.load(path)
 
     def _evict(self, name: str) -> None:
         """Drop `name` from the device cache; with --snapshot-cache-cpu keep it in the CPU tier (LRU, bounded). The
@@ -1272,6 +1294,8 @@ class Trainer:
         from porygon.v2.stacked import OppStack, signature
         stacks = self.__dict__.setdefault("opp_stacks", {})  # (signature, kind) -> OppStack
         self._flush_cpu()
+        fast = opp_parts(self.args)
+        self.opp_load_s = 0.0
         nets = [self._opp_net(name) for name, _ in items]
         # one stacked forward per architecture AND opponent kind: a stacked forward pads every net's rows to its
         # largest group, and the frozen nets (--p-frozen of the pool battles shared by ~2 nets) have ~10-50x the rows
@@ -1282,8 +1306,17 @@ class Trainer:
             if net is not None:
                 kind = "frozen" if items[i][0].startswith("frozen/") else "pool"
                 groups.setdefault((signature(net), kind), []).append(i)
+        size = [len(ob["action_mask"]) for _, ob in items]
+        if "split" in fast:  # --opp-fast split: the few snapshots with many rows apart from the many with one or two
+            from porygon.v2.fastpool import split
+            for key in [k for k in groups if k[1] == "pool"]:
+                idx = sorted(groups[key], key=lambda i: -size[i])  # (stable)
+                at = split([size[i] for i in idx])
+                if at:
+                    groups[(key[0], "busy")], groups[key] = sorted(idx[:at]), sorted(idx[at:])
         logits: list[torch.Tensor | None] = [None] * len(items)
         st = dict.fromkeys(("opp_fwds", "opp_stacked_fwds", "opp_stacked_nets", "opp_stack_refills"), 0)
+        st["opp_load_s"], st["opp_rows"], st["opp_rows_padded"] = self.opp_load_s, sum(size), 0
         st["opp_uniform"] = sum(net is None for net in nets)
         cap = max(2, self.args.snapshot_cache)  # nets per stacked forward (bounds an OppStack's slots)
         for key, idx in groups.items():
@@ -1296,7 +1329,8 @@ class Trainer:
                             stack = stacks[key] = OppStack(nets[chunk[0]])
                         with torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=self.amp):
                             out, refills = stack.logits([nets[i] for i in chunk],
-                                                        [self._opp_view(nets[i], items[i][1]) for i in chunk])
+                                                        [self._opp_view(nets[i], items[i][1]) for i in chunk],
+                                                        **({"keep": True} if "slots" in fast and key[1] != "busy" else {}))
                     except Exception as e:  # the speed-up must not stop training: per-net forwards from now on
                         self.__dict__["opp_stack_off"] = True
                         stacks.clear()
@@ -1310,10 +1344,12 @@ class Trainer:
                         st["opp_stacked_fwds"] += 1
                         st["opp_stacked_nets"] += len(chunk)
                         st["opp_stack_refills"] += refills
+                        st["opp_rows_padded"] += getattr(stack, "padded", 0)
                         continue
                 for i in chunk:
                     logits[i] = self._opp_logits(nets[i], items[i][1])
                     st["opp_fwds"] += 1
+                    st["opp_rows_padded"] += size[i]
         live = {id(net) for net in self.snapshots.values()}
         for key in [k for k, stack in stacks.items() if not stack.release(live)]:
             del stacks[key]  # none of its nets is cached any more: free its weights

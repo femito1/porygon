@@ -397,6 +397,7 @@ class FastCollector:
             self.in_flight.add(w)
         tm["act_s"] += time.perf_counter() - t_start
         tm["acts"] += 1
+        tm["act_workers"] += len(ws)
 
     def _poll(self, timeout: float) -> None:
         t0 = time.perf_counter()

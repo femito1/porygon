@@ -19,12 +19,12 @@ until [ -e "$D/base.pt" ]; do sleep 60; done
 from=$(steps_of "$D/base.pt"); [ "$from" -gt 0 ] || die "base.pt cannot be read"
 near=/tmp/main7085-${SLURM_JOB_ID:?}-$ME; trap 'rm -rf "$near"' EXIT
 . $B/pkmnbot/common.sh; export PYTHONPATH=$S/sighted/src OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-opponents() {  # links to the opponents that the main training had at this state, whatever disk has them: every file whole, no gap since the fork
+opponents() {  # links to the opponents that the main training had at this state, whatever disk has them: every file whole, no gap since the first sighted one (6,787.5M; the training itself has none between 6,780.0M and that)
   local d f n; rm -rf "$near/pool"; mkdir -p "$near/pool/frozen" || return 1
   d=$(ls -d "$B"/runs/r1/*-1604209/G9q/pool | tail -n 1); for f in "$d"/frozen/*.pt; do ln -s "$f" "$near/pool/frozen/"; done
   for f in "$d"/[0-9]*.pt "$S"/sighted/pool/[0-9]*.pt; do n=$(basename "$f" .pt); [ $((10#$n)) -gt "$from" ] || [ -e "$near/pool/$n.pt" ] || [ "$(stat -c %s "$f")" -lt 12000000 ] || ln -sf "$f" "$near/pool/$n.pt"; done
   head -qc 1 "$near"/pool/*.pt "$near"/pool/frozen/*.pt | wc -c > "$near/read"
-  ls "$near/pool" | grep pt | awk -F. -v from="$from" '{n = $1 + 0; if (n > 6780000000 && n - last > 3200000) bad = 1; last = n; k++} END {exit bad || k < 2418 || from - last > 3200000}' &&
+  ls "$near/pool" | grep pt | awk -F. -v from="$from" '{n = $1 + 0; if (n > 6788000000 && n - last > 3200000) bad = 1; last = n; k++} END {exit bad || k < 2418 || from - last > 3200000}' &&
     [ "$(cat "$near/read")" = "$(find "$near/pool" -name '*.pt' | wc -l)" ]; }
 until opponents; do say "opponents missing or with a gap, again in 5 minutes"; sleep 300; done
 say "cools base.pt ($from) for $CD decisions against $(ls "$near/pool" | grep -c pt) + $(ls "$near/pool/frozen" | wc -l) opponents, $(sha256sum "$D/base.pt" | cut -c1-16)"

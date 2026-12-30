@@ -170,6 +170,11 @@ def fake_trainer(tmp: Path, *argv: str, gen: int = 9) -> Trainer:
     return t
 
 
+def counts(st: dict) -> dict:
+    """The counters without the measurements of time and rows."""
+    return {k: v for k, v in st.items() if k not in ("opp_load_s", "opp_rows", "opp_rows_padded")}
+
+
 def test_opp_act_many_matches_opp_act(tmp):
     t = fake_trainer(tmp)
     for i in range(3):
@@ -179,7 +184,7 @@ def test_opp_act_many_matches_opp_act(tmp):
     names = ["00000000200.pt", "frozen/p1.pt", "00000000100.pt", "00000000300.pt"]
     items = [(name, synth_obs(9, r, m, rng)) for name, r, m in zip(names, [9, 4, 1, 14], [5, 8, 4, 6])]
     acts, st = t._opp_act_many(items)  # loads all four
-    assert st == {"opp_fwds": 2, "opp_stacked_fwds": 1, "opp_stacked_nets": 3, "opp_stack_refills": 3,
+    assert counts(st) == {"opp_fwds": 2, "opp_stacked_fwds": 1, "opp_stacked_nets": 3, "opp_stack_refills": 3,
                   "opp_uniform": 0}
     assert set(t.snapshots) == set(names) and len(t.opp_stacks) == 1
     loads, _ = t.pool_loads.take()
@@ -212,7 +217,7 @@ def test_opp_act_many_fallbacks(tmp):
         ob["action_mask"][:] = 0
         ob["action_mask"][:, [0, 6]] = 1  # the failed nets play uniformly over these two
     acts, st = t._opp_act_many(items)
-    assert st == {"opp_fwds": 2, "opp_stacked_fwds": 1, "opp_stacked_nets": 2, "opp_stack_refills": 2,
+    assert counts(st) == {"opp_fwds": 2, "opp_stacked_fwds": 1, "opp_stacked_nets": 2, "opp_stack_refills": 2,
                   "opp_uniform": 2}
     assert set(acts[1].tolist()) <= {0, 6} and set(acts[2].tolist()) <= {0, 6}
     loads, msgs = t.pool_loads.take()
@@ -534,7 +539,7 @@ def test_frozen_nets_stack_apart(tmp, monkeypatch):
     items = [(n, synth_obs(9, r, 6, rng)) for n, r in zip(names, [60, 3, 55, 1, 7, 2])]
     seen = _capture_logits(monkeypatch)
     acts, st = t._opp_act_many(items)
-    assert st == {"opp_fwds": 2, "opp_stacked_fwds": 2, "opp_stacked_nets": 6, "opp_stack_refills": 6,
+    assert counts(st) == {"opp_fwds": 2, "opp_stacked_fwds": 2, "opp_stacked_nets": 6, "opp_stack_refills": 6,
                   "opp_uniform": 0}
     assert sorted(k[1] for k in t.opp_stacks) == ["frozen", "pool"] and len({k[0] for k in t.opp_stacks}) == 1
     sig = signature(t.snapshots["frozen/P1.pt"])
