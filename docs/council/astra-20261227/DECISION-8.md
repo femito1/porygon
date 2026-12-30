@@ -424,3 +424,25 @@ The archive uses an older network, joint-turn intervals and unweighted advantage
 - **The cost of the pairs**: `scripts/netv2_pairgrad/time.sh` and `timing/`, registered as the section "The second number, as the program does it" of its PREREG.md. Branches run inside the training's own simulator processes and share the networks' passes with the ordinary games. A trial of four small updates on dove02 ran through (4,652 branches in one update of 9,644 decisions, none lost); its times are not used.
 - **The predictor**: `scripts/netv2_foresee` (PREREG.md, foresee.py, score.py, run.sh), with tests.
 - Both wait in job 1606162 (it replaces 1606117) behind all registered matches, the cost first.
+
+## Both results (2026-12-30 17:48Z, each scored once)
+
+The person asked at 16:56Z to run both at once; they ran from 17:00:46Z to 17:42Z (dove02) and 17:44Z (dove01). Registrations amended before the start (f1703a0f), programs unchanged.
+
+**The cost of the pairs: CLOSED. E = R / C = 1.417 [1.288, 1.540]; R = 1.640, C = 1.158 [1.075, 1.265].** 36 updates of the real trainer on a T4 with 22 simulator processes, no branch lost, no process restarted.
+
+| mean of 16 updates | without | with pairs |
+|---|---:|---:|
+| decisions | 42,776 | 42,761 |
+| branches | 0 | 15,796 |
+| seconds | 61.5 | 71.2 |
+| of them the opponents' networks | 17.9 | 20.5 |
+| the learner's passes while playing | 3.5 | 7.0 |
+| waiting for the simulators | 1.6 | 2.9 |
+| the branches' own bookkeeping | - | 1.0 |
+
+- Afterwards, without a rule: the four slowest updates of each kind took 23 to 25 s longer than the other twelve, all of it in the opponents' networks (loading them), the rest was the same (43.5 and 43.9 s without, 50.8 and 50.7 s with pairs). With medians C = 1.17 and E = 1.40: the same result.
+- My estimate (C 1.56 to 1.75) was wrong: it took the price of a turn as the same everywhere, and the simulators had time to spare while the networks worked.
+- Not measured: the main training's machine (A30, 28 simulator processes, learning twice as fast), where the part of the branches may be larger.
+
+**FORESEE: CLOSED. R = 1.021 [0.994, 1.049]**, same mean p = 0.222. B was used at 84.9% of 131,072 decisions and foresaw 3.4% of the weighted square of the advantage there. In the last of its three passes over the games it learned from it was at 16%: it learned those games more than anything general.
