@@ -40,3 +40,7 @@ The same 6,000 pairs are also the incumbent's half of two later comparisons: the
 ## Repairs
 
 A shard with an error is played again whole. A shard that keeps failing stops the test instead of being left out.
+
+## Note of 2026-12-30, 02:52Z (no score opened, no checkpoint due yet)
+
+The program that keeps the challenger's checkpoint had stopped looking: with no file above seven billion yet, bash left its loop at the unmatched file pattern and went on to the cooldown's wait, so it would never have kept anything (found by Codex astra). Corrected, tested with an empty folder, started again at 02:52Z. The rule for the checkpoint is unchanged: the first regular one at or above 7,085.69M. Later the same night the main training may start again with faster code for the old opponents (the same calculations, `docs/council/astra-20261227/DECISION-5.md`); the cooldown keeps the old code.

@@ -10,10 +10,12 @@ die() { say "STOPPED: $*"; exit 1; }
 steps_of() { "$PY" -c "import sys, torch; print(torch.load(sys.argv[1], map_location='cpu', mmap=True, weights_only=False)['counters']['steps'])" "$1" 2>/dev/null || echo 0; }
 copy() { cp -p "$1" "$2.tmp" && cmp -s "$1" "$2.tmp" && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; return 1; }; }
 if [ "$ME" = keep ]; then
-  while [ ! -e "$D/base.pt" ]; do for f in "$S"/sighted/ckpt/ckpt_*.pt "$B"/runs/r1/*/G9q/checkpoints/ckpt_0[78]*.pt; do n=$(basename "$f" .pt); n=$((10#${n#ckpt_}))
+  while [ ! -e "$D/base.pt" ]; do for f in "$S"/sighted/ckpt/ckpt_*.pt "$B"/runs/r1/*/G9q/checkpoints/ckpt_0[78]*.pt; do n=$(basename "$f" .pt); n=${n#ckpt_}
+      case $n in *[!0-9]*|"") continue;; esac; n=$((10#$n))  # no file yet: the pattern itself, and bash leaves the whole block at such a number (it fell through to the cooldown's wait until 2026-12-30)
       [ -f "$f" ] && [ "$n" -ge "$AT" ] && [ $((n - AT)) -lt 10000000 ] && [ "$(steps_of "$f")" = "$n" ] && copy "$f" "$D/base.pt" && say "kept $f: $n decisions, $(sha256sum "$D/base.pt" | cut -c1-16)" && break; done
     [ -e "$D/base.pt" ] || sleep "${M7_AGAIN:-120}"; done; exit 0
 fi
+[ "$ME" = cool ] || [ "$ME" = rehearse ] || die "keep came past its end"
 [ "$ME" != rehearse ] || { CD=${M7_FEW:-170000}; [ -e "$D/base.pt" ] || copy "$(ls "$S"/sighted/ckpt/ckpt_*.pt | tail -n 1)" "$D/base.pt" || die "no state"; }
 until [ -e "$D/base.pt" ]; do sleep 60; done
 from=$(steps_of "$D/base.pt"); [ "$from" -gt 0 ] || die "base.pt cannot be read"

@@ -170,3 +170,33 @@ def test_a_fixed_search_is_timed_against_the_live_one(tmp_path, monkeypatch, slo
     time_worlds.measure(tmp_path / "r.json.gz", tmp_path / "arms.json", "a", "a", tmp_path / "out.json", json.dumps({"weights": [1 / 6] * 6}), "80")
     got = json.loads((tmp_path / "out.json").read_text())
     assert got["fits"] is fits and [r["worlds"] for r in got["rows"]] == [64, 80] and len(got["option"]["weights"]) == 6
+
+
+@pytest.mark.parametrize("where", ["home/sighted/ckpt", "shared/runs/r1/x/G9q/checkpoints"])
+def test_the_keeper_waits_while_there_is_no_file_and_takes_the_first(tmp_path, where):
+    torch = pytest.importorskip("torch")
+    s = (ROOT / "scripts/netv2_main7085/challenger.sh").read_text()
+    for a, b in (("S=/homes/fr1226/porygon-runs ", f"S={tmp_path}/home "), ("B=/vol/bitbucket/fr1226/porygon-ws-netv2 ", f"B={tmp_path}/shared "),
+                 ("PY=/vol/bitbucket/fr1226/gloria/.venv/bin/python;", f"PY={sys.executable};")):
+        assert s.count(a) == 1
+        s = s.replace(a, b)
+    (tmp_path / "keep.sh").write_text(s)
+    for d in ("home/sighted/ckpt", "shared/runs/r1/x/G9q/checkpoints"):
+        (tmp_path / d).mkdir(parents=True)
+
+    def save(d, n):
+        torch.save({"counters": {"steps": n}}, tmp_path / "tmp.pt")
+        os.replace(tmp_path / "tmp.pt", tmp_path / d / f"ckpt_{n:011d}.pt")
+    save("home/sighted/ckpt", 6985042590)  # none above seven billion: the pattern stays a pattern (2026-12-30)
+    env = {**os.environ, "M7_DIR": str(tmp_path / "m"), "M7_AGAIN": "0.2"}
+    p = subprocess.Popen(["bash", str(tmp_path / "keep.sh"), "keep"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            p.wait(1.5)
+        save(where, 7081000000)  # too early
+        save(where, 7086012345)
+        assert p.wait(40) == 0 and p.stderr.read() == ""
+    finally:
+        p.kill()
+    assert torch.load(tmp_path / "m/challenger/base.pt")["counters"]["steps"] == 7086012345
+    assert "7086012345 decisions" in (tmp_path / "m/challenger/STATUS").read_text()
