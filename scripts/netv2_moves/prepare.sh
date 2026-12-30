@@ -13,7 +13,7 @@ if [ ! -e CHECKED ]; then cd code || die code; say "checks start"; pids=(); rm -
   timeout 1500 "$PORYGON_NODE" scripts/netv2_moves/check.js 60 11 > "$D/checks/random.txt" 2>&1 & pids+=($!)
   ONLY=Zoroark,Ditto,Mew timeout 1500 "$PORYGON_NODE" scripts/netv2_moves/check.js 60 12 > "$D/checks/disguise.txt" 2>&1 & pids+=($!)
   play() { local out=$1 net2=$2 seed=$3 n=$4; shift 4; nice -n 19 "$PY" -m scripts.netv2_ledger.deep --net "$D/net.pt" --seed "$seed" --pairs "$n" --worlds 64 --depth 8 --mean --fast --foe-depth 4 --foe-net "../$net2.pt" --first 1.0 --later 1.0 --other ../P4.pt "$@" --device cuda --out "$D/checks/$out" 2> "$D/checks/$out.err" < /dev/null; }
-  play usual.jsonl P3 8292000 8 & pids+=($!); play movessmoke-MP3-0.jsonl P3 8298000 2 --know moves & pids+=($!); play movessmoke-MG-0.jsonl G 8298500 2 --know moves & pids+=($!)
+  { play usual.jsonl P3 8292000 8 && play movessmoke-MP3-0.jsonl P3 8298000 2 --know moves && play movessmoke-MG-0.jsonl G 8298500 2 --know moves; } & pids+=($!)  # one after the other: the card is shared with matches
   for p in "${pids[@]}"; do wait "$p" || die "a check failed: $(grep -h WRONG "$D"/checks/*.txt | head -n 3 | tr '\n' ' ') $(tail -qn 1 "$D"/checks/*.err | tr '\n' ' ' | cut -c1-300)"; done
   for a in MP3 MG; do "$PY" scripts/netv2_ledger/deep_score.py check "$D/checks/movessmoke-$a-0.jsonl" "movessmoke-$a-0" "$D/net.pt" || die "the small shard of $a"; done
   "$PY" - "$M/checks/new-P3.jsonl" "$D/checks" <<'P' > "$D/checks/result.txt" 2>&1 || die "checks: $(tail -n 1 "$D/checks/result.txt")"
