@@ -825,9 +825,11 @@ def parse_args(argv=None):
       help="the same pool opponents for less time (porygon.v2.fastpool), a comma list or 'all': load = a snapshot is "
            "read without drawing random weights first (not with --snapshot-cache-cpu), slots = --stacked-opp keeps the "
            "weights of nets that skip a step, split = its few nets with many rows go apart from those with one or two")
-    a("--opp-fast-ab", type=int, default=0, metavar="N",
-      help="measure --opp-fast during ordinary training: after a start blocks of N updates without, with, with, without "
-           "it, four times, then always with it; perf/opp_fast says which (0 = with it from the first update)")
+    a("--opp-fast-trial", type=Path, default=None, metavar="VERDICT.json",
+      help="--opp-fast measures itself during ordinary training and stays only if it passes (porygon.v2.fastpool.Trial); "
+           "starts when RUN_DIR/../train.log says that the old opponents are copied")
+    a("--opp-fast-attempt", type=Path, default=None, metavar="FILE",
+      help="a file that the starter wrote: removed when training ends as it should, so that one still there means it did not")
     a("--seed", type=int, default=None)
     # model (ignored with --resume: the checkpoint's cfg is used)
     a("--d-model", type=int, default=DEFAULT_CFG["d_model"])
@@ -874,12 +876,6 @@ def ent_at(args, step: int) -> float:
 def opp_parts(args) -> frozenset[str]:
     """The parts of --opp-fast that are on (porygon.v2.fastpool)."""
     return fast_parts(getattr(args, "opp_fast", ""))
-
-
-def opp_fast_now(parts: str, ab: int, update: int) -> str:
-    """The --opp-fast in force in the update-th update since this start: `parts`; with --opp-fast-ab N nothing in the
-    first and the last of every four blocks of N updates, for 16 blocks."""
-    return parts if ab <= 0 or update >= 16 * ab or update // ab % 4 in (1, 2) else ""
 
 
 def lr_at(args, step: int) -> float:
@@ -1614,7 +1610,10 @@ class Trainer:
         nxt = lambda every: (c["steps"] // every + 1) * every  # noqa: E731
         next_ckpt, next_snap, next_eval = nxt(a.checkpoint_every), nxt(a.snapshot_every), nxt(a.eval_every)
         updates_here = 0
-        opp_fast = a.opp_fast
+        trial = None
+        if a.opp_fast and a.opp_fast_trial is not None:
+            from porygon.v2.fastpool import Trial
+            trial = Trial(a.opp_fast, a.opp_fast_trial, self.run_dir.parent / "train.log", self.device)
         last = time.time()
         if overlap:
             self.requests.release()
@@ -1625,8 +1624,10 @@ class Trainer:
                     break
                 if a.max_updates is not None and updates_here >= a.max_updates:
                     break
+                t_update = time.perf_counter()
+                if trial is not None:
+                    a.opp_fast = trial.now()  # (read by the collector, which waits for the next release)
                 self._refresh_actor()
-                fast_now = a.opp_fast = opp_fast_now(opp_fast, a.opp_fast_ab, updates_here)  # (read by the collector)
                 if not overlap:
                     self.requests.release()
                 item = self._get_rollout()
@@ -1667,6 +1668,7 @@ class Trainer:
                              f"({st['diag/kl_monitor_tera_rows']:.1%} of {n:,})")
                 if self.ema is not None:
                     self.ema.update(self.net)
+                learned_s = time.perf_counter() - t_update  # collecting and learning; no evaluation, no saving
                 c["updates"] += 1
                 updates_here += 1
                 st.update(self._episode_stats(eps, wall))
@@ -1674,8 +1676,11 @@ class Trainer:
                 st.update(getattr(self.collector, "last_stats", {}))  # fastenv: stale / drained shares, drain time
                 st["diag/policy_lag_mean"], st["diag/policy_lag_max"] = lag_mean, float(lag_max)
                 st["perf/steps_per_s"] = n / max(wall, 1e-9)
-                if opp_fast:
-                    st["perf/opp_fast"] = float(bool(fast_now))
+                if trial is not None:
+                    st["perf/opp_fast"], st["perf/learned_steps_per_s"] = float(bool(a.opp_fast)), n / learned_s
+                    verdict = trial.add(n, learned_s, st)
+                    if verdict is not None:
+                        self.log(f"--opp-fast trial: {json.dumps(verdict)}")
                 st["perf/collect_steps_per_s"] = n / max(collect_s, 1e-9)  # while collecting (overlaps updates)
                 st["perf/update_s"] = time.time() - t0
                 st["perf/lr"] = lr
@@ -1746,6 +1751,8 @@ class Trainer:
             self.stop_eval()  # --eval-async: terminate a running eval subprocess
             self.workers.close()
             self.writer.close()
+        if a.opp_fast_attempt is not None and not (self.run_dir / "GUARD_TRIPPED").exists():
+            a.opp_fast_attempt.unlink(missing_ok=True)  # no exception, no guard: the training ended as it should
 
     @staticmethod
     def _episode_stats(eps: list[dict], wall: float) -> dict[str, float]:

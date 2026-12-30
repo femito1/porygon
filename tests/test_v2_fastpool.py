@@ -1,15 +1,17 @@
 """--opp-fast (porygon.v2.fastpool, OppStack.bind(keep=True)): the opponents are the same nets with the same logits."""
 
+import json
+
 import numpy as np
 import pytest
 import torch
 
 from porygon.v2 import model as M
 from porygon.v2 import stacked
-from porygon.v2.fastpool import Loader, parts, split
+from porygon.v2.fastpool import Loader, Trial, parts, split
 from porygon.v2.stacked import OppStack
 from porygon.v2.synthetic import synthetic_obs
-from porygon.v2.train import opp_fast_now, opp_parts, parse_args
+from porygon.v2.train import opp_parts, parse_args
 
 from test_v2_stacked_opp import PROD, SMALL, fake_trainer, legal_diff, make_net, per_net
 
@@ -116,9 +118,6 @@ def test_parts_and_option():
     with pytest.raises(AssertionError):
         parts("load,quick")
     assert opp_parts(parse_args(["--opp-fast", "load,slots"])) == {"load", "slots"} and opp_parts(parse_args([])) == frozenset()
-    a = parse_args(["--opp-fast", "all", "--opp-fast-ab", "3"])
-    assert [bool(opp_fast_now(a.opp_fast, a.opp_fast_ab, u)) for u in range(60)] == ([False] * 3 + [True] * 6 + [False] * 3) * 4 + [True] * 12
-    assert opp_fast_now("load", 0, 7) == "load" and opp_fast_now("", 3, 4) == ""
 
 
 @pytest.mark.parametrize("fast", ["load", "slots", "split", "all"])
@@ -164,7 +163,7 @@ def test_trainer_same_logits_order_and_records(tmp_path, monkeypatch, fast):
 
 
 def test_switching_parts_keeps_the_logits(tmp_path, monkeypatch):
-    """--opp-fast-ab: the same trainer goes from one way to the other and back."""
+    """--opp-fast-trial: the same trainer goes from one way to the other and back."""
     ts = [fake_trainer(tmp_path / str(i), "--stacked-opp", "--snapshot-cache", "9", "--opp-fast", f) for i, f in enumerate(("", "all"))]
     seen = [[], []]
     for t, out in zip(ts, seen):
@@ -173,10 +172,64 @@ def test_switching_parts_keeps_the_logits(tmp_path, monkeypatch):
         monkeypatch.setattr(t, "_opp_sample", lambda lg, b, out=out: (out.append(lg), np.zeros(len(b["action_mask"])))[1], raising=False)
     rng = np.random.default_rng(4)
     for step in range(24):
-        ts[1].args.opp_fast = opp_fast_now("all", 3, step)
+        ts[1].args.opp_fast = "all" if step // 3 % 4 in (1, 2) else ""
         items = [(f"{j:03d}.pt", obs_of(int(rng.integers(1, 4)), step * 50 + j)) for j in rng.choice(16, 7, replace=False)]
         for t in ts:
             assert "opp_stack_errors" not in t._opp_act_many(items)[1]
         for x, y, (_, ob) in zip(seen[0][-7:], seen[1][-7:], items):
             assert legal_diff(x, y, ob) < 1e-5
     assert ts[1].pool_fast.fast and list(ts[0].snapshots) == list(ts[1].snapshots)
+
+
+def play(trial: Trial, log, seconds, n=400, st=None, copied_at=30):
+    """n updates of 1,000 decisions, seconds(i, on) each; the opponents are copied after `copied_at` updates."""
+    on, said = [], None
+    for i in range(n):
+        if i == copied_at:
+            log.write_text("16:36:05 fresh job\n17:01:11 opponents: 2513 here, 2513 in x and y, missing: none\n")
+        now = trial.now()
+        on.append(bool(now))
+        assert now in ("", "all")
+        got = trial.add(1000, seconds(i, bool(now)), {"loss/total": 0.1, **(st(i) if st else {})})
+        assert got is None or said is None
+        said = got or said
+    return on, said
+
+
+def test_trial_waits_measures_and_keeps_what_passed(tmp_path):
+    log, out = tmp_path / "train.log", tmp_path / "v.json"
+    log.write_text("16:36:05 fresh job, pool copying\n")
+    on, v = play(Trial("all", out, log), log, lambda i, on: 20.0 if on else 25.0)
+    assert on[:30] == [False] * 30  # until the copy has ended
+    assert on[30:350] == ([False] * 20 + [True] * 40 + [False] * 20) * 4 and all(on[350:])
+    assert v["verdict"] == "PASSED" and v["overall"] == 1.25 and v["each"] == [1.25] * 4 and v["why"] == []
+    assert json.loads(out.read_text())["verdict"] == "PASSED" and len(json.loads(out.read_text())["updates"]) == 320
+    log.unlink()
+    on, _ = play(Trial("all", tmp_path / "w.json", log), log, lambda i, on: 20.0, copied_at=3)
+    assert on.index(True) == 40  # copied early: 20 ordinary updates all the same
+
+
+@pytest.mark.parametrize("seconds, st, why", [
+    (lambda i, on: 23.0 if on else 25.0, None, "overall 1.087"),  # too little
+    (lambda i, on: (25.0 if 110 <= i < 190 else 18.0) if on else 25.0, None, "a repetition below"),  # none in the second repetition
+    (lambda i, on: 20.0 if on else 25.0, lambda i: {"pool/load_failures_snapshot": float(i == 77)}, "not loaded"),
+    (lambda i, on: 20.0 if on else 25.0, lambda i: {"perf/col_opp_stack_errors": float(i == 200)}, "given up"),
+    (lambda i, on: 20.0 if on else 25.0, lambda i: {"loss/vf": float("nan") if i == 300 else 0.0}, "finite")])
+def test_trial_goes_back_when_it_fails(tmp_path, seconds, st, why):
+    log, out = tmp_path / "train.log", tmp_path / "v.json"
+    on, v = play(Trial("all", out, log), log, seconds, st=st)
+    assert v["verdict"] == "FAILED" and why in " ".join(v["why"]) and not any(on[350:])
+
+
+def test_trial_on_a_full_disk_does_not_stop_the_training(tmp_path):
+    log, out = tmp_path / "train.log", tmp_path / "gone" / "v.json"  # (a folder that is not there: the write fails)
+    on, v = play(Trial("all", out, log), log, lambda i, on: 20.0 if on else 25.0)
+    assert v["verdict"] == "PASSED" and "not_written" in v and all(on[350:]) and not out.exists()
+
+
+def test_trial_that_does_not_end_says_nothing(tmp_path):
+    log, out = tmp_path / "train.log", tmp_path / "v.json"
+    on, v = play(Trial("all", out, log), log, lambda i, on: 20.0, n=300)
+    assert v is None and not out.exists()
+    on, v = play(Trial("all", out, tmp_path / "none.log"), log, lambda i, on: 20.0, n=400, copied_at=-1)
+    assert v is None and not any(on)  # no sign of the copy: ordinary training

@@ -127,6 +127,7 @@ def main(argv=None) -> None:
             for (x, m), (y, m2) in zip(ref[0], got):
                 legal = torch.from_numpy(m) > 0
                 assert np.array_equal(m, m2) and torch.equal(x[~legal], y[~legal])
+                assert torch.isfinite(x[legal]).all() and torch.isfinite(y[legal]).all()
                 worst = max(worst, float((x - y)[legal].abs().max()) if legal.any() else 0.0)
             print(f"check {fast or 'none':12s} {len(got)} nets, largest difference {worst:.2e}", flush=True)
             assert worst <= 5e-5

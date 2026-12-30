@@ -160,3 +160,5 @@ The last column puts the measured share into the main training's update (7.8 of 
 **The learner** (`scripts/bench_learner.py`, same T4, fp32, 2,048 rows a step): the card computes 2.976 of 2.984 s, so the waits Astra named cost nothing measurable. By kernels: matrix products 30%, attention 16% (12% of it backward), RMS norms 10%, copies 10%, additions 7%. Compiling the four transformer blocks: 499 and 505 ms to 460 and 462 ms a step, **1.087x**, the same loss to five digits. Not measured on an A30.
 
 **For the main training** (commit `2e03cc6`): `scripts/netv2_sighted/fast-2e03cc6.patch`; the port passes the same tests and a small training from end to end. `scripts/netv2_sighted/py` takes that code (`src-fast`) when the file `FAST` exists; `--opp-fast-ab 20` then measures it in the first 320 updates of ordinary training (20 without, 40 with, 20 without, four times), and the third start with it in one job is without it again. Not switched on.
+
+(Replaced on the same night after Astra's fourth decision: the measurement now judges itself and survives a change of job, see `DECISION-4.md`.)

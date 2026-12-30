@@ -8,7 +8,7 @@
  from porygon.v2.model import (
      COL, DEFAULT_CFG, Net, batch_to_tensors, load, model_keys, net_from_checkpoint, save,
  )
-@@ -773,6 +774,13 @@
+@@ -773,6 +774,15 @@
        help="--collector fastenv: the pool opponents of one collector step share one forward when they have the same "
             "architecture (weights stacked, porygon.v2.stacked; ~one forward's kernel launches instead of one "
             "forward per opponent; logits equal up to float rounding); others and failed loads as without it")
@@ -16,13 +16,15 @@
 +      help="the same pool opponents for less time (porygon.v2.fastpool), a comma list or 'all': load = a snapshot is "
 +           "read without drawing random weights first (not with --snapshot-cache-cpu), slots = --stacked-opp keeps the "
 +           "weights of nets that skip a step, split = its few nets with many rows go apart from those with one or two")
-+    a("--opp-fast-ab", type=int, default=0, metavar="N",
-+      help="measure --opp-fast during ordinary training: after a start blocks of N updates without, with, with, without "
-+           "it, four times, then always with it; perf/opp_fast says which (0 = with it from the first update)")
++    a("--opp-fast-trial", type=Path, default=None, metavar="VERDICT.json",
++      help="--opp-fast measures itself during ordinary training and stays only if it passes (porygon.v2.fastpool.Trial); "
++           "starts when RUN_DIR/../train.log says that the old opponents are copied")
++    a("--opp-fast-attempt", type=Path, default=None, metavar="FILE",
++      help="a file that the starter wrote: removed when training ends as it should, so that one still there means it did not")
      a("--seed", type=int, default=None)
      # model (ignored with --resume: the checkpoint's cfg is used)
      a("--d-model", type=int, default=DEFAULT_CFG["d_model"])
-@@ -816,6 +824,17 @@
+@@ -816,6 +826,11 @@
      return args.ent_coef + (args.ent_final - args.ent_coef) * x
  
  
@@ -31,16 +33,10 @@
 +    return fast_parts(getattr(args, "opp_fast", ""))
 +
 +
-+def opp_fast_now(parts: str, ab: int, update: int) -> str:
-+    """The --opp-fast in force in the update-th update since this start: `parts`; with --opp-fast-ab N nothing in the
-+    first and the last of every four blocks of N updates, for 16 blocks."""
-+    return parts if ab <= 0 or update >= 16 * ab or update // ab % 4 in (1, 2) else ""
-+
-+
  def lr_at(args, step: int) -> float:
      """The lr at absolute env step `step` for these args (what the trainer sets before each update)."""
      return wsd_lr(step, args.lr, args.warmup_steps, args.cooldown_start, args.total_steps, args.final_lr_frac,
-@@ -1104,8 +1123,9 @@
+@@ -1104,8 +1119,9 @@
                  self.pool_loads.record_cpu_hit(name)
              else:
                  path = self.pool_dir / name
@@ -51,7 +47,7 @@
                      assert net.gen == self.gen, f"gen {net.gen} snapshot"
                      if self.compile:  # same parameter-free layer: reuse the actor's compiled function (no recompiles)
                          object.__setattr__(net, "_damage_compiled", getattr(self.actor, "_damage_compiled", None))
-@@ -1114,12 +1134,23 @@
+@@ -1114,12 +1130,23 @@
                      net = None
                  else:
                      self.pool_loads.record(name, path)
@@ -75,7 +71,7 @@
      def _evict(self, name: str) -> None:
          """Drop `name` from the device cache; with --snapshot-cache-cpu keep it in the CPU tier (LRU, bounded). The
          move to the CPU waits for the next collector step (`_flush_cpu`): a net evicted while its step is still
-@@ -1187,6 +1218,8 @@
+@@ -1187,6 +1214,8 @@
          from porygon.v2.stacked import OppStack, signature
          stacks = self.__dict__.setdefault("opp_stacks", {})  # (signature, kind) -> OppStack
          self._flush_cpu()
@@ -84,7 +80,7 @@
          nets = [self._opp_net(name) for name, _ in items]
          # one stacked forward per architecture AND opponent kind: a stacked forward pads every net's rows to its
          # largest group, and the frozen nets (--p-frozen of the pool battles shared by ~2 nets) have ~10-50x the rows
-@@ -1197,8 +1230,17 @@
+@@ -1197,8 +1226,17 @@
              if net is not None:
                  kind = "frozen" if items[i][0].startswith("frozen/") else "pool"
                  groups.setdefault((signature(net), kind), []).append(i)
@@ -102,7 +98,7 @@
          st["opp_uniform"] = sum(net is None for net in nets)
          cap = max(2, self.args.snapshot_cache)  # nets per stacked forward (bounds an OppStack's slots)
          for key, idx in groups.items():
-@@ -1211,7 +1253,8 @@
+@@ -1211,7 +1249,8 @@
                              stack = stacks[key] = OppStack(nets[chunk[0]])
                          with torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=self.amp):
                              out, refills = stack.logits([nets[i] for i in chunk],
@@ -112,7 +108,7 @@
                      except Exception as e:  # the speed-up must not stop training: per-net forwards from now on
                          self.__dict__["opp_stack_off"] = True
                          stacks.clear()
-@@ -1225,10 +1268,12 @@
+@@ -1225,10 +1264,12 @@
                          st["opp_stacked_fwds"] += 1
                          st["opp_stacked_nets"] += len(chunk)
                          st["opp_stack_refills"] += refills
@@ -125,31 +121,56 @@
          live = {id(net) for net in self.snapshots.values()}
          for key in [k for k, stack in stacks.items() if not stack.release(live)]:
              del stacks[key]  # none of its nets is cached any more: free its weights
-@@ -1484,6 +1529,7 @@
+@@ -1484,6 +1525,10 @@
          nxt = lambda every: (c["steps"] // every + 1) * every  # noqa: E731
          next_ckpt, next_snap, next_eval = nxt(a.checkpoint_every), nxt(a.snapshot_every), nxt(a.eval_every)
          updates_here = 0
-+        opp_fast = a.opp_fast
++        trial = None
++        if a.opp_fast and a.opp_fast_trial is not None:
++            from porygon.v2.fastpool import Trial
++            trial = Trial(a.opp_fast, a.opp_fast_trial, self.run_dir.parent / "train.log", self.device)
          last = time.time()
          if overlap:
              self.requests.release()
-@@ -1495,6 +1541,7 @@
+@@ -1494,6 +1539,9 @@
+                     break
                  if a.max_updates is not None and updates_here >= a.max_updates:
                      break
++                t_update = time.perf_counter()
++                if trial is not None:
++                    a.opp_fast = trial.now()  # (read by the collector, which waits for the next release)
                  self._refresh_actor()
-+                fast_now = a.opp_fast = opp_fast_now(opp_fast, a.opp_fast_ab, updates_here)  # (read by the collector)
                  if not overlap:
                      self.requests.release()
-                 item = self._get_rollout()
-@@ -1542,6 +1589,8 @@
+@@ -1535,6 +1583,7 @@
+                              f"({st['diag/kl_monitor_tera_rows']:.1%} of {n:,})")
+                 if self.ema is not None:
+                     self.ema.update(self.net)
++                learned_s = time.perf_counter() - t_update  # collecting and learning; no evaluation, no saving
+                 c["updates"] += 1
+                 updates_here += 1
+                 st.update(self._episode_stats(eps, wall))
+@@ -1542,6 +1591,11 @@
                  st.update(getattr(self.collector, "last_stats", {}))  # fastenv: stale / drained shares, drain time
                  st["diag/policy_lag_mean"], st["diag/policy_lag_max"] = lag_mean, float(lag_max)
                  st["perf/steps_per_s"] = n / max(wall, 1e-9)
-+                if opp_fast:
-+                    st["perf/opp_fast"] = float(bool(fast_now))
++                if trial is not None:
++                    st["perf/opp_fast"], st["perf/learned_steps_per_s"] = float(bool(a.opp_fast)), n / learned_s
++                    verdict = trial.add(n, learned_s, st)
++                    if verdict is not None:
++                        self.log(f"--opp-fast trial: {json.dumps(verdict)}")
                  st["perf/collect_steps_per_s"] = n / max(collect_s, 1e-9)  # while collecting (overlaps updates)
                  st["perf/update_s"] = time.time() - t0
                  st["perf/lr"] = lr
+@@ -1612,6 +1666,8 @@
+             self.stop_eval()  # --eval-async: terminate a running eval subprocess
+             self.workers.close()
+             self.writer.close()
++        if a.opp_fast_attempt is not None and not (self.run_dir / "GUARD_TRIPPED").exists():
++            a.opp_fast_attempt.unlink(missing_ok=True)  # no exception, no guard: the training ended as it should
+ 
+     @staticmethod
+     def _episode_stats(eps: list[dict], wall: float) -> dict[str, float]:
 --- a/src/porygon/v2/stacked.py
 +++ b/src/porygon/v2/stacked.py
 @@ -52,6 +52,7 @@
@@ -252,7 +273,7 @@
              used = np.flatnonzero((folded["moves"] != PAD).any((0, 1)))
 --- a/src/porygon/v2/fastpool.py
 +++ b/src/porygon/v2/fastpool.py
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,195 @@
 +"""Pool opponents without wasted work (owner: netv2): `--opp-fast load,slots,split` of the trainer.
 +
 +Measured on the main training (3,022 updates, 2026-12-30, docs/council/astra-20261227/DECISION-3.md): the pool
@@ -269,6 +290,12 @@
 +          padding (Astra's rule, 2026-12-30)."""
 +
 +from __future__ import annotations
++
++import json
++import math
++import os
++import time
++from pathlib import Path
 +
 +import torch
 +from torch import nn
@@ -355,6 +382,93 @@
 +        flat = torch.cat([sd[n].reshape(-1) for n in t.shapes]).to(self.device).float()  # one copy to the device
 +        params = {n: nn.Parameter(x.view(s)) for (n, s), x in zip(t.shapes.items(), flat.split(t.sizes))}
 +        return _tree(t.net, params)
++
++
++class Trial:
++    """--opp-fast measured during ordinary training (Astra's fourth decision, 2026-12-30): four times 20 updates
++    without, 40 with and 20 without it. It begins when the job's copy of the old opponents has ended (`log`, the job's
++    train.log, has a line 'opponents: ...'; with a small pool too many opponents would be in the cache) and 20 updates are done.
++    An update's seconds run from before the actor's refresh to the end of its learning: no evaluation, no checkpoint.
++    PASSED: at least 10% more decisions a second overall and at least 5% in each of the four repetitions, no failed
++    load, no stack given up, no number that is not finite. The verdict goes to `out`; until then, and without a pass,
++    training goes on without --opp-fast."""
++    BLOCK, WARM, OVERALL, EACH = 20, 20, 1.10, 1.05
++
++    def __init__(self, on: str, out: Path, log: Path, device=None):
++        self.on, self.out, self.log = on, Path(out), Path(log)
++        self.cuda = device is not None and torch.device(device).type == "cuda"
++        self.updates, self.rows, self.verdict = 0, [], None  # rows: one dict per measured update
++        self.ready = False
++
++    def now(self) -> str:
++        """The parts in force in the coming update."""
++        if self.verdict is not None:
++            return self.on if self.verdict["verdict"] == "PASSED" else ""
++        if not self.ready:
++            self.ready = self.updates >= self.WARM and self._copied()
++            if not self.ready:
++                return ""
++        if self.cuda and len(self.rows) % self.BLOCK == 0:
++            torch.cuda.reset_peak_memory_stats()
++        return self.on if len(self.rows) // self.BLOCK % 4 in (1, 2) else ""
++
++    def _copied(self) -> bool:
++        try:
++            return " opponents: " in self.log.read_text(errors="replace")
++        except OSError:
++            return False
++
++    def add(self, decisions: int, seconds: float, st: dict) -> dict | None:
++        """One finished update; the verdict when this was the last one."""
++        self.updates += 1
++        if not self.ready or self.verdict is not None:
++            return None
++        get = lambda *keys: float(sum(st.get(k, 0.0) for k in keys))  # noqa: E731
++        self.rows.append({
++            "on": len(self.rows) // self.BLOCK % 4 in (1, 2), "decisions": int(decisions), "seconds": float(seconds),
++            "loads": get("pool/load_attempts_snapshot", "pool/load_attempts_frozen"),
++            "failed": get("pool/load_failures_snapshot", "pool/load_failures_frozen", "perf/col_opp_uniform"),
++            "stack_errors": get("perf/col_opp_stack_errors"), "opponents_s": get("perf/col_opp_fwd_s"),
++            "rows": get("perf/col_opp_rows"), "padded": get("perf/col_opp_rows_padded"),
++            "finite": all(math.isfinite(v) for k, v in st.items() if k.startswith("loss/")),
++            "allocated": torch.cuda.max_memory_allocated() / 2 ** 30 if self.cuda else 0.0,
++            "reserved": torch.cuda.max_memory_reserved() / 2 ** 30 if self.cuda else 0.0})
++        if len(self.rows) < 16 * self.BLOCK:
++            return None
++        self.verdict = self.judge(self.rows, self.BLOCK) | {"parts": self.on, "ended": time.strftime("%FT%TZ", time.gmtime())}
++        tmp = self.out.with_suffix(".tmp")
++        try:
++            tmp.write_text(json.dumps(self.verdict | {"updates": self.rows}))
++            os.replace(tmp, self.out)
++        except OSError as e:  # a full disk must not stop the training: the verdict holds here, the next start measures again
++            self.verdict["not_written"] = repr(e)
++        return self.verdict
++
++    @classmethod
++    def judge(cls, rows: list[dict], block: int) -> dict:
++        def gain(part):
++            speed = [sum(r["decisions"] for r in part if r["on"] is on) / sum(r["seconds"] for r in part if r["on"] is on)
++                     for on in (False, True)]
++            return speed[1] / speed[0], speed
++        overall, speed = gain(rows)
++        each = [gain(rows[i:i + 4 * block])[0] for i in range(0, len(rows), 4 * block)]
++        why = []
++        if not overall >= cls.OVERALL:
++            why.append(f"overall {overall:.3f} < {cls.OVERALL}")
++        if not all(x >= cls.EACH for x in each):
++            why.append(f"a repetition below {cls.EACH}")
++        for key, text in (("failed", "opponents not loaded"), ("stack_errors", "stacked forward given up")):
++            if any(r[key] for r in rows):
++                why.append(text)
++        if not all(r["finite"] for r in rows):
++            why.append("a loss that is not finite")
++        arm = {}
++        for name, on in (("without", False), ("with", True)):
++            a = [r for r in rows if r["on"] is on]
++            arm[name] = {k: round(sum(r[k] for r in a) / len(a), 3) for k in ("seconds", "loads", "opponents_s", "rows", "padded")}
++            arm[name] |= {k: round(max(r[k] for r in a), 2) for k in ("allocated", "reserved")}
++        return {"verdict": "FAILED" if why else "PASSED", "why": why, "overall": round(overall, 4), "each": [round(x, 4) for x in each],
++                "decisions_per_s": [round(x, 1) for x in speed], "without": arm["without"], "with": arm["with"]}
 --- a/src/porygon/fastenv_v2.py
 +++ b/src/porygon/fastenv_v2.py
 @@ -392,6 +392,7 @@

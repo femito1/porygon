@@ -15,6 +15,12 @@ opponents' networks took 7.8 s of every 25.4 s update, of which about 3.3 s went
 
 from __future__ import annotations
 
+import json
+import math
+import os
+import time
+from pathlib import Path
+
 import torch
 from torch import nn
 
@@ -100,3 +106,90 @@ class Loader:
         flat = torch.cat([sd[n].reshape(-1) for n in t.shapes]).to(self.device).float()  # one copy to the device
         params = {n: nn.Parameter(x.view(s)) for (n, s), x in zip(t.shapes.items(), flat.split(t.sizes))}
         return _tree(t.net, params)
+
+
+class Trial:
+    """--opp-fast measured during ordinary training (Astra's fourth decision, 2026-12-30): four times 20 updates
+    without, 40 with and 20 without it. It begins when the job's copy of the old opponents has ended (`log`, the job's
+    train.log, has a line 'opponents: ...'; with a small pool too many opponents would be in the cache) and 20 updates are done.
+    An update's seconds run from before the actor's refresh to the end of its learning: no evaluation, no checkpoint.
+    PASSED: at least 10% more decisions a second overall and at least 5% in each of the four repetitions, no failed
+    load, no stack given up, no number that is not finite. The verdict goes to `out`; until then, and without a pass,
+    training goes on without --opp-fast."""
+    BLOCK, WARM, OVERALL, EACH = 20, 20, 1.10, 1.05
+
+    def __init__(self, on: str, out: Path, log: Path, device=None):
+        self.on, self.out, self.log = on, Path(out), Path(log)
+        self.cuda = device is not None and torch.device(device).type == "cuda"
+        self.updates, self.rows, self.verdict = 0, [], None  # rows: one dict per measured update
+        self.ready = False
+
+    def now(self) -> str:
+        """The parts in force in the coming update."""
+        if self.verdict is not None:
+            return self.on if self.verdict["verdict"] == "PASSED" else ""
+        if not self.ready:
+            self.ready = self.updates >= self.WARM and self._copied()
+            if not self.ready:
+                return ""
+        if self.cuda and len(self.rows) % self.BLOCK == 0:
+            torch.cuda.reset_peak_memory_stats()
+        return self.on if len(self.rows) // self.BLOCK % 4 in (1, 2) else ""
+
+    def _copied(self) -> bool:
+        try:
+            return " opponents: " in self.log.read_text(errors="replace")
+        except OSError:
+            return False
+
+    def add(self, decisions: int, seconds: float, st: dict) -> dict | None:
+        """One finished update; the verdict when this was the last one."""
+        self.updates += 1
+        if not self.ready or self.verdict is not None:
+            return None
+        get = lambda *keys: float(sum(st.get(k, 0.0) for k in keys))  # noqa: E731
+        self.rows.append({
+            "on": len(self.rows) // self.BLOCK % 4 in (1, 2), "decisions": int(decisions), "seconds": float(seconds),
+            "loads": get("pool/load_attempts_snapshot", "pool/load_attempts_frozen"),
+            "failed": get("pool/load_failures_snapshot", "pool/load_failures_frozen", "perf/col_opp_uniform"),
+            "stack_errors": get("perf/col_opp_stack_errors"), "opponents_s": get("perf/col_opp_fwd_s"),
+            "rows": get("perf/col_opp_rows"), "padded": get("perf/col_opp_rows_padded"),
+            "finite": all(math.isfinite(v) for k, v in st.items() if k.startswith("loss/")),
+            "allocated": torch.cuda.max_memory_allocated() / 2 ** 30 if self.cuda else 0.0,
+            "reserved": torch.cuda.max_memory_reserved() / 2 ** 30 if self.cuda else 0.0})
+        if len(self.rows) < 16 * self.BLOCK:
+            return None
+        self.verdict = self.judge(self.rows, self.BLOCK) | {"parts": self.on, "ended": time.strftime("%FT%TZ", time.gmtime())}
+        tmp = self.out.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(self.verdict | {"updates": self.rows}))
+            os.replace(tmp, self.out)
+        except OSError as e:  # a full disk must not stop the training: the verdict holds here, the next start measures again
+            self.verdict["not_written"] = repr(e)
+        return self.verdict
+
+    @classmethod
+    def judge(cls, rows: list[dict], block: int) -> dict:
+        def gain(part):
+            speed = [sum(r["decisions"] for r in part if r["on"] is on) / sum(r["seconds"] for r in part if r["on"] is on)
+                     for on in (False, True)]
+            return speed[1] / speed[0], speed
+        overall, speed = gain(rows)
+        each = [gain(rows[i:i + 4 * block])[0] for i in range(0, len(rows), 4 * block)]
+        why = []
+        if not overall >= cls.OVERALL:
+            why.append(f"overall {overall:.3f} < {cls.OVERALL}")
+        if not all(x >= cls.EACH for x in each):
+            why.append(f"a repetition below {cls.EACH}")
+        for key, text in (("failed", "opponents not loaded"), ("stack_errors", "stacked forward given up")):
+            if any(r[key] for r in rows):
+                why.append(text)
+        if not all(r["finite"] for r in rows):
+            why.append("a loss that is not finite")
+        arm = {}
+        for name, on in (("without", False), ("with", True)):
+            a = [r for r in rows if r["on"] is on]
+            arm[name] = {k: round(sum(r[k] for r in a) / len(a), 3) for k in ("seconds", "loads", "opponents_s", "rows", "padded")}
+            arm[name] |= {k: round(max(r[k] for r in a), 2) for k in ("allocated", "reserved")}
+        return {"verdict": "FAILED" if why else "PASSED", "why": why, "overall": round(overall, 4), "each": [round(x, 4) for x in each],
+                "decisions_per_s": [round(x, 1) for x in speed], "without": arm["without"], "with": arm["with"]}
