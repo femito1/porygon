@@ -84,3 +84,9 @@ The settings had been compared beforehand by running the job's own settings file
 **3. The measurement** begins after 20 updates and takes 320 more, about 2.2 hours with two evaluations between; `fast-verdict.json` then holds the verdict.
 
 **4. Everything else** goes on untouched. The challenger's cooldown keeps the old code, as registered.
+
+## The verdict, 2026-12-30 05:24Z: PASSED
+
+320 updates, 160 with and 160 without, in the main training itself: **2,003.0 against 1,706.5 decisions a second, 1.174 times as fast**; the four repetitions 1.189, 1.163, 1.171, 1.172 (needed: 1.10 overall and 1.05 in each). An update takes 21.5 instead of 25.2 seconds, the old opponents 4.0 instead of 7.8. No opponent failed to load, no fallback from the stacked networks, all numbers finite; graphics memory at most 18.3 GB in use, 22.8 of 24 reserved, with and without alike. The faster code stays on by itself.
+
+From 03:06 to the checkpoint of 14:16Z the training made 75.0M decisions, 1,866 a second with evaluations and the slower half of the measurement included, against about 1,625 to 1,650 before. The estimate had been 1.18.

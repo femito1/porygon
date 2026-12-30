@@ -36,3 +36,6 @@ D: told minus usual in points, paired by the teams, equal weight for the opponen
 
 The standard error will be about 0.9. A true gain of +3.6 passes about 19 times in 20, one of exactly +2 half the time. BUILD is no forecast: honest inference gets a part of D. Earlier evidence points both ways: in a decision study (another network on both sides) the seen Pokemon's whole sets were worth +3.63 [0.76, 6.48]
 points a game; guessing the team better in play, by another route, lost 2.95 [-5.41, -0.49] (`docs/council/sessions/2026-12-16-deep/INFORMED-RESULT.md`).
+
+**2026-12-30 04:51Z, checks passed (dove01, before any game).** The usual search played the same 680 records as MAIN7085's program. 120 random games, 60 of them with Zoroark, Ditto or Mew on each side: nothing wrong; 6,666 living Pokemon told their moves, 107 Pokemon of drawn worlds left to the usual draw (disguises, borrowed moves, 13 without
+a library set); all 1,440 generated sets have their moves in the library. In random play the usual world already has all four right in 66% (64% with disguises), and the moves raise the right guesses of a hidden item from 78% to 94% (83% to 96%): the told search learns items too, as intended. One small shard of each told arm ran through without an error; its scores were not looked at. 600 shards registered.
