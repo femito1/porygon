@@ -51,7 +51,7 @@ The ratio of the times of full training updates with and without pairs: eight wa
 Six hours of a T4 in all. State in `~/porygon-runs/pairgrad` on the cluster.
 
 - **The first number runs at once** (amended 2026-12-30 16:15Z, before its first battle; Codex astra's third answer): the trial run took 85 seconds for a pair, and dove02's T4 is empty until MAIN7085's challenger is there. Five workers, stopped at 17:20Z or as soon as the challenger's state appears, whichever comes first (`gap.sh`). Finished pairs stay; missing ones are played after the registered matches (MAIN7085, SIXTURNS, MOVES), in the job behind dove02's. Scored once, with all 64.
-- **The second number**, if earned, runs after the registered matches.
+- **The second number**, if earned, runs after the registered matches. Amended 16:59Z, before its first update: the person asked for it at once, so it runs on dove02's T4 while MAIN7085's challenger is not there yet; if the challenger comes earlier, its cooldown waits until this is done (`now.sh`), so that the card stays free of everything else.
 
 ## The second number, as the program does it
 

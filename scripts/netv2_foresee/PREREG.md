@@ -28,4 +28,4 @@ As in `scripts/netv2_pairgrad/PREREG.md`, first number: `sight-300.pt` (a99f350e
 
 ## Place and budget
 
-Three hours of a T4, after the registered matches (MAIN7085, SIXTURNS, MOVES) and the timing of the pairs. State in `~/porygon-runs/foresee` on the cluster. The games to learn from are not kept; the predictor and the 64 results are.
+Three hours of a T4. Amended 16:59Z, before its first battle: the person asked for it at once, so it runs on dove01's T4 beside the stopped games of the helper (`scripts/netv2_pairgrad/now.sh`), at the same time as the timing of the pairs on dove02; it measures no time itself. State in `~/porygon-runs/foresee` on the cluster. The games to learn from are not kept; the predictor and the 64 results are.
