@@ -126,3 +126,29 @@ def test_on_real_battles(tmp_path, monkeypatch):
 
 
 BLOCK = screen.block
+
+
+def test_gap_gives_the_card_back(tmp_path):
+    """The run in the idle time is gone, with the workers' own process groups, once the challenger's state or the end is there; it does not start if the state is there already."""
+    import os, subprocess, time
+    home = tmp_path / "pairgrad"
+    for d in (home / "out", tmp_path / "main7085/challenger", tmp_path / "sighted/ckpt", tmp_path / "big"): d.mkdir(parents=True)
+    (tmp_path / "sighted/ckpt/ckpt_007083128832.pt").touch()
+    mark = str(37_000_000 + os.getpid())
+    (home / "run.sh").write_text(f"for i in 1 2; do timeout 300 bash -c 'sleep {mark}; true' & done; touch $P_HOME/up; wait\n")
+    env = os.environ | dict(P_RUNS=str(tmp_path), P_BIG=str(tmp_path / "big"), P_AGAIN="0.2")
+    alive = lambda: subprocess.run(["pgrep", "-f", f"sleep {mark}"], capture_output=True, text=True).stdout.split()
+    start = lambda seconds: subprocess.Popen(["bash", "scripts/netv2_pairgrad/gap.sh", str(int(time.time()) + seconds), "2"], env=env, stdout=subprocess.PIPE, text=True)
+
+    def until(what, seconds=10):
+        end = time.time() + seconds
+        while not what() and time.time() < end: time.sleep(0.05)
+        return what()
+    p = start(60)
+    assert until(lambda: len(alive()) >= 2) and p.poll() is None
+    (tmp_path / "sighted/ckpt/ckpt_007085690880.pt").touch()
+    assert "stopped: the challenger's state is there; 0 of 64 kept" in p.communicate(timeout=10)[0] and until(lambda: not alive())
+    assert "not started" in start(60).communicate(timeout=10)[0] and not alive()
+    (tmp_path / "sighted/ckpt/ckpt_007085690880.pt").unlink(); (home / "up").unlink()
+    p = start(3)
+    assert until((home / "up").exists) and "stopped: the end of the gap" in p.communicate(timeout=10)[0] and until(lambda: not alive())

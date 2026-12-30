@@ -240,3 +240,17 @@ I have checked the completed archives locally. The full-network variance reducti
 - The selection rule's table is right, recomputed from the same records: 46.6, 44.9, 41.0 and 39.6% of the positions with 90.0, 93.2, 90.4 and 86.8% of the squared gradient, together 42.9% with 90.1%. So is the 1.23 under my cost assumptions. The threshold was picked on these records; only the fresh battles count.
 - Registered as `scripts/netv2_pairgrad/PREREG.md`, program and tests beside it.
 
+## Third answer (16:11:27Z), word for word
+
+Asked with the measured cost of a trial run (85 s for a pair of blocks, 1.27 GB of card memory, 41% of the decisions selected, 127 of 127 repeated turns identical; distances not read) and the state of the cards (both T4s of the registered matches empty until the challenger's checkpoint, expected about 17:30Z): does the screen stay after the registered matches, or does it run in this gap?
+
+**Run the gradient screen now on dove02 with five workers.** Amend the registration before the first battle.
+
+- Hard stop at 17:20Z, or immediately when the qualifying checkpoint appears, whichever comes first. Keep the cooldown exclusive.
+- Preserve completed pairs. Resume unfinished pairs after the registered matches if necessary.
+- Score once, after all 64 pairs. Keep every scientific rule unchanged.
+- The timing experiment, if earned, retains its original place in the queue.
+
+The estimated 20–35 minutes fits comfortably inside the 70-minute gap. We could have an important research decision today instead of waiting several days.
+
+I verified that completed pairs are saved atomically and skipped on restart. The remaining risk is an early checkpoint, so the automatic stop must be in place before starting.
