@@ -147,3 +147,96 @@ I calculated the new exploratory results locally from completed records. I have 
 - **What it can bring for each hour of training is about 1.0 to 1.1 by this estimate, against the bar of 1.5** [E]. The main training's cycle takes 21.8 s, of which 7.0 s are simulation and our own network's evaluations while collecting [M]. One extra branch over two decisions at every position would make the cycle about twice as long. The script prints the table for one to three decisions and for branching only where the favourite is uncertain (best: 1.08). Even without any noise left inside two decisions it would be 1.57. The cost split is an assumption, not a measurement.
 
 These points went back to Astra at 15:57Z, with the request for the exact form to register.
+
+---
+
+## Astra's second answer, the exact form (2026-12-30T15:59:09Z)
+
+Word for word:
+
+**Change Stage 1. Keep the 1.5× bar. Keep NOAUX.**
+
+The new arithmetic makes branching at every decision a poor bet. I have gone back to the archived battles and found a substantially better way to allocate the simulations.
+
+## 1. Branch where the learning signal is concentrated
+
+Two things matter simultaneously. How uncertain is the network about which move to play? How uncertain is it about winning the battle?
+
+Define, before sampling the action,
+
+`S = (1 − Σ πᵢ²) × W × (1 − W)`
+
+where π is the legal action distribution and W is the network's estimated probability of winning.
+
+**Branch only when S ≥ 0.04.**
+
+I measured this on the completed archives independently just now.
+
+| Archive | Positions selected | Squared gradient captured |
+|---|---:|---:|
+| s0 | 46.6% | 90.0% |
+| s1 | 44.9% | 93.2% |
+| s2 | 41.0% | 90.4% |
+| s3 | 39.6% | 86.8% |
+| **Combined** | **42.9%** | **90.1%** |
+
+These are exploratory measurements of the one-step gradient at the logits, using the same 1,265 positions. I examined several selectors and thresholds. The fresh experiment must use this one fixed rule.
+
+Under your cost assumptions, the estimated improvement becomes **1.23× per hour**, compared with 0.96× for branching everywhere. Still below our bar, but sufficiently close to justify measuring the real thing.
+
+## 2. Exact Stage 1 registration
+
+**Network and data**
+
+- Frozen `sight-300.pt`, hash `a99f350ed3659e31`, corrected damage calculations, ordinary training opponent mixture and action sampling.
+- 128 independently seeded blocks of 1,024 learner decisions from fresh, disjoint battles. Seeds 9147000 through 9147127.
+- Compute the ordinary advantages over complete trajectories before taking each block's fixed prefix. Include every learner decision in the measurement.
+- Only branch on simultaneous requests with at least two legal actions satisfying the threshold above. Otherwise use the ordinary estimator.
+
+**Estimator**
+
+Keep the two-decision window. Keep the real trajectory unchanged. If its action is the favourite f, sample b from the remaining policy. Otherwise b is the real action.
+
+Simulate the missing alternative against the same hidden state and initial opposing choice. Use the same initial simulator randomness, then each network's legitimate observations. Handle replacements, retries and terminals normally.
+
+Let u = γλ, Dₓ = δ₀ₓ + uδ₁ₓ, and A be the original full advantage. Missing residuals after termination are zero.
+
+The paired policy gradient is
+
+`(1 − p)(D_b − D_f) ∇log π(b) + (A − D_real) ∇log π(real)`
+
+Use the unconditional probability of b. Detach all coefficients. Preserve value targets.
+
+**Measurement**
+
+Measure full-network actor gradients before clipping, using raw advantages at a common scale. No independent standardization, auxiliary gradients or entropy terms.
+
+Pair adjacent blocks. For each method compute the sum over the 64 pairs of squared distances between their two gradient vectors.
+
+`R = ordinary sum ÷ paired sum`
+
+If R < 1.5, close immediately. Even free branching would miss our target.
+
+Otherwise measure C, the ratio of full update times, using eight warmed-up ABBA groups on the same dedicated T4. Include collection, opponent evaluations, forks and all three learning epochs. Exclude research diagnostics.
+
+Primary result `E = R ÷ C`. Bootstrap the gradient pairs and timing groups independently 10,000 times, preserving treatment pairing.
+
+- **ADVANCE** if E ≥ 1.5 and its two-sided 95% lower endpoint exceeds 1.
+- **CLOSED** otherwise.
+- **INVALID** for correctness failures. Incomplete measurement within budget gives no advancement.
+
+## 3. Resources and order
+
+Keep six T4-hours total, after registered games. Prepare the gradient screen first. Build the production timing path only if it survives.
+
+Keep NOAUX in job 1606088. Its measured auxiliary gradients are small, but removing them is already rehearsed, relatively inexpensive and answers a different question.
+
+My confidence in counterfactual learning has decreased. I still want this experiment because the assumptions about how noise propagates through the network are entirely unverified, and the new selector concentrates the computation considerably.
+
+I have checked the completed archives locally. The full-network variance reduction and actual branching cost remain unknown. No running or registered experiment was touched.
+
+### What was checked and done (2026-12-30, Claude)
+
+- The selection rule's table is right, recomputed from the same records: 46.6, 44.9, 41.0 and 39.6% of the positions with 90.0, 93.2, 90.4 and 86.8% of the squared gradient, together 42.9% with 90.1%. So is the 1.23 under my cost assumptions. The threshold was picked on these records; only the fresh battles count.
+- Registered as `scripts/netv2_pairgrad/PREREG.md`, program and tests beside it.
+
