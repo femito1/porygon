@@ -15,3 +15,5 @@ Written 2026-12-30, before any score of MAIN7085 or SIXTURNS was opened. Codex a
 **A move to another machine** during the trial changes both arms at the same moment: `start.sh` goes on with the trial wherever it is started.
 
 **Started:** not yet.
+
+**2027-01-01: not started.** Neither challenger qualified: MAIN7085 and SIXTURNS both ended with RETAIN on 2026-12-31 (`../netv2_main7085/RESULT.md`). The live bot stays as it is, and no battle of this trial was played.
