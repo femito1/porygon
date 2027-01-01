@@ -25,6 +25,8 @@
 
 The two shards that are the same were first played on an A40, like the control. Two more had been played on a T4: every game ended the same, and 9 of 691 and 12 of 482 records differ; the first difference of each is in the fourth decimal (rounding between the two kinds of card).
 
+**Audit, asked for by Codex astra afterwards** (no new verdict): the same 2,000 games played again from the same seeds, every number above the same to the last digit; the filtered sets themselves, before the ordinary 5% come back, could still give the real four moves in every case in which the library could (0 lost).
+
 What it does not say: whether the bot wins more. INFORMED predicted better too and lost 2.95 points.
 
 Files: `~/porygon-runs/deduce/{HELDOUT.txt,ARENA.txt,heldout,control-a,FROZEN.sha256}`.

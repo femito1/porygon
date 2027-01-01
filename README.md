@@ -57,6 +57,8 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   (−0.84 [−1.95, +0.27]); six turns in more worlds instead of eight (+0.18 [−0.53, +0.89]); recipe changes
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data). Training without the six side
   tasks of guessing the opponent's hidden information costs 1.61 [1.17, 2.06] points, so they stay.
+- **More of the same training:** 16 saved networks over the last 647M decisions of the main training show no gain in raw
+  strength (−0.50 [−1.54, +0.54] over the whole stretch, `scripts/netv2_trend/RESULT.md`).
 
 **Running now:**
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
@@ -66,8 +68,6 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   healing or recoil that did not come, two different moves and therefore no Choice item, who moved first, how much a hit
   took off. In 2,000 new games the real moves became 11.1% [10.4, 11.8] less surprising and no real set was thrown out
   (`scripts/netv2_deduce/RESULT.md`). Whether that wins games is what the match now measures (`MATCH-PREREG.md` there).
-- **TREND:** is the main training still getting stronger? 16 of its saved networks against two fixed opponents
-  (`scripts/netv2_trend/PREREG.md`).
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of
