@@ -53,16 +53,17 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   network inside; a small CPU value net in the engine; searching every legal move; weighing hidden sets by the
   opponent's past orders; a looped transformer (forecast gain about 0); a third simulated opponent; a simulated
   opponent that sees its own Tera types; always searching the other Tera version of the favourite move (−0.38
-  [−1.46, +0.71] at the first look, stopped by its rule); recipe changes
+  [−1.46, +0.71] at the first look, stopped by its rule); the main training's network after 300M more decisions
+  (−0.84 [−1.95, +0.27]); six turns in more worlds instead of eight (+0.18 [−0.53, +0.89]); recipe changes
   (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
 
 **Running now:**
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`). Half way, raw: 50.38 [50.06, 50.70] for the big one, enough to go on, not a verdict.
-- **MAIN7085:** the main training's next network, 300M decisions further, against the live one with the live search
-  (`scripts/netv2_main7085/PREREG.md`). Behind it: six turns with more worlds, and what the opponent's hidden moves are worth.
+- **Hidden moves:** a search that is told the opponent's hidden moves wins 2.58 [1.27, 3.90] points more
+  (`scripts/netv2_moves/RESULT.md`). That is a ceiling, reached by cheating; building honest guesses from the battle so far comes next.
 - **NOAUX:** one more training like the last control, but without the six side tasks of guessing the opponent's hidden
-  information (`scripts/netv2_noaux/PREREG.md`). Registered on 30 December, not started yet.
+  information (`scripts/netv2_noaux/PREREG.md`). In training since 1 January.
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of

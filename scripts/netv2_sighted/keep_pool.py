@@ -31,7 +31,8 @@ def once(pool, runs, lineage, dest, after, cap):
     said, taken = [], there(runs, lineage)
     if taken is None:
         return ["no folder of the run can be read"]
-    have = {p.name: p.stat().st_size for p in dest.glob("*.pt")}
+    # A copy that poolmove.sh has turned into a link to the shared disk takes no room here; a link whose file is gone counts as missing.
+    have = {p.name: 0 if p.is_symlink() else p.stat().st_size for p in dest.glob("*.pt") if p.exists()}
     for path in sorted(pool.glob("*.pt")):
         if not path.stem.isdigit() or int(path.stem) <= after or path.name in taken or path.name in have:
             continue

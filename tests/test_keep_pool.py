@@ -55,6 +55,19 @@ def test_no_answer_from_the_shared_disk_and_the_cap(tmp_path):
     assert "no folder" in keep(tmp_path).stdout and not list((tmp_path / "home").iterdir())
 
 
+def test_links_to_the_shared_disk_take_no_room_and_a_dead_one_counts_as_missing(tmp_path):
+    pool, _ = make(tmp_path)
+    home, cap = tmp_path / "home", str(int((pool / "00000000004.pt").stat().st_size * 1.2))
+    keep(tmp_path, "--cap", cap)
+    assert [p.name for p in home.iterdir()] == ["00000000004.pt"]
+    (home / "00000000004.pt").rename(tmp_path / "brought.pt"), (home / "00000000004.pt").symlink_to(tmp_path / "brought.pt")
+    keep(tmp_path, "--cap", cap)
+    assert sorted(p.name for p in home.iterdir()) == ["00000000004.pt", "00000000006.pt"]
+    (tmp_path / "brought.pt").unlink()
+    keep(tmp_path)
+    assert sorted(p.name for p in home.iterdir() if p.is_file() and not p.is_symlink()) == ["00000000004.pt", "00000000006.pt", "00000000007.pt"]
+
+
 def test_a_half_written_opponent_waits(tmp_path):
     pool, _ = make(tmp_path)
     (pool / "00000000009.pt").write_bytes(b"half")
