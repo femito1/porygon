@@ -10,7 +10,8 @@ say "starts on $(hostname)"; was=-1
 while :; do linked=0 moved=0 left=0
   for f in "$H"/[0-9]*.pt; do [ -f "$f" ] && [ ! -L "$f" ] && [ -n "$(find "$f" -mmin +2)" ] || continue; b=${f##*/}
     if t=$(twin "$b"); then link "$t" "$f" && linked=$((linked + 1)); continue; fi
-    mkdir -p "$P" 2>/dev/null; t=$P/.$b.$$; if cp -p "$f" "$t" 2>/dev/null && cmp -s "$f" "$t" && mv "$t" "$P/$b" && cmp -s "$f" "$P/$b"; then link "$P/$b" "$f" && moved=$((moved + 1)); else rm -f "$t"; left=$((left + 1)); sleep "${PM_TRY:-2}"; fi
+    if [ -e "$P/$b" ]; then left=$((left + 1)); [ "$was" != -1 ] || say "$b: another file of this name lies in pool-home, both stay"; continue; fi
+    mkdir -p "$P" 2>/dev/null; t=$P/.$b.$$; if cp -p "$f" "$t" 2>/dev/null && cmp -s "$f" "$t" && [ ! -e "$P/$b" ] && mv -n "$t" "$P/$b" && cmp -s "$f" "$P/$b"; then link "$P/$b" "$f" && moved=$((moved + 1)); else rm -f "$t"; left=$((left + 1)); sleep "${PM_TRY:-2}"; fi
   done
   [ "$linked$moved" = 00 ] && [ "$left" = "$was" ] || say "$linked linked to the shared disk's own, $moved brought there, $left only at home"; was=$left
   [ -z "${PM_ONCE:-}" ] || break; sleep "$W"; done

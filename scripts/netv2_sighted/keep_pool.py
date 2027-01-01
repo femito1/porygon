@@ -1,5 +1,5 @@
 """keep_pool.py POOL RUNS LINEAGE DEST [--after STEPS] [--cap BYTES] [--every S] [--once] : beside a job of the main line. A new opponent
-that the shared disk has not taken yet (no RUNS/*/LINEAGE/pool holds its name) is written to DEST on the home disk in half precision
+that the shared disk has not taken yet (no RUNS/*/LINEAGE/pool holds the same network under its name) is written to DEST on the home disk in half precision
 (scripts/compact_snapshot_pool.py: read back and compared), with its time. The next job takes its opponents from there too
 (netv2.env v31). Nothing is ever removed. On 2026-12-28 the full shared disk refused the run's folder for hours, and the opponents of
 those hours lay only in the machine's memory.
@@ -14,17 +14,35 @@ from pathlib import Path
 import torch
 from compact_snapshot_pool import compact
 
+from porygon.v2.model import load
+
+SOUND = {}  # file on the shared disk -> (its size and time when it was compared, whether it is the same network)
+
 
 def there(runs, lineage):
-    """Names that the run's folders on the shared disk hold; None if none can be read (then nothing is decided)."""
-    names, read = set(), 0
+    """Name -> files that the run's folders on the shared disk hold; None if none can be read (then nothing is decided)."""
+    names, read = {}, 0
     for folder in sorted(runs.glob("[0-9]*"))[-8:]:
         try:
-            names.update(os.listdir(folder / lineage / "pool"))
+            for name in os.listdir(folder / lineage / "pool"):
+                names.setdefault(name, []).append(folder / lineage / "pool" / name)
             read += 1
         except OSError:
             pass
     return names if read else None
+
+
+def sound(path, mine):
+    """Whether the shared disk's file is the network in `mine` (either may be in half precision). A name alone proves nothing: a full disk can leave a broken file."""
+    try:
+        now = path.stat()
+        now = (now.st_size, now.st_mtime_ns)
+        if SOUND.get(path, (None,))[0] != now:
+            a, b = load(path).state_dict(), load(mine).state_dict()
+            SOUND[path] = now, a.keys() == b.keys() and all(torch.equal(a[k].half(), b[k].half()) if a[k].is_floating_point() else torch.equal(a[k], b[k]) for k in a)
+        return SOUND[path][1]
+    except Exception:  # cut off, or cannot be read now
+        return False
 
 
 def once(pool, runs, lineage, dest, after, cap):
@@ -34,8 +52,10 @@ def once(pool, runs, lineage, dest, after, cap):
     # A copy that poolmove.sh has turned into a link to the shared disk takes no room here; a link whose file is gone counts as missing.
     have = {p.name: 0 if p.is_symlink() else p.stat().st_size for p in dest.glob("*.pt") if p.exists()}
     for path in sorted(pool.glob("*.pt")):
-        if not path.stem.isdigit() or int(path.stem) <= after or path.name in taken or path.name in have:
+        if not path.stem.isdigit() or int(path.stem) <= after or path.name in have or any(sound(p, path) for p in taken.get(path.name, ())):
             continue
+        if path.name in taken:
+            said.append(f"NOT whole on the shared disk: {path.name}")
         tmp, before = dest / (path.name + ".tmp"), path.stat()
         if sum(have.values()) + before.st_size > cap:
             return said + [f"full at {sum(have.values()) / 1e9:.2f} GB: {path.name} not kept"]

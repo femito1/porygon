@@ -68,6 +68,18 @@ def test_links_to_the_shared_disk_take_no_room_and_a_dead_one_counts_as_missing(
     assert sorted(p.name for p in home.iterdir() if p.is_file() and not p.is_symlink()) == ["00000000004.pt", "00000000006.pt", "00000000007.pt"]
 
 
+def test_a_name_on_the_shared_disk_proves_nothing(tmp_path):
+    pool, shared = make(tmp_path)
+    (shared / "00000000006.pt").write_bytes((pool / "00000000006.pt").read_bytes()[:-500])  # cut off by a full disk
+    other = Net(4, d_model=32, n_layers=1, n_heads=2)
+    with torch.no_grad():
+        next(other.parameters()).add_(1)
+    save(other, shared / "00000000007.pt")  # a whole file with another network
+    r = keep(tmp_path)
+    assert sorted(p.name for p in (tmp_path / "home").iterdir()) == ["00000000004.pt", "00000000006.pt", "00000000007.pt"], r.stderr  # 5 is there, whole
+    assert "NOT whole on the shared disk: 00000000006.pt" in r.stdout and "disk: 00000000007.pt" in r.stdout and "00000000005" not in r.stdout
+
+
 def test_a_half_written_opponent_waits(tmp_path):
     pool, _ = make(tmp_path)
     (pool / "00000000009.pt").write_bytes(b"half")
