@@ -20,3 +20,13 @@ Both searches are written to files (`live.json`, `new.json`) before the first ga
 **Who does it.** `promote.sh`, called by `follow.sh` on the machine with 24 cores as soon as the last game of a match is there and before anything that follows it: the match's registered score, once; after ADVANCE this check; after a pass the test of the trial's program. Every end is written to `promote/STATUS`. Games against Foul Play that were broken off are not played again without a person. MAIN7085 goes first. If both pass, the second waits for the end of the first trial, and the two changes are not combined without a test of the combination.
 
 **Rehearsed 2026-12-30, 18:08Z to 18:50Z** on dove02, both checks from "ADVANCE" to "READY" with the real programs, on seeds of their own (8306000, 8305000; for MAIN7085 the network of the cooldown's rehearsal). Only the 24 pilot games an arm were played; the scorer was not run and no win rate was read. All four arms were fit, "as registered" by the new check of the manifests, and the two arms of SIXTURNS were played with different searches (8 turns and 64 worlds against 6 turns and 80 worlds). The trial's program passed for both challengers: 24 battles, five at once, 22 and 20 workers killed, 9 and 8 dropped connections, no answer late or wrong. The waiter for TRIAL 4 has been running since 23:02Z.
+
+## DEDUCE (added 2027-01-01, before the first game of its match with the option)
+
+If DEDUCE's match ends with ADVANCE (`../netv2_deduce/MATCH-PREREG.md`), the same check with the same rule (new minus live at least -2.5 points, one score).
+
+| check | live player | new player |
+|---|---|---|
+| DEDUCE | SIGHT, 8 turns, 64 worlds | SIGHT, 8 turns, the sets drawn by what the battle has shown, the number of worlds measured for the match (`DEDUCE_WORLDS`) |
+
+Seeds: 8309000 (pilot 8309001, second part 8309010), used nowhere before; rehearsal 8310000. Both players run in the match's program, in which the live player's search is unchanged, with the one repaired file `evidence.js` (MATCH-PREREG.md, changes). `promote.sh DEDUCE` stops if a file is not the match's or not the checked one, if the number of worlds was not measured, or if the two players are the same. `promote.sbatch` starts it when the match's job ends.

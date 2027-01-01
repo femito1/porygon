@@ -10,7 +10,7 @@ LIVE = Path(__file__).parents[1] / "scripts/pkmnbot/live"
 sha = lambda x: hashlib.sha256(x if isinstance(x, bytes) else x.read_bytes()).hexdigest()[:16]  # noqa: E731
 
 
-def go(t, check="MAIN7085", arm="main", srun="echo gone", time="1-05:00:31", plays=True, move_after=None):
+def go(t, check="MAIN7085", arm="main", srun="echo gone", time="1-05:00:31", plays=True, move_after=None, more=None):
     b, d, p = t / "bin", t / "bot", t / "promote"
     b.mkdir(), (d / "live").mkdir(parents=True), (p / check / "trial").mkdir(parents=True)
     left = f'if [ "$1" = -j ]; then echo {time}; else echo "7.1 bot"; echo "8.batch batch"; fi'
@@ -23,6 +23,8 @@ def go(t, check="MAIN7085", arm="main", srun="echo gone", time="1-05:00:31", pla
     f = p / check / "trial"
     (f / "new.pt").write_text("the new network"), (f / "arms.json").write_text(json.dumps({"live": {}, arm: {"net": str(d / f"new-{check}.pt")} if arm == "main" else {}}) + "\n")
     (f / "READY").write_text(f"{check} {arm} {sha(f / 'new.pt')}\n")
+    if more:
+        more(d, f)
     r = subprocess.run(["bash", LIVE / "trial.sh"], env=dict(os.environ, PATH=f"{b}:{os.environ['PATH']}", BOT_DIR=str(d), PROMOTE_DIR=str(p), POLL="0.2" if plays else "0.05", USER="u"), timeout=50, capture_output=True, text=True)
     for _ in range(50):  # the last start goes on by itself after the script's end
         if (calls := (t / "calls").read_text().splitlines()) and calls[-1].startswith("start") or srun != "echo gone":
@@ -41,6 +43,31 @@ def test_the_trial_goes_online_with_the_new_network(tmp_path):
 def test_six_turns_need_no_network(tmp_path):
     r, calls, d, p = go(tmp_path, "SIXTURNS", "six")
     assert r.returncode == 0 and calls[-1].endswith(" - -") and not list(d.glob("new-*")) and "SIXTURNS six" in (p / "ONLINE").read_text()
+
+
+def own_program(d, f):
+    """the live bot's program and the trial's, each with its list of files"""
+    for x, text in ((d / "code-best", "old"), (f / "code", "new")):
+        x.mkdir(parents=True), (x / "host.js").write_text(text)
+    (d / "repo.md5").write_text("old list\n"), (f / "repo.md5").write_text("new list\n")
+
+
+def test_the_trials_own_program_takes_the_live_ones_place(tmp_path):
+    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=own_program)
+    assert r.returncode == 0 and calls[-1].endswith(" - -") and "DEDUCE deduce" in (p / "ONLINE").read_text(), r.stderr
+    assert (d / "code-best/host.js").read_text() == "new" and (d / "repo.md5").read_text() == "new list\n" and (d / "code-before-trial-4/host.js").read_text() == "old"
+
+
+def test_and_goes_back_if_no_battle_comes(tmp_path):
+    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", plays=False, more=own_program)
+    assert r.returncode == 1 and calls[-1] == "start 7 " and (d / "code-best/host.js").read_text() == "old" and (d / "repo.md5").read_text() == "old list\n"
+    assert (p / "DEDUCE/trial/code/host.js").read_text() == "new" and not (d / "code-before-trial-4").exists()
+
+
+def test_a_program_that_cannot_be_put_in_place_changes_nothing(tmp_path):
+    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=lambda d, f: (own_program(d, f), (f / "repo.md5").unlink()))
+    assert r.returncode == 1 and calls[-1] == "start 7 " and not (d / "TRIAL").exists() and "could not be put in place" in (p / "STATUS").read_text()
+    assert (d / "code-best/host.js").read_text() == "old" and (d / "repo.md5").read_text() == "old list\n"
 
 
 def test_a_bot_that_does_not_leave_is_never_doubled(tmp_path):

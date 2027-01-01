@@ -65,4 +65,28 @@ def test_the_sums_of_the_measurement():
     t = Counter()
     add(t, [row, {**row, "active": False, "changed": False, "q": .5}, {**row, "q": 0.0, "wrong": ["heal"]}, {"lost": True}])
     assert (t["n"], t["lost"], t["active_n"], t["affected"], t["excluded"], t["wrong heal"]) == (3, 1, 2, 2, 1, 1)
+    assert t["real moves gone"] == 0
+    add(t, [{**row, "left": False}])
+    assert t["real moves gone"] == 1
+    t["p"], t["q"] = t["p"] - loss(.5), t["q"] - loss(.8)
     assert t["p"] == pytest.approx(3 * loss(.5)) and t["q"] == pytest.approx(loss(.8) + loss(.5) + loss(1e-6))
+
+
+TWO = """
+const {follow, Evidence} = require('%(root)s/scripts/netv2_deduce/evidence');
+const start = '|gametype|singles\\n|player|p1|us||\\n|player|p2|them||\\n|gen|9', same = '|\\n|upkeep\\n|turn|3';
+const one = item => [start, `|switch|p2a: Brambleghast|Brambleghast, L88, M|100/100\\n|-enditem|p2a: Brambleghast|${item}|[from] move: Knock Off|[of] p1a: Blissey`, same];
+const store = new Map(), known = x => [...x.mons.values()].map(m => m.known), a = one('Leftovers'), b = [...one('Heavy-Duty Boots'), '|turn|4'];
+const first = follow(store, '0|' + start, a, 0), before = known(first), again = follow(store, '0|' + start, a.slice(), 0) === first;
+a.push('|turn|4'); const grown = follow(store, '0|' + start, a, 0), second = follow(store, '0|' + start, b, 0);
+console.log(JSON.stringify({before, again, grown: grown === first && grown.messages.length, second: known(second), fresh: known(new Evidence(0).feed(b))}));
+"""
+
+
+def test_two_battles_that_begin_and_go_on_alike_are_not_mixed_up():
+    """Two games against the same opponent: same first message, same last message read, another item in between. Until 2027-01-01 the second battle went on with the first one's story (found by Codex astra)."""
+    r = node("-e", TWO % {"root": ROOT})
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["before"] == ["leftovers"] and got["again"] and got["grown"] == 4
+    assert got["second"] == got["fresh"] == ["heavydutyboots"]

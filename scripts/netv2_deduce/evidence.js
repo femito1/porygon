@@ -372,8 +372,10 @@ class Evidence {
 /** Evidence of a growing stream, kept between calls: `store` is a Map of the caller's. */
 function follow(store, name, stream, focal, username = null) {
   let x = store.get(name);
-  const n = x ? x.messages.length : 0;
-  if (!x || n > stream.length || (n && (x.messages[n - 1] !== stream[n - 1] || x.messages[0] !== stream[0]))) { x = new Evidence(focal, username); store.set(name, x); }
+  if (x && x.last === stream) return x.feed(stream);  // the list that was compared last time, perhaps longer now (one decision asks once for every world)
+  // Every message counts: two battles against the same opponent can share the first message and the last one that was read (found by Codex astra, 2027-01-01)
+  if (!x || x.messages.length > stream.length || !x.messages.every((m, i) => m === stream[i])) { x = new Evidence(focal, username); store.set(name, x); }
+  x.last = stream;
   return x.feed(stream);
 }
 

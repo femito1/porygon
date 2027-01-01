@@ -39,3 +39,12 @@ Astra expects 0 to +1 point. With COUNTER's variance the chance of ADVANCE is ab
 ## Where
 
 `match.sh all` on one T4 that is idle during the timing; `match.sh help` on any other card that trains nothing (T4s, the A40 of NOAUX' job). The helpers start with the usual search's first 320 shards, which are needed whatever the timing says, so that no card waits for it. The results stay in the home folder (`~/porygon-runs/deduce-match`). 56 to 76 T4-hours.
+
+## Changes and checks after the registration, before the first game with the option
+
+**2027-01-01, 22:00Z, after Codex astra's reading** (`docs/council/astra-20261227/DECISION-10.md`). Nothing about the question, the games, the program of the match or the rule changes.
+
+- **A mistake in the cache of battles** (`evidence.js`, `follow`): it compared only the first and the last message it had read. Online, two battles against the same opponent can share both, and the second would go on with the first one's story. In the match every game has a number of its own, so it cannot happen there, and the match keeps its program. The repaired file (every message is compared) is what goes to Foul Play and to the arena; before that it plays two of the match's smoke shards again and has to give the same records.
+- The timing requests were searched for such a mix-up: 200 requests from 154 battles, no two battles share the key, 865 reuses, none wrong. The timing stands.
+- Which machine played which shard is written down (`run/PLAYED`), so that the arms' share of T4 and A40 can be reported.
+- After ADVANCE everything up to the arena is ready: `../netv2_harm/PREREG.md` (section DEDUCE), `../pkmnbot/TRIAL4-PREREG.md` (section DEDUCE).

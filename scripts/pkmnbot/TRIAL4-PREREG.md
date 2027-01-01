@@ -17,3 +17,11 @@ Written 2026-12-30, before any score of MAIN7085 or SIXTURNS was opened. Codex a
 **Started:** not yet.
 
 **2027-01-01: not started.** Neither challenger qualified: MAIN7085 and SIXTURNS both ended with RETAIN on 2026-12-31 (`../netv2_main7085/RESULT.md`). The live bot stays as it is, and no battle of this trial was played.
+
+## TRIAL 4 with DEDUCE (added 2027-01-01, before the first game of its match with the option)
+
+No battle of this trial has been played, so its name, size (the first 3,000 rated battles), measure, rule and safety looks stay as they are above. It starts only if DEDUCE wins its match (ADVANCE) and passes the check against Foul Play.
+
+**Arms:** `live` = the bot online now; `deduce` = the same network and turns, the sets of the seen opposing Pokemon drawn by what the battle has shown, with the number of worlds measured for the match. Scored with `python -m scripts.pkmnbot.trial_score trial-4 live deduce FIRST 3000`.
+
+**Program:** the live bot's, with the search of the match laid over it (`deep.py`, `deepplayer.py`, `host.js`, `worlds.js`, `netv2_deduce/evidence.js`); both arms run in it. The live arm has to play as before: on 40 recorded requests the old and the new program must give the same choice and the same numbers. It takes the live program's place while no bot runs, and goes back if no battle of the trial comes within half an hour.

@@ -32,7 +32,8 @@ function grade(battle, t, focal, evidence) {
     const m = evidence.mons.get(key), same = s => key4(s.moves) === truth && s.item === toID(real.item) && s.ability === toID(real.ability) && ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].every((k, i) => (real.evs[k] ?? 0) === s.evs[i]);
     const inPool = pool.some(s => key4(s.moves) === truth), set = {moves, item: toID(real.item), ability: toID(real.ability), evs: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => real.evs[k]), ivs: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => real.ivs[k]), tera: toID(real.teraType)};
     const wrong = m ? [...new Set([...m.seen.filter(x => !x.ok(set)).map(x => x.source), ...(m.known !== null && m.known !== set.item ? ['item'] : [])])] : [];
-    rows.push({key, species: p.species.id, active: p.isActive, p: now.get(truth) || 0, q: then.get(truth) || 0, one: [single(one[0]), single(one[1])], hidden: 4 - v.revealed.length, changed: w.why === null, why: w.why,
+    const left = (w.good ? [...w.good] : pool).some(s => key4(s.moves) === truth);  // can the filtered sets, before the ordinary 5% come back, still give the real moves?
+    rows.push({left, key, species: p.species.id, active: p.isActive, p: now.get(truth) || 0, q: then.get(truth) || 0, one: [single(one[0]), single(one[1])], hidden: 4 - v.revealed.length, changed: w.why === null, why: w.why,
       sources: m ? [...new Set([...m.seen.map(x => x.source), ...(m.known !== null ? ['item'] : [])])] : [], wrong, supported: inPool, disguise: !!(p.illusion || side.pokemon.some(x => toID(x.set.ability) === 'illusion')), item: [pool.filter(s => s.item === set.item).reduce((a, s) => a + s.n, 0) / N, w.sets.reduce((a, s, i) => a + (s.item === set.item ? w.weights[i] : 0), 0) / W], whole: e.sets.some(same)});
   }
   return rows;

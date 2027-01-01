@@ -142,6 +142,51 @@ def test_six_turns_with_the_live_network(tmp_path):
     assert a["six"] == arms.SIX | {"other": f"{tmp_path}/bot/P4.pt"} and a["live"]["worlds"] == 64
 
 
+def deduce(tmp_path, verdict="ADVANCE", name="RESULT.txt"):
+    """the folders of DEDUCE's match and of its program, beside the made-up ones of cluster()"""
+    x, n, live = tmp_path / "deduce-match", tmp_path / "promote/deduce-new", tmp_path / "bot/code-best"
+    for d in (x / "code/scripts/netv2_ledger", x / "code/src/porygon/v2", n, live / "scripts/netv2_ledger"):
+        d.mkdir(parents=True, exist_ok=True)
+    for f in ("deep.py", "deepplayer.py", "host.js", "worlds.js", "evidence.js", "damage.py", "model.py", "stacked.py"):
+        (n / f).write_text("match " + f)
+        if f != "evidence.js":
+            (x / "code" / ("src/porygon/v2" if f in ("damage.py", "model.py", "stacked.py") else "scripts/netv2_ledger") / f).write_text("match " + f)
+    (n / "FILES.sha256").write_text(subprocess.run(["sha256sum", *(f.name for f in sorted(n.iterdir()))], cwd=n, capture_output=True, text=True).stdout)
+    (x / "code/scripts/netv2_ledger/DEDUCE_WORLDS").write_text("62\n"), (live / "scripts/netv2_ledger/host.js").write_text("live"), (live / "other.py").write_text("live"), (tmp_path / "bot/sight.pt").write_text("the live network")
+    if verdict:
+        (x / name).write_text(verdict + "\nnumbers\n")
+    return x, n
+
+
+def test_deduce_with_a_program_of_its_own(tmp_path):
+    cluster(tmp_path), deduce(tmp_path)
+    r, d, did = promote(tmp_path, "DEDUCE")
+    assert did == ["prepare DEDUCE 8309000", "play DEDUCE 8309000", "harm score", "test trial-4:live,deduce rough", "0"], r.stdout + r.stderr
+    a, h, t = json.loads((d / "trial/arms.json").read_text()), d / "harm/new", d / "trial"
+    assert a["deduce"] == a["live"] | {"deduce": True, "worlds": 62, "chunk": 62} and a["live"]["worlds"] == 64
+    assert (h / "evidence.js").read_text() == "match evidence.js" and (h / "host.js").read_text() == "match host.js" and (h / "DEDUCE_WORLDS").read_text() == "62\n" and (h / "new.pt").read_text() == "the live network"
+    c = t / "code"
+    assert (c / "scripts/netv2_ledger/host.js").read_text() == "match host.js" and (c / "scripts/netv2_deduce/evidence.js").read_text() == "match evidence.js" and (c / "other.py").read_text() == "live"
+    assert not list(c.rglob("damage.py")), "the network code stays the live bot's"
+    assert subprocess.run(["md5sum", "--quiet", "-c", "../repo.md5"], cwd=c).returncode == 0 and (t / "READY").read_text().startswith("DEDUCE deduce ")
+    assert promote(tmp_path, "DEDUCE")[2] == did, "nothing twice"
+
+
+@pytest.mark.parametrize(("verdict", "name", "done"), [("UNDECIDED", "RESULT.txt", "the match does not ask for more"), ("CLOSED FOR BUDGET (says nothing about whether it works)", "LOOK1.txt", "the match does not ask for more"), ("CONTINUE", "LOOK1.txt", None), (None, None, None)])
+def test_deduce_without_a_win(tmp_path, verdict, name, done):
+    cluster(tmp_path), deduce(tmp_path, verdict, name)
+    r, d, did = promote(tmp_path, "DEDUCE")
+    assert r.returncode == 0 and did == [] and ((d / "DONE").read_text() == done + "\n" if done else not (d / "DONE").exists() and not (d / "VERDICT.txt").exists())
+
+
+@pytest.mark.parametrize(("file", "says"), [("promote/deduce-new/evidence.js", "not what was checked"), ("deduce-match/code/scripts/netv2_ledger/host.js", "host.js is not the match's"), ("deduce-match/code/src/porygon/v2/model.py", "model.py is not the match's"), ("deduce-match/code/scripts/netv2_ledger/DEDUCE_WORLDS", "no measured number of worlds")])
+def test_deduce_with_another_program_stops(tmp_path, file, says):
+    cluster(tmp_path), deduce(tmp_path)
+    (tmp_path / file).write_text("" if "WORLDS" in file else "changed")
+    r, d, did = promote(tmp_path, "DEDUCE")
+    assert r.returncode == 1 and did == [] and says in (d / "DONE").read_text()
+
+
 @pytest.mark.parametrize(("how", "last", "done"), [({"match": "RETAIN"}, "match challenger sight", "the match does not ask for more"), ({"harm": "STOP"}, "harm score", "stopped by the check for harm"),
                                                    ({"games": False}, "play MAIN7085 8303000", "FAILED: Foul Play: FAILED one"), ({"clean": False}, "1", "FAILED: the trial's program is not clean: NOT COMPLETE, nothing left behind")])
 def test_every_other_end_stops_there(tmp_path, how, last, done):

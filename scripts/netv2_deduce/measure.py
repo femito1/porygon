@@ -39,6 +39,7 @@ def add(total, rows):
         if x["changed"] and x["supported"]:  # the draw differs and could draw the real moves before
             total["affected"] += 1
             total["excluded"] += bool(x["wrong"])
+            total["real moves gone"] += not x.get("left", True)  # asked for by Codex astra on 2027-01-01: looks at the filtered sets themselves, not at the rules that made them
             total["excluded in a team with a disguise"] += bool(x["wrong"]) and x["disguise"]
         total["why: " + str(x["why"])] += 1
         for k in x["sources"]:
@@ -121,7 +122,7 @@ def score(folder, samples=10000):
     passed = out["reduction"][0] >= .05 and out["reduction"][1] > 0 and out["active"][0] > 0 and out["single moves"][0] >= 0 and out["excluded share"] < .001 and not info["errors"]
     for k, v in out.items():
         print(f"{k:26s}", " ".join(f"{x:.5g}" for x in v) if isinstance(v, (list, tuple)) else f"{v:.5g}")
-    print({k: round(v) for k, v in info.items() if k.startswith(("why", "with", "wrong", "lost"))})
+    print({k: round(v) for k, v in info.items() if k.startswith(("why", "with", "wrong", "lost", "real"))})
     print("examples", [(x["id"], *y) for x in games for y in x["examples"]][:30])
     print("PASS" if passed else "FAIL", "(the other two conditions, no leak and the same games without DEDUCE, are checked apart)")
     return out
