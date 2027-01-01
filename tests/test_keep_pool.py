@@ -80,6 +80,21 @@ def test_a_name_on_the_shared_disk_proves_nothing(tmp_path):
     assert "NOT whole on the shared disk: 00000000006.pt" in r.stdout and "disk: 00000000007.pt" in r.stdout and "00000000005" not in r.stdout
 
 
+def test_short_of_room_it_takes_fewer_and_the_others_follow(tmp_path):
+    pool, _ = make(tmp_path, 30)
+    size, home = (pool / "00000000004.pt").stat().st_size, tmp_path / "home"
+    keep(tmp_path, "--cap", str(10 ** 9), "--spread", "1e-6")
+    (small,) = {p.stat().st_size for p in home.iterdir()}
+    shutil.rmtree(home)
+    keep(tmp_path, "--cap", str(20 * small), "--spread", "1e-6")
+    got = [int(p.stem) for p in sorted(home.iterdir())]
+    assert got[:17] == [4, *range(6, 22)] and {b - a for a, b in zip(got[17:], got[18:])} <= {4, 9} and len(got) == 19, (got, size, small)  # every one up to 80%, then one in four
+    for p in list(home.iterdir())[:12]:
+        p.rename(tmp_path / p.name), p.symlink_to(tmp_path / p.name)
+    keep(tmp_path, "--cap", str(20 * small), "--spread", "1e-6")
+    assert len(list(home.iterdir())) == 25  # all but 5, which the shared disk has
+
+
 def test_a_half_written_opponent_waits(tmp_path):
     pool, _ = make(tmp_path)
     (pool / "00000000009.pt").write_bytes(b"half")

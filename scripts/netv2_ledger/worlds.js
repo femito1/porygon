@@ -61,8 +61,9 @@ function restat(battle, p) {
  * sets, for the Pokemon that have been seen, or for the rest of its team; everything is still drawn, so that the dice stay the same.
  * With `items` only the real (original) item and ability of the seen Pokemon are known: the set is drawn among those that have them. A Pokemon that is missing from `truth.seen`
  * is drawn as usual. `truth.why` counts what could not be told.
+ * `deduce` (scripts/netv2_deduce): the sets of the seen Pokemon are weighed by what the battle has shown of them.
  * With `moves` (scripts/netv2_moves) only the four real moves of the seen Pokemon are known: the set is drawn among the library's sets with exactly these moves that fit what was shown. */
-function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null, exact = null) {
+function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept = null, exact = null, deduce = null) {
   const side = battle.sides[opp];
   const L = E.lib(9);
   const seen = new Set();
@@ -96,7 +97,8 @@ function resample(battle, t, opp, prng, keepFainted = false, truth = null, kept 
       else truth.why.push(`no library set of ${mon.species} with its moves${with4.length ? ' and its Tera type' : ''}`);
       told = null;  // nothing else of the real set is used
     }
-    const drawn = pool[draw(prng, pool.map(x => x.n))], s = told && !truth.items ? told : drawn;
+    const w = deduce && !truth ? deduce.weigh(key, e.sets, pool, v) : null;  // scripts/netv2_deduce: the same one throw of the dice, over other weights
+    const drawn = w ? w.sets[draw(prng, w.weights)] : pool[draw(prng, pool.map(x => x.n))], s = told && !truth.items ? told : drawn;
     if (kept) kept.set(key, s);
     rebuildMoves(battle, p, s.moves, new Set(v.revealed));
     const fixed = p.ability === 'neutralizinggas' && p.set.ability === 'neutralizinggas' || /^(Ogerpon-.*Tera|Terapagos-.*)$/.test(p.baseSpecies.name);  // shown, or given by its forme

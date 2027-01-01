@@ -103,7 +103,7 @@ def choice_evidence(nets, host, past, teams, key, seed, device, why):
     return total
 
 
-def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False, kept=None, mirror=None):
+def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, limit=768, real=False, log=None, finish=False, deadline=None, early=False, least=.5, know=None, first=None, later=None, other=None, past=None, trust=0.0, exact=False, kept=None, mirror=None, deduce=False):
     """jobs: root id -> (focal seat, [(action, prior)], rng key, turn). Returns root id -> {action: array [valid worlds, depth]} of the
     focal player's win probability after 1..depth turns. A switch that the world forbids (a trap) is scored through what the network then does, as in a
     real battle. `deadline` (time.monotonic()): stop there, every unfinished root is None. `real`: every world is the true battle (to judge a choice, never to make one).
@@ -114,6 +114,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
     `know` ('seen', 'items', 'moves' or 'all'): the worlds hold the opponent's real sets, for the Pokemon already seen (or only their items and abilities, or only their moves) or for all (evaluation only, never to play).
     `past` (root id -> what `choice_evidence` takes) with `trust` > 0: a world counts in proportion to exp(trust x evidence of its team); the rows returned are scaled so that their plain mean is the weighted one.
     `exact`: the unseen rest of the opposing team is drawn by Showdown's own generator around the seen Pokemon (complete.js).
+    `deduce`: the sets of the opposing Pokemon that have been seen are drawn by what the battle has shown of them (scripts/netv2_deduce).
     `log` (a dict) gets for every root {action: [worlds whose battle really ended, worlds that refused the first choice]}.
     `early`: at the deadline the only group of roots is scored after all: each world counts the turns that all its candidates have reached, and the last of them also for the turns that are missing.
     `finish`: only worlds in which every candidate's battle really ended count. A world counts only if every candidate could be played in it; None if fewer than `least` of the worlds do. `why` counts what failed."""
@@ -137,7 +138,7 @@ def playouts(net, host, jobs, *, worlds, depth, temp, device, seed, why=None, li
         groups.append(roots)
     for group in groups:
         made = host.call("world", batch=[{"id": f"{r}@{k}", "root": r, "seed": words(seed, 3, *jobs[r][2], k),
-                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {}), **({"team": True} if trust and past[r] else {}), **({"exact": True} if exact else {})} for r in group for k in range(worlds)])
+                                          "worldSeed": words(seed, 5, *jobs[r][2], k), **({"real": True, "focal": jobs[r][0]} if real else {}), **({"know": know} if know else {}), **({"team": True} if trust and past[r] else {}), **({"exact": True} if exact else {}), **({"deduce": True} if deduce else {})} for r in group for k in range(worlds)])
         why.update("in Showdown: " + w["refused"][:80] for w in made if w.get("refused"))
         why["exact: not possible, drawn as before"] += sum(bool(w.get("spliced")) for w in made)
         why.update("untold: " + x for w in made for x in w.get("untold", ()))
@@ -268,6 +269,7 @@ def main():
     ap.add_argument("--know", choices=("seen", "items", "moves"), help="CHEATS, to measure a ceiling: our search (not the opponent's) is told the real sets of the Pokemon it has seen, or their items and abilities, or their moves")
     ap.add_argument("--trust", type=float, default=0.0, help="weigh the drawn teams by how well they explain the opponent's past orders, to this power (scripts/netv2_evidence)")
     ap.add_argument("--exact", action="store_true", help="draw the unseen Pokemon of the opponent by Showdown's own team generator")
+    ap.add_argument("--deduce", action="store_true", help="draw the sets of the seen opposing Pokemon by what the battle has shown of them: missing effects, choice items, move order, damage (scripts/netv2_deduce)")
     ap.add_argument("--streams", type=Path, help="write what the searching player saw, in the form of recorded arena games (for replies.py)")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--device", default="cpu")
@@ -331,7 +333,7 @@ def main():
                     for i in now:
                         asked[i].append((f"{i}!{step}", len(saw[i][0]), turn[i]))
                 host.call("isave", batch=[{"id": i, "root": i, "focal": focal[i]} for i in jobs])
-                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, mirror=mirror, know=a.know, past=past, trust=a.trust, exact=a.exact)
+                found = playouts(net, host, jobs, worlds=a.worlds, depth=a.depth, temp=a.temperature, device=a.device, seed=a.seed, why=why, first=a.first, later=a.later, other=other, mirror=mirror, know=a.know, past=past, trust=a.trust, exact=a.exact, deduce=a.deduce)
                 host.call("forget", batch=[{"id": i, "root": i} for i in jobs])
                 if foes:
                     host.call("isave", batch=[{"id": r.split("~")[0], "root": r, "focal": j[0]} for r, j in foes.items()])

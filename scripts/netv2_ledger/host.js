@@ -10,11 +10,21 @@ const E = require('../../fastenv/js/encoder_v2');
 const W = require('./worlds');
 const {importRun, startOfTurn} = require('./importer');
 const {mirror, maxima} = require('./mirror');
+const D = require('../netv2_deduce/evidence');
 
 const FORMAT = 'gen9randombattle';
 const MAX_ROUNDS = 2000;
 const games = new Map();
 const roots = new Map();
+const stories = new Map();  // scripts/netv2_deduce: what each running battle has shown so far
+
+/** The evidence of saved root `saved`, read on from the last time; the oldest battles are forgotten. */
+function story(saved) {
+  const x = D.follow(stories, saved.name, saved.stream, saved.focal, saved.username);
+  stories.delete(saved.name); stories.set(saved.name, x);
+  if (stories.size > 256) stories.delete(stories.keys().next().value);
+  return x;
+}
 
 let pika = null;  // rust/pikanode/pika.js: op `world` saves its worlds for the Rust simulator, and forks of them run there
 let packed = false;  // deep.py: each observation as one base64 string of its fields' raw bytes, in the order of E.fields(9)
@@ -100,11 +110,11 @@ function saveWorld(id, battle, trackers, snapshot) {
 const dropGame = id => { const g = games.get(id); if (g && g.run.pika) g.run.sim.drop(); return games.delete(id); };
 const dropRoot = id => { const r = roots.get(id); if (r && r.kind === 'pika') r.root.drop(); return roots.delete(id); };
 
-function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look, exact, tables}) {
+function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, replySeed, probs, action, resample, stream, username, minrep, replacement, itemFix, real, know, named, team, look, exact, tables, deduce}) {
   if (op === 'isave') {  // keep only what the focal player has seen: its own message stream
     const {run} = games.get(id);
     assert(run.sim.pendingSides().includes(focal));
-    roots.set(root, {kind: 'import', stream: run.streams[focal].slice(), focal});
+    roots.set(root, {kind: 'import', stream: run.streams[focal].slice(), focal, name: `${id}|${focal}`});
     return {id};
   }
   // external play: a root from a client's own message stream (no simulator state behind it)
@@ -113,7 +123,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     for (const message of stream) t.onLog(message);
     const req = t.lastRequest;
     extTrackers.set(id, t);
-    roots.set(id, {kind: 'import', stream: stream.slice(), focal, username});
+    roots.set(id, {kind: 'import', stream: stream.slice(), focal, username, name: `${focal}|${stream[0]}`});
     const mon = req && req.side.pokemon;
     return {id, obs: view(t), move: !!(req && req.active && !req.forceSwitch && !req.wait), turn: t.turn,
       faint: !!(req && req.forceSwitch && req.forceSwitch[0] && mon[0].condition.endsWith(' fnt') && !mon.some(r => r.reviving))};
@@ -157,6 +167,11 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     return {id, same: shown((k, m, p) => p), obs: tables.map(x => shown((k, m, p) => Math.min(1, p * (x[k]?.[m] ?? 1)))),
       real: shown((k, m, p) => (real.has(k) ? Number(real.get(k).moves.includes(m)) : p)), hidden: Object.fromEntries(mons.map(([key, , v]) => [key, v.mids.filter((m, j) => !v.known[j])]))};
   }
+  if (op === 'grade') {  // scripts/netv2_deduce, evaluation only: the chances of the real sets, as drawn now and with what the battle has shown
+    const {run} = games.get(id), t0 = process.hrtime.bigint(), x = story({name: `${id}|${focal}`, stream: run.streams[focal], focal});
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    return {id, rows: require('../netv2_deduce/grade').grade(run.sim.battle, run.trackers[focal], focal, x), ms, why: Object.fromEntries(x.why)};
+  }
   if (op === 'stream') return {id, stream: games.get(id).run.streams[focal]};  // deep.py --streams
   if (op === 'eforget') { extTrackers.delete(id); roots.delete(id); return {id}; }
   // one sampled world as a complete two-player battle, saved as root `id`: the opposing side gets its own stream and tracker, so both
@@ -176,7 +191,7 @@ function handle(op, {id, seed, teamSeeds, root, choices, focal, worldSeed, reply
     if (Array.isArray(team) && !truth) return {id, sampled: false, reason: 'another Pokemon was seen here'};
     const taken = team ? new Map() : null;
     const byRules = exact ? {failed: false} : null;
-    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth, taken, byRules)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
+    if (!W.resample(battle, run.trackers[saved.focal], opp, new PRNG(worldSeed), true, truth, taken, byRules, deduce ? story(saved) : null)) return {id, sampled: false, reason: W.refusal(battle, run.trackers[saved.focal], opp)};
     if (battle.requestState === 'move') startOfTurn(battle);  // legality again for the drawn abilities and items
     battle.makeRequest(battle.requestState);
     battle.sentLogPos = battle.log.length;

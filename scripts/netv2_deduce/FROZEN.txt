@@ -1,0 +1,7 @@
+32407a38eac2bfcc netv2_deduce/evidence.js
+5942b22afbda1727 netv2_deduce/grade.js
+87846243218ba5db netv2_deduce/measure.py
+fb540a20dc302a85 netv2_ledger/worlds.js
+28df689ea8a6754c netv2_ledger/host.js
+c57a74c65edcd94b netv2_ledger/deep.py
+2cbe875682b59731 netv2_ledger/importer.js

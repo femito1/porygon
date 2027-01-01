@@ -170,12 +170,13 @@ I checked the repository and calculated the library results locally. I have not 
 
 **2027-01-01 21:12Z, its claims**
 
-- The library table: recomputed from  (509 species with equal weight, one of the four moves chosen uniformly). Choice item 15.3%, Leftovers 9.7%, Life Orb 10.1%, Boots 6.2%, the item itself 28.9%; all four moves right 53.4% without and 65.2% with the item. The same picture within half a point.
+- The library table: recomputed from `gen9_lib_v2.json` (509 species with equal weight, one of the four moves chosen uniformly). Choice item 15.3%, Leftovers 9.7%, Life Orb 10.1%, Boots 6.2%, the item itself 28.9%; all four moves right 53.4% without and 65.2% with the item. The same picture within half a point.
 - The growth of the home disk: 1,866 decisions a second make about 65 opponents a day of 12.5 MB, 0.81 GB. Right.
 - The precision of the match: 0.670 x sqrt(2,400 / 8,000) = 0.367, half-width 0.72. Right. The cost of 56 to 76 T4 hours fits MOVES' 18 to 23 hours for 2,400 pairs a search.
--  did take a name on the shared disk as proof. Nothing was lost by it (all 80 names that both disks held had the same bytes), but it was wrong.
+- `keep_pool.py` did take a name on the shared disk as proof. Nothing was lost by it (all 80 names that both disks held had the same bytes), but it was wrong.
 
 **2027-01-01 21:09Z, the disks (section 1)**
 
-- 80 copies of opponents became links to the same bytes on the shared disk (about 1 GB), and identical files in finished runs became hard links to one kept copy (), each pair compared byte for byte.
--  now compares the network in the shared disk's file with its own copy before it counts as saved;  never writes over another file of the same name. Both with tests, both running. The opponents that had been only in the machine's memory since 06:13Z were kept within a minute (07,332.5M to 07,432.5M).
+- 80 copies of opponents became links to the same bytes on the shared disk (about 1 GB), and identical files in finished runs became hard links to one kept copy (`~/porygon-check/hard-0101.log`), each pair compared byte for byte.
+- `keep_pool.py` now compares the network in the shared disk's file with its own copy before it counts as saved; `poolmove.sh` never writes over another file of the same name. Both with tests, both running. The opponents that had been only in the machine's memory since 06:13Z were kept within a minute (07,332.5M to 07,432.5M).
+- The verified duplicates give 1.5 GB of headroom, not the 2.5 GB asked for. Instead of deleting anything, `keep_pool.py` thins out what it adds when its room gets short: above 80% of its limit one opponent per 4M decisions, above 90% one per 9M. All of them come after all as soon as links make room.

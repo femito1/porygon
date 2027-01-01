@@ -55,15 +55,16 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
   opponent that sees its own Tera types; always searching the other Tera version of the favourite move (−0.38
   [−1.46, +0.71] at the first look, stopped by its rule); the main training's network after 300M more decisions
   (−0.84 [−1.95, +0.27]); six turns in more worlds instead of eight (+0.18 [−0.53, +0.89]); recipe changes
-  (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data).
+  (lr schedules, GAE λ, entropy schedules, a wider network, higher-rated human data). Training without the six side
+  tasks of guessing the opponent's hidden information costs 1.61 [1.17, 2.06] points, so they stay.
 
 **Running now:**
 - **SIZE:** our network at 19.5M parameters against itself at 5.8M after equal training time
   (`scripts/netv2_size/PREREG.md`). Half way, raw: 50.38 [50.06, 50.70] for the big one, enough to go on, not a verdict.
-- **Hidden moves:** a search that is told the opponent's hidden moves wins 2.58 [1.27, 3.90] points more
-  (`scripts/netv2_moves/RESULT.md`). That is a ceiling, reached by cheating; building honest guesses from the battle so far comes next.
-- **NOAUX:** one more training like the last control, but without the six side tasks of guessing the opponent's hidden
-  information (`scripts/netv2_noaux/PREREG.md`). In training since 1 January.
+- **DEDUCE:** a search that is told the opponent's hidden moves wins 2.58 [1.27, 3.90] points more
+  (`scripts/netv2_moves/RESULT.md`), but that is cheating. So the bot now learns to work sets out from the battle so far:
+  healing or recoil that did not come, two different moves and therefore no Choice item, who moved first, how much a hit
+  took off. First a cheap measurement of the guesses (`scripts/netv2_deduce/PREREG.md`), then, if it passes, a match.
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of
