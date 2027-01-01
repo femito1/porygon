@@ -64,7 +64,10 @@ Beating Foul Play offline does not carry over to the arena: the best bots there 
 - **DEDUCE:** a search that is told the opponent's hidden moves wins 2.58 [1.27, 3.90] points more
   (`scripts/netv2_moves/RESULT.md`), but that is cheating. So the bot now learns to work sets out from the battle so far:
   healing or recoil that did not come, two different moves and therefore no Choice item, who moved first, how much a hit
-  took off. First a cheap measurement of the guesses (`scripts/netv2_deduce/PREREG.md`), then, if it passes, a match.
+  took off. In 2,000 new games the real moves became 11.1% [10.4, 11.8] less surprising and no real set was thrown out
+  (`scripts/netv2_deduce/RESULT.md`). Whether that wins games is what the match now measures (`MATCH-PREREG.md` there).
+- **TREND:** is the main training still getting stronger? 16 of its saved networks against two fixed opponents
+  (`scripts/netv2_trend/PREREG.md`).
 
 ## Roadmap
 1. Put online only what wins with search. The bot is now fast enough for three battles at once (227 an hour instead of

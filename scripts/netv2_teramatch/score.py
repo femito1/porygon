@@ -8,14 +8,14 @@ import sys
 from pathlib import Path
 
 
-def shard(path, tera, control, seed, size):
-    """the pairs of one shard as tera's scores (0, 1/4 .. 1) and its number of void games, after checking the file against its meta file and its name"""
+def shard(path, tera, control, seed, size, sees=(True, True)):
+    """the pairs of one shard as tera's scores (0, 1/4 .. 1) and its number of void games, after checking the file against its meta file and its name. sees: do tera and control see their own Tera types?"""
     path = Path(path)
     k = int(path.stem.split("-")[1])
     meta, recs = json.loads(path.with_suffix(".meta.json").read_text()), [json.loads(x) for x in path.read_text().splitlines()]
     a, b = (tera, control) if k % 2 == 0 else (control, tera)
     want = {"a_resolved": ["v2", os.path.realpath(a), 0.5], "b_resolved": ["v2", os.path.realpath(b), 0.5], "format": "gen9randombattle", "seed": seed, "shard": k, "first": k * size, "end": (k + 1) * size,
-            "pairs": size, "own_tera_visible": [True, True], "env_v22a": True, "status": "done", "encoder": "v2"}
+            "pairs": size, "own_tera_visible": list(sees if k % 2 == 0 else sees[::-1]), "env_v22a": True, "status": "done", "encoder": "v2"}
     bad = {x: meta.get(x) for x, v in want.items() if meta.get(x) != v}
     assert not bad, (path.name, "is not what it should be", bad)
     assert [r["pair"] for r in recs] == list(range(k * size, (k + 1) * size)), (path.name, "pairs missing or double")

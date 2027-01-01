@@ -22,20 +22,23 @@ TERA = Path(__file__).with_name("TERA_WORLDS")  # netv2_main7085/TERASEARCH.md: 
 ARMS |= {f"W{x}": ("deep", ARMS[x][1].replace("--worlds 64", f"--worlds {TERA.read_text().strip() if TERA.exists() else 'unknown'}")) for x in ("P3", "G")}
 ARMS |= {f"H{x}": ("deep", ARMS[x][1].replace("--worlds 64 --depth 8", "--worlds 80 --depth 6")) for x in ("P3", "G")}  # netv2_main7085/SIXTURNS.md
 ARMS |= {f"M{x}": ("deep", ARMS[x][1] + " --know moves") for x in ("P3", "G")}  # netv2_moves/PREREG.md: told the hidden moves of the Pokemon it has seen (cheats; to measure what they are worth)
+DEDUCE = Path(__file__).with_name("DEDUCE_WORLDS")  # netv2_deduce/MATCH-PREREG.md: worlds with --deduce for the same thinking time, measured before its first game
+ARMS |= {f"E{x}": ("deep", ARMS[x][1].replace("--worlds 64", f"--worlds {DEDUCE.read_text().strip() if DEDUCE.exists() else 'unknown'}") + " --deduce") for x in ("P3", "G")}
 NETS = {"../T.pt": "7969697382c42b9d8abff365a240b91e5664f97f68fc9b6c615841d6594d69f5", "../G.pt": "b585f6a0914aa997331b8859a499789164dacdebdcbeb725d58be828524ff860", "../J.pt": "d4cab2e4988a70aeb09ee170860a1c2fc41eb521139aa37723c7be72cc78d1b5", "../P3.pt": "620146b08a5302ffd52e03463f42cb9455e549f4ed986b5bb1c660f7b355d622", "../P4.pt": "48926a2c88fe211aaa71b44d267eed3f1512033c14030ff2e2badf4407cae16d"}
 SCREEN = ("BASE", "D1", "D4", "D4R", "D8")
 PHASES = {"screen": (8268000, 64, 10), "confirm": (8268100, 100, 10), "persona": (8268600, 125, 8), "ceiling": (8268600, 125, 8), "free": (8268600, 125, 8), "informed": (8268600, 125, 8), "raresearch": (8281000, 250, 8), "raresmoke": (8289000, 1, 1), "sightsearch": (8292000, 375, 8), "sightsmoke": (8298000, 1, 1), "twin": (8292000, 375, 8), "twinnew": (8293000, 375, 8), "twinsmoke": (8298000, 1, 1),
           "size": (8292000, 375, 8), "sizenew": (8293000, 375, 8), "sizesmoke": (8298000, 1, 1),
           "counter": (8296000, 400, 10), "countersmoke": (8298000, 1, 1), "main7085": (8451000, 375, 8),
-          "moves": (8461000, 150, 8), "movessmoke": (8298000, 1, 2)}  # first seed, shards, pairs in a shard
+          "moves": (8461000, 150, 8), "movessmoke": (8298000, 1, 2),
+          "deduce": (8471000, 400, 10), "deducesmoke": (8298000, 1, 1)}  # first seed, shards, pairs in a shard
 
 
 def task(name):
     """(module, seed, pairs, args) registered for the shard PHASE-ARM-K."""
     phase, arm, k = name.split("-")
     first, shards, pairs = PHASES[phase]
-    assert 0 <= int(k) < shards and (phase not in ("ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke", "twin", "twinnew", "twinsmoke", "size", "sizenew", "sizesmoke", "counter", "countersmoke", "main7085", "moves", "movessmoke") or arm in {"main7085": ("P3", "G", "WP3", "WG", "HP3", "HG"), **{x: ("P3", "G", "MP3", "MG") for x in ("moves", "movessmoke")}, **{x: ("P3", "G", "BP3", "BG") for x in ("size", "sizenew", "sizesmoke")}, **{x: ("P3", "G", "CP3", "CG") for x in ("counter", "countersmoke")}, "twin": ("TP3", "TG"), "twinnew": ("P3", "G", "TP3", "TG"), "twinsmoke": ("P3", "TP3", "TG"), "sightsearch": ("P3", "G"), "sightsmoke": ("P3", "G"), "raresearch": ("P3", "J"), "raresmoke": ("P3", "J"), "ceiling": ("ITEMS", "SEEN", "MIX"), "free": ("FREE", "WIDE", "MIX"), "informed": ("INFORMED", "EXACT", "MIX")}[phase])
-    return ARMS[arm][0], first + int(k) + (500 if arm in ("J", "G", "TG", "BG", "CG", "WG", "HG", "MG") else 0), pairs, ARMS[arm][1].split()
+    assert 0 <= int(k) < shards and (phase not in ("ceiling", "free", "informed", "raresearch", "raresmoke", "sightsearch", "sightsmoke", "twin", "twinnew", "twinsmoke", "size", "sizenew", "sizesmoke", "counter", "countersmoke", "main7085", "moves", "movessmoke", "deduce", "deducesmoke") or arm in {**{x: ("P3", "G", "EP3", "EG") for x in ("deduce", "deducesmoke")}, "main7085": ("P3", "G", "WP3", "WG", "HP3", "HG"), **{x: ("P3", "G", "MP3", "MG") for x in ("moves", "movessmoke")}, **{x: ("P3", "G", "BP3", "BG") for x in ("size", "sizenew", "sizesmoke")}, **{x: ("P3", "G", "CP3", "CG") for x in ("counter", "countersmoke")}, "twin": ("TP3", "TG"), "twinnew": ("P3", "G", "TP3", "TG"), "twinsmoke": ("P3", "TP3", "TG"), "sightsearch": ("P3", "G"), "sightsmoke": ("P3", "G"), "raresearch": ("P3", "J"), "raresmoke": ("P3", "J"), "ceiling": ("ITEMS", "SEEN", "MIX"), "free": ("FREE", "WIDE", "MIX"), "informed": ("INFORMED", "EXACT", "MIX")}[phase])
+    return ARMS[arm][0], first + int(k) + (500 if arm in ("J", "G", "TG", "BG", "CG", "WG", "HG", "MG", "EG") else 0), pairs, ARMS[arm][1].split()
 
 
 if __name__ == "__main__":
@@ -46,9 +49,10 @@ if __name__ == "__main__":
                 module, seed, pairs, args = task(name)
                 print(f"{name} {module} {seed} {pairs} {' '.join(args)}")
         sys.exit()
-    if phase == "counterall":  # counterall 1 | 2: the shards up to the look of netv2_counter/PREREG.md, and those after it; both arms side by side
+    if phase in ("counterall", "deduceall"):  # counterall | deduceall 1 | 2: the shards up to the look of netv2_counter/PREREG.md (netv2_deduce/MATCH-PREREG.md), and those after it; both arms side by side
+        test, x = phase[:-3], {"counterall": "C", "deduceall": "E"}[phase]
         for k in {"1": range(160), "2": range(160, 400)}[sys.argv[2]]:
-            for name in (f"counter-{a}-{k}" for a in ("P3", "CP3", "G", "CG")):
+            for name in (f"{test}-{a}-{k}" for a in ("P3", f"{x}P3", "G", f"{x}G")):
                 module, seed, pairs, args = task(name)
                 print(f"{name} {module} {seed} {pairs} {' '.join(args)}")
         sys.exit()

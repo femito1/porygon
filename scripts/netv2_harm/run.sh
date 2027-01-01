@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh DIR CHECK NEW_SHA16 SEED prepare|play|rehearse : the check for harm against Foul Play (PREREG.md). CHECK: MAIN7085 or SIXTURNS, a line of arms.py: which network and which search each of the two players has.
+# run.sh DIR CHECK NEW_SHA16 SEED prepare|play|rehearse : the check for harm against Foul Play (PREREG.md). CHECK: MAIN7085, SIXTURNS or DEDUCE, a line of arms.py: which network and which search each of the two players has.
 # The live player and a new one, each with its own search (live.json, new.json, made by arms.py and registered), on the same teams: two parts of 504 games an arm (252 pairs each), the second part in the other order. Program: the
 # one of the 71.03 run (council/fpreplay4-20261218) with the search and the network code of the matches (deep.py, damage.py, model.py, stacked.py) for both arms. First a pilot of 24 games an arm on teams of its own, read for faults only.
 # No result is printed here; score.py does that once. rehearse: after prepare, only the pilot and the check of what was played.
@@ -11,10 +11,13 @@ L=$(realpath "$1"); CHECK=$2 SHA=$3 SEED=$4 DO=$5; B=/vol/bitbucket/fr1226/poryg
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$L/STATUS"; }
 fail() { say "FAILED $*"; exit 1; }
 need() { [ "$(sha256sum "$1" | cut -c1-16)" = "$2" ] || fail "$1: not the registered file"; }
+# DEDUCE's search draws the sets in the host: with the host of the 71.03 run the option would be dropped without a word. These files have to be there, in DIR/new, as they were played in the match; both arms get them
+SEARCH=(netv2_ledger/deepplayer.py netv2_ledger/host.js netv2_ledger/worlds.js netv2_deduce/evidence.js)
 list() { bash "$L/code/scripts/netv2_ledger/fp_replay_register.sh" "$L" && (cd "$L" && sha256sum new.pt live.json new.json new/run.sh new/score.py new/arms.py); }
 if [ "$DO" = prepare ]; then
   [ ! -e "$L/code" ] || fail "prepared before"
-  cp -r "$O/code" "$L/code" && cp "$L/new/deep.py" "$L/code/scripts/netv2_ledger/deep.py" && cp "$L"/new/{damage,model,stacked}.py "$L/code/src/porygon/v2/" && ln "$HOME/porygon-runs/bot/P4.pt" "$L/P4.pt" && ln "$HOME/porygon-runs/bot/sight.pt" "$L/net.pt" && ln "$L/new/new.pt" "$L/new.pt" || fail "copy"
+  cp -r "$O/code" "$L/code" && cp "$L/new/deep.py" "$L/code/scripts/netv2_ledger/deep.py" && cp "$L"/new/{damage,model,stacked}.py "$L/code/src/porygon/v2/" &&
+    { [ "$CHECK" != DEDUCE ] || { mkdir -p "$L/code/scripts/netv2_deduce" && for f in "${SEARCH[@]}"; do cp "$L/new/${f#*/}" "$L/code/scripts/$f" || fail "$f"; done && grep -q "deduce" "$L/code/scripts/netv2_ledger/host.js"; }; } && ln "$HOME/porygon-runs/bot/P4.pt" "$L/P4.pt" && ln "$HOME/porygon-runs/bot/sight.pt" "$L/net.pt" && ln "$L/new/new.pt" "$L/new.pt" || fail "copy"
   need "$L/net.pt" 7969697382c42b9d; need "$L/code/src/porygon/v2/damage.py" 90731fff8995ae51; need "$L/P4.pt" 48926a2c88fe211a; need "$L/new.pt" "$SHA"
   "$PY" "$L/new/arms.py" write "$CHECK" "$L" "$SHA" || fail "the two players"
   list > "$L/REGISTRATION.sha256" || fail "list of files"; say "prepared, $CHECK, seed $SEED, new network $SHA"; exit

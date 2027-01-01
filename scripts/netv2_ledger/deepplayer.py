@@ -19,14 +19,17 @@ from scripts.netv2_ledger.ledger import rng
 class DeepSearcher:
     """`weights`: weight of the mean win probability after 1, 2, 3 ... turns; its length is the depth. `finish`: play to the end of the battle, whose
     result is the only estimate. `other`: file of a second network that plays the simulated opponent in every odd world; `first`, `later`: the temperature of that
-    opponent (deep.playouts). `counter`: also search the favourite move's other version, with or without Terastallizing, when it is below `min_prob` (deep.counterpart)."""
+    opponent (deep.playouts). `counter`: also search the favourite move's other version, with or without Terastallizing, when it is below `min_prob` (deep.counterpart). `deduce`: the sets of the opposing
+    Pokemon that have been seen are drawn by what the battle has shown of them (scripts/netv2_deduce)."""
 
     def __init__(self, net, *, weights=(1.0,), finish=False, worlds=128, chunk=32, seconds=12.0, replace=False, tau=0.01, min_prob=0.01,
-                 temperature=0.5, seed=0, device="cpu", first=None, later=None, other=None, counter=False):
+                 temperature=0.5, seed=0, device="cpu", first=None, later=None, other=None, counter=False, deduce=False):
         self.counter = counter
+        if deduce and "deduce" not in Path(__file__).with_name("host.js").read_text():
+            raise RuntimeError("this host.js would drop the option deduce without a word")
         self.net, self.weights, self.finish, self.worlds, self.chunk, self.seconds = net, np.array(weights), finish, worlds, chunk, seconds
         self.replace, self.tau, self.min_prob, self.temperature, self.seed, self.device, self.n = replace, tau, min_prob, temperature, seed, device, 0
-        self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None}
+        self.foe = {"first": first, "later": later, "other": load(Path(other), device).eval() if other else None, **({"deduce": True} if deduce else {})}
         self.stats = {"decisions": 0, "searched": 0, "changed": 0, "fallbacks": 0, "crashes": 0, "killed": 0, "skipped": 0, "no_clock": 0, "worlds": 0, "cut_short": 0}
         self.why, self.raw = Counter(), {}  # raw["choice"]: what the network alone plays, known before the search starts
         self.start()

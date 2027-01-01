@@ -9,11 +9,22 @@ from pathlib import Path
 LIVE = "7969697382c42b9d"  # the live network, SIGHT
 EIGHT = {"weights": [0.125] * 8, "worlds": 64, "chunk": 64, "seconds": 19, "device": "cuda", "first": 1.0, "later": 1.0, "other": "P4.pt", "min_prob": 0.01, "tau": 0.01}  # the live search (pkmnbot/best.json)
 SIX = EIGHT | {"weights": [1 / 6] * 6, "worlds": 80, "chunk": 80}  # netv2_main7085/SIXTURNS.md, as it was timed and played
-CHECKS = {"MAIN7085": ("main", EIGHT, False), "SIXTURNS": ("six", SIX, True)}  # the new arm's name on the arena, its search, and whether it has the live network
+WORLDS = Path(__file__).with_name("DEDUCE_WORLDS")  # measured before the match's first game (netv2_deduce/match.sh), and copied beside this file from the match's program
+
+
+def deduce():
+    """netv2_deduce/MATCH-PREREG.md, as it was timed and played. Without the measured number of worlds there is no such player."""
+    if not WORLDS.exists():
+        sys.exit("DEDUCE: the number of worlds has not been measured")
+    return EIGHT | {"deduce": True, "worlds": int(WORLDS.read_text()), "chunk": int(WORLDS.read_text())}
+
+
+CHECKS = {"MAIN7085": ("main", EIGHT, False), "SIXTURNS": ("six", SIX, True), "DEDUCE": ("deduce", deduce, True)}  # the new arm's name on the arena, its search, and whether it has the live network
 
 
 def players(check, folder):
-    return {arm: search | {"other": f"{folder}/P4.pt"} for arm, search in (("live", EIGHT), ("new", CHECKS[check][1]))}
+    new = CHECKS[check][1]
+    return {arm: search | {"other": f"{folder}/P4.pt"} for arm, search in (("live", EIGHT), ("new", new() if callable(new) else new))}
 
 
 def wrong(check, folder, new_sha, live, new):
