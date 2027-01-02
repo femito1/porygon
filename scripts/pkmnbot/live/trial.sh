@@ -23,6 +23,8 @@ say "waits for a challenger on $(hostname)"
 until r=$(cat "$P/MAIN7085/trial/READY" 2>/dev/null || cat "$P/SIXTURNS/trial/READY" 2>/dev/null || cat "$P/DEDUCE/trial/READY" 2>/dev/null); do sleep "$W"; done
 read -r check arm sha <<< "$r"; from=$P/$check/trial new=-
 if grep -q '"net"' "$from/arms.json"; then new=new-$check.pt; rm -f "$D/$new"; ln "$from/new.pt" "$D/$new" && [ "$(sha256sum < "$D/$new" | cut -c1-16)" = "$sha" ] || { say "FAILED: the network of $check"; exit 1; }; else sha=-; fi
+if [ "$check" = DEDUCE ]; then  # never in the live bot's own program, which does not know the option; and only the very program in which the live arm was seen to play as before
+  [ -d "$from/code" ] && [ -s "$from/PARITY" ] && [ "$(sha256sum < "$from/repo.md5" | cut -c1-64)" = "$(cat "$from/PARITY")" ] && (cd "$from/code" && md5sum --quiet -c ../repo.md5) || { say "FAILED: DEDUCE's program is missing or is not the one that was compared with the live one"; exit 1; }; fi
 cp "$from/arms.json" "$D/$T-arms.json" || { say "FAILED: the arms"; exit 1; }
 [ ! -e "$D/code-before-$T" ] || { say "FAILED: code-before-$T is there already, a person has to look"; exit 1; }
 until J=$(job) && [ -n "$J" ] && m=$(left "$J") && [ "${m:-0}" -ge 180 ]; do sleep "$W"; done

@@ -2,9 +2,12 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import time as time_
 from pathlib import Path
+
+import pytest
 
 LIVE = Path(__file__).parents[1] / "scripts/pkmnbot/live"
 sha = lambda x: hashlib.sha256(x if isinstance(x, bytes) else x.read_bytes()).hexdigest()[:16]  # noqa: E731
@@ -49,13 +52,14 @@ def own_program(d, f):
     """the live bot's program and the trial's, each with its list of files"""
     for x, text in ((d / "code-best", "old"), (f / "code", "new")):
         x.mkdir(parents=True), (x / "host.js").write_text(text)
-    (d / "repo.md5").write_text("old list\n"), (f / "repo.md5").write_text("new list\n")
+    (d / "repo.md5").write_text("old list\n"), (f / "repo.md5").write_text(subprocess.run(["md5sum", "./host.js"], cwd=f / "code", capture_output=True, text=True).stdout)
+    (f / "PARITY").write_text(hashlib.sha256((f / "repo.md5").read_bytes()).hexdigest() + "\n")
 
 
 def test_the_trials_own_program_takes_the_live_ones_place(tmp_path):
     r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=own_program)
     assert r.returncode == 0 and calls[-1].endswith(" - -") and "DEDUCE deduce" in (p / "ONLINE").read_text(), r.stderr
-    assert (d / "code-best/host.js").read_text() == "new" and (d / "repo.md5").read_text() == "new list\n" and (d / "code-before-trial-4/host.js").read_text() == "old"
+    assert (d / "code-best/host.js").read_text() == "new" and "host.js" in (d / "repo.md5").read_text() and (d / "code-before-trial-4/host.js").read_text() == "old"
 
 
 def test_and_goes_back_if_no_battle_comes(tmp_path):
@@ -65,9 +69,20 @@ def test_and_goes_back_if_no_battle_comes(tmp_path):
 
 
 def test_a_program_that_cannot_be_put_in_place_changes_nothing(tmp_path):
-    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=lambda d, f: (own_program(d, f), (f / "repo.md5").unlink()))
-    assert r.returncode == 1 and calls[-1] == "start 7 " and not (d / "TRIAL").exists() and "could not be put in place" in (p / "STATUS").read_text()
+    def more(d, f):
+        own_program(d, f)
+        (d / "repo.md5.tmp").mkdir()  # the copy of the new list ends in there, and the list itself cannot be replaced
+        (d / "repo.md5.tmp/x").touch()
+    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=more)
+    assert r.returncode == 1 and calls[-1] == "start 7 " and not (d / "TRIAL").exists() and "could not be put in place" in (p / "STATUS").read_text(), (p / "STATUS").read_text()
     assert (d / "code-best/host.js").read_text() == "old" and (d / "repo.md5").read_text() == "old list\n"
+
+
+@pytest.mark.parametrize("spoil", [lambda f: shutil.rmtree(f / "code"), lambda f: (f / "PARITY").unlink(), lambda f: (f / "code/host.js").write_text("another"), lambda f: (f / "repo.md5").write_text("another\n")])
+def test_deduce_never_without_the_program_that_was_compared(tmp_path, spoil):
+    """Found by Codex astra, 2027-01-02: without its folder the trial would have begun in the live bot's program."""
+    r, calls, d, p = go(tmp_path, "DEDUCE", "deduce", more=lambda d, f: (own_program(d, f), spoil(f)))
+    assert r.returncode == 1 and not [c for c in calls if c] and (d / "code-best/host.js").read_text() == "old" and "not the one that was compared" in (p / "STATUS").read_text()
 
 
 def test_a_bot_that_does_not_leave_is_never_doubled(tmp_path):

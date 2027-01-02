@@ -40,13 +40,21 @@ if [ ! -e "$H/HARM.txt" ]; then
 fi
 say "$(tail -n 1 "$H/HARM.txt")"; grep -q "ON TO THE ARENA TRIAL" "$H/HARM.txt" || end "stopped by the check for harm"
 T=$D/trial
+parity() {  # TRIAL4-PREREG.md: the live player has to give the same choice and the same numbers in the trial's program as in the live bot's, on 40 recorded requests. PARITY names the program for which that was seen; trial.sh asks for it
+  local c code; export PORYGON_PS=${PORYGON_PS:-/vol/bitbucket/fr1226/porygon-ws-fastenv/ps-2026-11} PORYGON_NODE=${PORYGON_NODE:-/vol/bitbucket/fr1226/gloria/.node/bin/node}; : > "$T/parity.txt"
+  for c in live trial; do code=$S/bot/code-best; [ $c = live ] || code=$T/code
+    (cd "$code" && PYTHONPATH="$code/src:$code" "$PY" "$P/new/same_live.py" "$net" "$T/arms-test.json" live "$S/deduce-match-new/requests.json.gz" "$T/search-$c.json") >> "$T/parity.txt" 2>&1 || return 1; done
+  "$PY" "$P/new/same_live.py" same "$T/search-live.json" "$T/search-trial.json" >> "$T/parity.txt" 2>&1 || return 1
+  (cd "$T/code" && md5sum --quiet -c ../repo.md5) >> "$T/parity.txt" 2>&1 && sha256sum < "$T/repo.md5" | cut -c1-64 > "$T/PARITY"; }
 if [ ! -e "$T/READY" ]; then rm -rf "$T"; mkdir -p "$T"; ln "$net" "$T/new.pt" || broken "link"
   names=$("$PY" "$H/new/arms.py" trial "$CHECK" "$S/bot" "$S/bot/new-$CHECK.pt" "$T/arms.json") || broken "the trial's arms"
   sed "s#$S/bot/new-$CHECK.pt#$T/new.pt#g" "$T/arms.json" > "$T/arms-test.json"; cp -r "$S/bot/code-best" "$T/code" && cp "$P/new/test-lanes.sh" "$T/code/scripts/pkmnbot/" || broken "copy of the arena's program"
   if [ "$CHECK" = DEDUCE ]; then program; mkdir -p "$T/code/scripts/netv2_deduce" && cp "$N"/{deep.py,deepplayer.py,host.js,worlds.js} "$T/code/scripts/netv2_ledger/" && cp "$N/evidence.js" "$T/code/scripts/netv2_deduce/" || broken "the search in the arena's program"; fi
   LANES_NET=$S/bot/sight.pt LANES_ARMS=$T/arms-test.json LANES_TRIAL="trial-4:${names/ /,}" LANES_LIMIT=5400 LANES_KEEP=$T/test bash "$T/code/scripts/pkmnbot/test-lanes.sh" rough 24 5 3 > "$T/test.txt" 2>&1
   grep -q "^COMPLETE" "$T/test.txt" || broken "the trial's program is not clean: $(tail -n 1 "$T/test.txt" | cut -c1-200)"
-  if [ "$CHECK" = DEDUCE ]; then find "$T/code" -name __pycache__ -prune -exec rm -rf {} +; (cd "$T/code" && find . -type f | sort | xargs -d '\n' md5sum) > "$T/repo.md5" && [ -s "$T/repo.md5" ] || broken "the list of the trial's program"; else rm -rf "$T/code"; fi
+  if [ "$CHECK" = DEDUCE ]; then find "$T/code" -name __pycache__ -prune -exec rm -rf {} +; (cd "$T/code" && find . -type f | sort | xargs -d '\n' md5sum) > "$T/repo.md5" && [ -s "$T/repo.md5" ] || broken "the list of the trial's program"
+    parity || broken "the live player searches otherwise in the trial's program: $(tail -n 1 "$T/parity.txt" | cut -c1-200)"
+  else rm -rf "$T/code"; fi
   echo "$CHECK ${names#live } $sha" > "$T/ready.tmp" && mv "$T/ready.tmp" "$T/READY"
 fi
 end "ready for the arena trial"

@@ -158,8 +158,23 @@ def deduce(tmp_path, verdict="ADVANCE", name="RESULT.txt"):
     return x, n
 
 
+def same_live(tmp_path, other=()):
+    """the real comparison; what each program searches is made up, and `other` requests come out differently in the trial's"""
+    real = (HARM.parents[0] / "netv2_deduce/same_live.py").read_text()
+    fake = f"def main(net, arms, arm, requests, out, count=40):\n    trial = Path.cwd().parent.name == 'trial'\n    assert arm == 'live' and 'deduce' in json.loads(Path(arms).read_text())\n    Path(out).write_text(json.dumps([[i, 'move 1', [{{'6': .5 + .001 * (trial and i in {tuple(other)!r})}}]] for i in range(40)]))\n\n\n"
+    a, b = real.index("def main("), real.index("def same(")
+    (tmp_path / "promote/new/same_live.py").write_text(real[:a] + fake + real[b:])
+
+
+def test_deduce_is_not_ready_if_the_live_arm_changes(tmp_path):
+    """Found by Codex astra, 2027-01-02: only the rehearsal asked for it, and one request of 40 with another number still gave READY."""
+    cluster(tmp_path), deduce(tmp_path), same_live(tmp_path, [17])
+    r, d, did = promote(tmp_path, "DEDUCE")
+    assert r.returncode == 1 and not (d / "trial/READY").exists() and not (d / "trial/PARITY").exists() and "searches otherwise" in (d / "DONE").read_text() and "1 with other numbers" in (d / "DONE").read_text()
+
+
 def test_deduce_with_a_program_of_its_own(tmp_path):
-    cluster(tmp_path), deduce(tmp_path)
+    cluster(tmp_path), deduce(tmp_path), same_live(tmp_path)
     r, d, did = promote(tmp_path, "DEDUCE")
     assert did == ["prepare DEDUCE 8309000", "play DEDUCE 8309000", "harm score", "test trial-4:live,deduce rough", "0"], r.stdout + r.stderr
     a, h, t = json.loads((d / "trial/arms.json").read_text()), d / "harm/new", d / "trial"
@@ -169,6 +184,7 @@ def test_deduce_with_a_program_of_its_own(tmp_path):
     assert (c / "scripts/netv2_ledger/host.js").read_text() == "match host.js" and (c / "scripts/netv2_deduce/evidence.js").read_text() == "match evidence.js" and (c / "other.py").read_text() == "live"
     assert not list(c.rglob("damage.py")), "the network code stays the live bot's"
     assert subprocess.run(["md5sum", "--quiet", "-c", "../repo.md5"], cwd=c).returncode == 0 and (t / "READY").read_text().startswith("DEDUCE deduce ")
+    assert (t / "PARITY").read_text().strip() == hashlib.sha256((t / "repo.md5").read_bytes()).hexdigest()
     assert promote(tmp_path, "DEDUCE")[2] == did, "nothing twice"
 
 
