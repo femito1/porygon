@@ -21,7 +21,8 @@ keep() {
 opponents() {  # links to the opponents of the main training at this state, whatever disk has them: every file can be read. Since 7,435M only every second to fourth one is kept at home (room), so gaps up to 10.5M are allowed there
   local d f n; rm -rf "$near/pool"; mkdir -p "$near/pool/frozen" || return 1
   d=$(ls -d "$B"/runs/r1/*-1604209/G9q/pool | tail -n 1); for f in "$d"/frozen/*.pt; do ln -s "$f" "$near/pool/frozen/"; done
-  for f in "$d"/[0-9]*.pt "$S"/sighted/pool/[0-9]*.pt; do n=$(basename "$f" .pt); [ $((10#$n)) -gt "$from" ] || [ -e "$near/pool/$n.pt" ] || [ "$(stat -Lc %s "$f")" -lt 12000000 ] || ln -sf "$f" "$near/pool/$n.pt"; done
+  for f in "$d"/[0-9]*.pt "$S"/sighted/pool/[0-9]*.pt "$B"/runs/r1/*-16042[1-9]*/G9q/pool/[0-9]*.pt; do  # the last: what only a later folder of the run has (7,310.0M)
+    [ -f "$f" ] || continue; n=$(basename "$f" .pt); [ $((10#$n)) -gt "$from" ] || [ -e "$near/pool/$n.pt" ] || [ "$(stat -Lc %s "$f")" -lt 12000000 ] || ln -sf "$f" "$near/pool/$n.pt"; done
   head -qc 1 "$near"/pool/*.pt "$near"/pool/frozen/*.pt | wc -c > "$near/read"
   ls "$near/pool" | grep pt | awk -F. -v from="$from" '{n = $1 + 0; if (n > 6788000000 && n - last > (n > 7435100000 ? 10500000 : 3200000)) bad = 1; last = n; k++} END {exit bad || k < 2600 || from - last > 10500000}' &&
     [ "$(cat "$near/read")" = "$(find "$near/pool" -name '*.pt' | wc -l)" ]; }
